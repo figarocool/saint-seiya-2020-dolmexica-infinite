@@ -271,8 +271,8 @@ namespace prism {
 		liberaFont(tFont);
 	}
 
+#ifndef VITA // su Vita si legge lo schermo: vedi vita.cpp
 	void saveScreenShot(const char* tFileDir) {
-#ifndef VITA
 		std::vector<uint8_t> riga(LARGHEZZA_SCHERMO * 3), pixel(size_t(3) * LARGHEZZA_SCHERMO * ALTEZZA_SCHERMO);
 		glPixelStorei(GL_PACK_ALIGNMENT, 1);
 		glReadPixels(0, 0, LARGHEZZA_SCHERMO, ALTEZZA_SCHERMO, GL_RGB, GL_UNSIGNED_BYTE, pixel.data());
@@ -281,10 +281,8 @@ namespace prism {
 		fprintf(f, "P6\n%d %d\n255\n", LARGHEZZA_SCHERMO, ALTEZZA_SCHERMO);
 		for (int y = ALTEZZA_SCHERMO - 1; y >= 0; y--) fwrite(&pixel[size_t(y) * LARGHEZZA_SCHERMO * 3], 1, LARGHEZZA_SCHERMO * 3, f);
 		fclose(f);
-#else
-		(void)tFileDir;
-#endif
 	}
+#endif
 
 	void copyScreenShotToClipboard() {}
 }

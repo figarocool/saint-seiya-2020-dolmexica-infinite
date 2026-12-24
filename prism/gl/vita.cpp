@@ -2,6 +2,8 @@
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/power.h>
+#include <psp2/display.h>
+#include <vector>
 #include <psp2/io/stat.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,6 +12,7 @@
 
 #include "comune_gl.h"
 #include "prism/system.h"
+#include "prism/texture.h"
 #include "prism/log.h"
 #include "prism/wrapper.h"
 
@@ -54,10 +57,30 @@ namespace prism {
 		ultimaRiga = tFineAttesa; somma = massimo = 0; fotogrammi = 0;
 	}
 
+	// Foto dello schermo com'e' mostrato ora.
+	void saveScreenShot(const char* tFileDir) {
+		glFinish();
+		sceDisplayWaitVblankStartMulti(4);
+		SceDisplayFrameBuf d = {};
+		d.size = sizeof d;
+		if (sceDisplayGetFrameBuf(&d, SCE_DISPLAY_SETBUF_NEXTFRAME) < 0 || !d.base) return;
+		std::vector<uint8_t> pixel(size_t(3) * d.width * d.height);
+		for (unsigned y = 0; y < d.height; y++) {
+			const auto* riga = (const uint8_t*)d.base + size_t(4) * d.pitch * y;
+			for (unsigned x = 0; x < d.width; x++) for (int k = 0; k < 3; k++) pixel[(size_t(y) * d.width + x) * 3 + k] = riga[x * 4 + k];
+		}
+		if (FILE* f = fopen(tFileDir, "wb")) {
+			fprintf(f, "P6\n%u %u\n255\n", d.width, d.height);
+			fwrite(pixel.data(), 1, pixel.size(), f);
+			fclose(f);
+		}
+	}
+
 	void presentaSchermo() {
 		const auto prima = sceKernelGetProcessTimeWide();
 		vglSwapBuffers(GL_FALSE);
 		annotaStato(prima, sceKernelGetProcessTimeWide());
+		if (finiscePerCopione()) sceKernelExitProcess(0);
 	}
 
 	void initSystem() {

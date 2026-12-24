@@ -14,6 +14,9 @@
 
 using namespace std;
 namespace prism {
+#ifdef PRISM_GL
+	bool premutoDaCopione(int tTasto); // gl/copione.cpp
+#endif
 
 	typedef struct {
 		SceCtrlData mState;
@@ -166,6 +169,12 @@ namespace prism {
 
 	static void updateController() {
 		sceCtrlPeekBufferPositive2(0, &gPrismVitaInputData.mController.mState, 1);
+#ifdef PRISM_GL
+		// tasti premuti dal copione delle prove
+		static const unsigned int tasti[] = { SCE_CTRL_CROSS, SCE_CTRL_CIRCLE, SCE_CTRL_SQUARE, SCE_CTRL_TRIANGLE, SCE_CTRL_L1, SCE_CTRL_R1,
+			SCE_CTRL_LEFT, SCE_CTRL_RIGHT, SCE_CTRL_UP, SCE_CTRL_DOWN, SCE_CTRL_START };
+		for (int i = 0; i < 11; i++) if (premutoDaCopione(i)) gPrismVitaInputData.mController.mState.buttons |= tasti[i];
+#endif
 		updateTouch();
 	}
 

@@ -1,5 +1,5 @@
 // Finestra, tempo e tasti per la prova su PC. Si comporta come una Vita (isOnVita = 1).
-// CDZ_COPIONE=file fa giocare da solo: ogni riga e' "fotogramma tasto durata", "fotogramma foto file.ppm" o "fotogramma fine".
+// CDZ_COPIONE=file fa giocare da solo (vedi copione.cpp).
 // CDZ_VELOCE=1 toglie l'attesa dei 60 fotogrammi al secondo.
 #include <SDL.h>
 #include <stdio.h>
@@ -18,30 +18,14 @@
 
 namespace prism {
 	enum Tasto { T_A, T_B, T_X, T_Y, T_L, T_R, T_SINISTRA, T_DESTRA, T_SU, T_GIU, T_START, T_TOTALE };
-	struct Comando { int mFotogramma; std::string mNome; std::string mValore; };
 
 	static struct {
 		SDL_Window* mFinestra = nullptr;
 		SDL_GLContext mContesto = nullptr;
 		int mX = 320, mY = 240;
-		int mFotogramma = 0;
 		bool mPremuto[T_TOTALE] = {};
-		std::vector<Comando> mCopione;
 		uint64_t mUltimo = 0;
 	} gPC;
-
-	static void leggiCopione() {
-		const char* nome = getenv("CDZ_COPIONE");
-		FILE* f = nome ? fopen(nome, "r") : nullptr;
-		if (!f) return;
-		char riga[1024], a[64], b[900];
-		while (fgets(riga, sizeof riga, f)) {
-			int n;
-			b[0] = 0;
-			if (sscanf(riga, "%d %63s %899s", &n, a, b) >= 2) gPC.mCopione.push_back({ n, a, b });
-		}
-		fclose(f);
-	}
 
 	void apriSchermo() {
 		SDL_Init(SDL_INIT_VIDEO);
@@ -50,17 +34,11 @@ namespace prism {
 		gPC.mContesto = gPC.mFinestra ? SDL_GL_CreateContext(gPC.mFinestra) : nullptr;
 		if (!gPC.mContesto) { fprintf(stderr, "Finestra non creata: %s\n", SDL_GetError()); exit(1); }
 		SDL_GL_SetSwapInterval(0);
-		leggiCopione();
 	}
 
 	void presentaSchermo() {
-		for (const auto& c : gPC.mCopione) {
-			if (c.mFotogramma != gPC.mFotogramma) continue;
-			if (c.mNome == "foto") saveScreenShot(c.mValore.c_str());
-			if (c.mNome == "fine") { fflush(NULL); _Exit(0); }
-		}
+		if (finiscePerCopione()) { fflush(NULL); _Exit(0); }
 		SDL_GL_SwapWindow(gPC.mFinestra);
-		gPC.mFotogramma++;
 		const char* veloce = getenv("CDZ_VELOCE");
 		if (!veloce || !*veloce) {
 			const uint64_t passo = SDL_GetPerformanceFrequency() / 60;
@@ -102,15 +80,10 @@ namespace prism {
 	void updateInputPlatform() {
 		static const SDL_Scancode tasti[T_TOTALE] = { SDL_SCANCODE_Z, SDL_SCANCODE_X, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_Q, SDL_SCANCODE_W,
 			SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_RETURN };
-		static const char* nomi[T_TOTALE] = { "a", "b", "x", "y", "l", "r", "sinistra", "destra", "su", "giu", "start" };
 		SDL_PumpEvents();
 		const Uint8* stato = SDL_GetKeyboardState(NULL);
 		for (int i = 0; i < T_TOTALE; i++) {
-			gPC.mPremuto[i] = stato[tasti[i]];
-			for (const auto& c : gPC.mCopione) {
-				const int durata = c.mValore.empty() ? 6 : atoi(c.mValore.c_str());
-				if (c.mNome == nomi[i] && gPC.mFotogramma >= c.mFotogramma && gPC.mFotogramma < c.mFotogramma + durata) gPC.mPremuto[i] = true;
-			}
+			gPC.mPremuto[i] = stato[tasti[i]] || premutoDaCopione(i);
 		}
 	}
 	static ControllerButtonPrism gTasti[8][16];
