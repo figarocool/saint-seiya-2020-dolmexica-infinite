@@ -126,6 +126,8 @@ namespace prism {
 		gImmagini.mLibere.push_back(tNumero);
 	}
 
+	size_t memoriaTexture() { return gImmagini.mOccupata; }
+
 	void liberaImmaginiVecchie() {
 		auto& i = gImmagini;
 		i.mFotogramma++;

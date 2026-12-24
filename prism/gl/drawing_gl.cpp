@@ -118,6 +118,10 @@ namespace prism {
 	void apriSchermo(); // definita nella parte specifica di ogni macchina
 
 	static GLuint compila(GLenum tTipo, const char* tTesto) {
+#ifdef VITA
+		// i nostri shader per Vita sono gia' in Cg: senza questi tipi vitaGL li crede GLSL e li traduce male
+		tTipo = tTipo == GL_VERTEX_SHADER ? GL_CG_VERTEX_SHADER_EXT : GL_CG_FRAGMENT_SHADER_EXT;
+#endif
 		GLuint s = glCreateShader(tTipo);
 		glShaderSource(s, 1, &tTesto, NULL);
 		glCompileShader(s);

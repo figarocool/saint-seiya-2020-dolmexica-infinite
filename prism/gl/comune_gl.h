@@ -19,6 +19,7 @@ namespace prism {
 	// Quelle non usate da piu' tempo si liberano quando si supera MASSIMO_TEXTURE.
 	GLuint usaImmagine(unsigned int tNumero);
 	void liberaImmaginiVecchie(); // a inizio fotogramma
+	size_t memoriaTexture(); // byte occupati ora dalle texture create
 	void eliminaTextureGL(unsigned int tID);
 	// Da chiamare a fine fotogramma, prima di mostrare l'immagine.
 	void presentaSchermo();

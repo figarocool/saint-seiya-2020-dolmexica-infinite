@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include <malloc.h>
 
 #include "comune_gl.h"
 #include "prism/system.h"
@@ -25,7 +26,39 @@ namespace prism {
 		vglWaitVblankStart(GL_TRUE);
 	}
 
-	void presentaSchermo() { vglSwapBuffers(GL_FALSE); }
+	// Con CDZ_STATO=1 scrive ogni secondo in ux0:data/cavalieri/stato.txt: fotogrammi al secondo,
+	// tempo di lavoro medio e massimo per fotogramma, memoria usata.
+	static void annotaStato(uint64_t tInizioAttesa, uint64_t tFineAttesa) {
+		static const bool attivo = getenv("CDZ_STATO") != nullptr;
+		if (!attivo) return;
+		static uint64_t ultimaFine = 0, ultimaRiga = 0, somma = 0, massimo = 0;
+		static int fotogrammi = 0, totale = 0;
+		totale++;
+		if (ultimaFine) {
+			const auto lavoro = tInizioAttesa - ultimaFine;
+			somma += lavoro;
+			if (lavoro > massimo) massimo = lavoro;
+			fotogrammi++;
+		}
+		ultimaFine = tFineAttesa;
+		if (!ultimaRiga) ultimaRiga = tFineAttesa;
+		if (tFineAttesa - ultimaRiga < 1000000 || !fotogrammi) return;
+		if (FILE* f = fopen("ux0:data/cavalieri/stato.txt", totale == fotogrammi + 1 ? "w" : "a")) {
+			const auto m = mallinfo();
+			fprintf(f, "fotogramma %d al_secondo %.1f lavoro_ms %.1f massimo_ms %.1f memoria_MB %.1f presa_MB %.1f texture_MB %.1f libera_gl_MB %.1f video_MB %.1f\n",
+				totale, fotogrammi * 1e6 / double(tFineAttesa - ultimaRiga), somma / 1e3 / fotogrammi, massimo / 1e3,
+				m.uordblks / 1048576.0, m.arena / 1048576.0, memoriaTexture() / 1048576.0,
+				vglMemFree(VGL_MEM_RAM) / 1048576.0, vglMemFree(VGL_MEM_VRAM) / 1048576.0);
+			fclose(f);
+		}
+		ultimaRiga = tFineAttesa; somma = massimo = 0; fotogrammi = 0;
+	}
+
+	void presentaSchermo() {
+		const auto prima = sceKernelGetProcessTimeWide();
+		vglSwapBuffers(GL_FALSE);
+		annotaStato(prima, sceKernelGetProcessTimeWide());
+	}
 
 	void initSystem() {
 		scePowerSetArmClockFrequency(444);

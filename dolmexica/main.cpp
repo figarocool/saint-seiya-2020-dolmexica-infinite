@@ -1,3 +1,6 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <prism/framerateselectscreen.h>
 #include <prism/physics.h>
 #include <prism/file.h>
@@ -59,7 +62,6 @@ void exitGame() {
 #endif
 }
 
-#ifndef VITA
 // Per le prove: CDZ_LOTTA="personaggio1.def|personaggio2.def|livello.def" salta i menu
 // e fa combattere due avversari guidati dal computer.
 static void fineLottaDiretta() {
@@ -83,11 +85,32 @@ bool avviaLottaDiretta() {
 	startFightScreen(fineLottaDiretta, fineLottaDiretta);
 	return true;
 }
+
+#ifdef VITA
+// Per le prove sulla console: ux0:data/cavalieri/prova.txt contiene righe NOME=VALORE,
+// che valgono come le variabili d'ambiente usate su PC (CDZ_LOTTA, CDZ_SEME, CDZ_STATO...).
+extern "C" int setenv(const char*, const char*, int); // nascosta dalle intestazioni in C++ stretto
+static void leggiProveVita() {
+	FILE* f = fopen("ux0:data/cavalieri/prova.txt", "r");
+	if (!f) return;
+	char riga[512];
+	while (fgets(riga, sizeof riga, f)) {
+		riga[strcspn(riga, "\r\n")] = '\0';
+		char* uguale = strchr(riga, '=');
+		if (!uguale) continue;
+		*uguale = '\0';
+		setenv(riga, uguale + 1, 1);
+	}
+	fclose(f);
+}
 #endif
 
 int main(int argc, char** argv) {
 	(void)argc;
 	(void)argv;
+#ifdef VITA
+	leggiProveVita();
+#endif
 
 #ifdef DEVELOP
 	setDevelopMode();
