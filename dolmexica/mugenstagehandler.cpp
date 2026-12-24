@@ -503,6 +503,18 @@ void addDreamMugenStageHandlerAnimatedBackgroundElement(const Position& tStart, 
 	const auto spriteSize = e->mAnimation ? getAnimationFirstElementSpriteSize(e->mAnimation, tSprites) : Vector2DI(1, 1);
 	e->mTileSize = spriteSize;
 	if (!e->mTileSize.x || !e->mTileSize.y) e->mTileSize = Vector2DI(1, 1);
+	// Filtri a tutto schermo fatti con un quadratino di un solo colore ripetuto migliaia di volte:
+	// si disegna un unico quadrato ingrandito, che da' lo stesso risultato.
+	if (e->mAnimation && !tIsParallax && tTile.x == 1 && tTile.y == 1 && !tTileSpacing.x && !tTileSpacing.y
+		&& vector_size(&e->mAnimation->mSteps) == 1 && spriteSize.x > 0 && spriteSize.y > 0 && spriteSize.x <= 16 && spriteSize.y <= 16) {
+		const auto lato = Vector2D(tCoordinates.x * 4.0f, tCoordinates.x * 4.0f);
+		const auto asse = getAnimationFirstElementSpriteOffset(e->mAnimation, tSprites);
+		e->mDrawScale = Vector2D(lato.x / spriteSize.x, lato.y / spriteSize.y);
+		e->mStart.x = e->mStartResetValue.x = -lato.x / 2 + asse.x * e->mDrawScale.x;
+		e->mStart.y = e->mStartResetValue.y = -lato.y / 2 + asse.y * e->mDrawScale.y;
+		e->mDelta = Vector2D(0, 0);
+		e->mTile = Vector2DI(0, 0);
+	}
 	e->mTileSpacing = tTileSpacing;
 
 	e->mScaleStartY = tScaleStartY;
@@ -547,7 +559,7 @@ void addDreamMugenStageHandlerAnimatedBackgroundElement(const Position& tStart, 
 	}
 
 	if (e->mAnimation) {
-		addMugenStageHandlerBackgroundElementTiles(e, tSprites, tTile, tBlendType, tAlpha, tZoomDelta);
+		addMugenStageHandlerBackgroundElementTiles(e, tSprites, e->mTile, tBlendType, tAlpha, tZoomDelta);
 	}
 	updateSingleStaticStageElement(e);
 
