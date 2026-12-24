@@ -73,7 +73,14 @@ namespace prism {
 		return data;
 	}
 
+#ifdef PRISM_GL
+	void eliminaTextureGL(unsigned int tID); // vera texture OpenGL, vedi gl/drawing_gl.cpp
+#endif
+
 	void freeGLTexture(void* tData) {
+#ifdef PRISM_GL
+		eliminaTextureGL(((GLTextureData*)tData)->mTexture);
+#endif
 		free(tData);
 	}
 

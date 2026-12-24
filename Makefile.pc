@@ -1,0 +1,17 @@
+# Versione di prova per PC: make -f Makefile.pc -j8
+include prism/Makefile.common
+PRISM_OBJS := $(OBJS) windows/file_win.o windows/math_win.o windows/log_win.o windows/romdisk_win.o windows/saveload_win.o \
+ windows/memoryhandler_win.o windows/logoscreen_win.o windows/framerateselect_win.o web/netplay_web.o linux/windowfocusscreen_linux.o \
+ linux/sound_linux.o linux/soundeffect_linux.o linux/thread_linux.o gl/drawing_gl.o gl/texture_gl.o gl/font_gl.o gl/pc.o
+include dolmexica/Makefile.common
+TUTTI := $(addprefix build-pc/prism/,$(PRISM_OBJS)) $(addprefix build-pc/dolmexica/,$(OBJS))
+CXXFLAGS = -std=c++17 -fpermissive -w -O2 -g -MMD -DPRISM_GL -Iprism/include -Iprism/linux/shim -Idolmexica $(shell pkg-config --cflags sdl2 libpng zlib freetype2)
+LDLIBS = $(shell pkg-config --libs sdl2 libpng zlib freetype2 gl) -l:libzstd.so.1 -lpthread
+
+cavalieri-pc: $(TUTTI)
+	$(CXX) $^ $(LDLIBS) -o $@
+build-pc/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+-include $(TUTTI:.o=.d)
+.DEFAULT_GOAL := cavalieri-pc
