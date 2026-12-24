@@ -96,9 +96,6 @@ static struct {
 
 	Vector2DI mLocalCoord;
 	TextureData mWhiteTexture;
-	AnimationHandlerElement* mCreditBGAnimationElement;
-	int mLeftCreditTextID;
-	int mRightCreditTextID;
 
 	int mTopOption;
 	int mSelected;
@@ -258,8 +255,7 @@ static void loadMenuHeader() {
 	gTitleScreenData.mHeader.mVisibleItemAmount = getMugenDefIntegerOrDefault(&gTitleScreenData.mScript, "title info", "menu.window.visibleitems", 10);
 	gTitleScreenData.mHeader.mIsBoxCursorVisible = getMugenDefIntegerOrDefault(&gTitleScreenData.mScript, "title info", "menu.boxcursor.visible", 1);
 
-	const auto extraElementsVisible = gTitleScreenData.mLocalCoord.x == 320 ? 0 : 1;
-	gTitleScreenData.mHeader.mMenuRectangle = GeoRectangle2D(-INF / 2, gTitleScreenData.mHeader.mMenuPosition.y - gTitleScreenData.mHeader.mWindowMarginsY.x, INF, gTitleScreenData.mHeader.mWindowMarginsY.x + gTitleScreenData.mHeader.mWindowMarginsY.y + (gTitleScreenData.mHeader.mVisibleItemAmount + extraElementsVisible)*gTitleScreenData.mHeader.mItemSpacing.y);
+	gTitleScreenData.mHeader.mMenuRectangle = GeoRectangle2D(-INF / 2, gTitleScreenData.mHeader.mMenuPosition.y - gTitleScreenData.mHeader.mWindowMarginsY.x, INF, gTitleScreenData.mHeader.mWindowMarginsY.x + gTitleScreenData.mHeader.mWindowMarginsY.y + (gTitleScreenData.mHeader.mVisibleItemAmount - 1)*gTitleScreenData.mHeader.mItemSpacing.y);
 
 	if (isMugenDefStringVariable(&gTitleScreenData.mScript, "title info", "menu.boxcursor.coords")) {
 		const auto boxCoordinateVector = getMugenDefStringVectorVariable(&gTitleScreenData.mScript, "title info", "menu.boxcursor.coords");
@@ -298,8 +294,8 @@ static void addMenuPoint(const char* tVariableName, void(*tCB)()) {
 	MenuText* e = (MenuText*)allocMemory(sizeof(MenuText));
 	e->mCB = tCB;
 	e->mOffset = Vector3D(gTitleScreenData.mHeader.mItemSpacing.x*index, gTitleScreenData.mHeader.mItemSpacing.y*index, 50);
+	// posizione e spaziatura sono gia' in coordinate dello schermo
 	Position position = vecAdd(gTitleScreenData.mHeader.mMenuPosition, e->mOffset);
-	position = transformDreamCoordinatesVectorXY(position, gTitleScreenData.mLocalCoord.x, getScreenSize().x);
 	e->mTextID = addMugenText(text, position, gTitleScreenData.mHeader.mItemFont.x);
 	setMugenTextScale(e->mTextID, transformDreamCoordinates(1, gTitleScreenData.mLocalCoord.x, getScreenSize().x));
 	setMugenTextColor(e->mTextID, getMugenTextColorFromMugenTextColorIndex(gTitleScreenData.mHeader.mItemFont.y));
@@ -339,17 +335,6 @@ static void setSelectedMenuElementInactive() {
 	setMugenTextFont(e->mTextID, gTitleScreenData.mHeader.mItemFont.x);
 	setMugenTextColor(e->mTextID, getMugenTextColorFromMugenTextColorIndex(gTitleScreenData.mHeader.mItemFont.y));
 	setMugenTextAlignment(e->mTextID, getMugenTextAlignmentFromMugenAlignmentIndex(gTitleScreenData.mHeader.mItemFont.z));
-}
-
-static void loadCredits() {
-	gTitleScreenData.mCreditBGAnimationElement = playOneFrameAnimationLoop(Vector3D(0, 230, 50), &gTitleScreenData.mWhiteTexture);
-	setAnimationSize(gTitleScreenData.mCreditBGAnimationElement, Vector3D(320, 20, 1), Vector3D(0, 0, 0));
-	setAnimationColor(gTitleScreenData.mCreditBGAnimationElement, 0, 0, 0.5);
-
-	gTitleScreenData.mLeftCreditTextID = addMugenText("Dolmexica Infinite 1.8", Vector3D(0, 240, 51), -1);
-	
-	gTitleScreenData.mRightCreditTextID = addMugenText("09/09/26 Presented by Dogma", Vector3D(320, 240, 51), -1);
-	setMugenTextAlignment(gTitleScreenData.mRightCreditTextID, MUGEN_TEXT_ALIGNMENT_RIGHT);
 }
 
 static void loadBoxCursor() {
@@ -438,7 +423,6 @@ static void loadTitleScreen() {
 	gTitleScreenData.mMenuBasePosition = gTitleScreenData.mMenuTargetPosition;
 	updateMenuElementPositions();
 
-	loadCredits();
 
 	loadTitleMusic();
 

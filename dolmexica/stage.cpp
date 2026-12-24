@@ -222,15 +222,6 @@ static void loadStageBound(MugenDefScript* s) {
 	gStageData.mBound.mScreenRight = getMugenDefFloatOrDefault(s, "bound", "screenright", 0);
 }
 
-static void sanitizeLocalCoordinates()
-{
-	if ((gStageData.mStageInfo.mLocalCoordinates.y * 4) / 3 != gStageData.mStageInfo.mLocalCoordinates.x)
-	{
-		logWarningFormat("Unsupported coordinate system %d %d, adjusting width to 4:3 resolution", gStageData.mStageInfo.mLocalCoordinates.x, gStageData.mStageInfo.mLocalCoordinates.y);
-		gStageData.mStageInfo.mLocalCoordinates.x = (gStageData.mStageInfo.mLocalCoordinates.y * 4) / 3;
-	}
-}
-
 static void loadStageStageInfo(MugenDefScript* s) {
 	gStageData.mStageInfo.mZOffset = getMugenDefFloatOrDefault(s, "stageinfo", "zoffset", 0);
 	gStageData.mStageInfo.mHasZOffsetLink = isMugenDefNumberVariable(s, "stageinfo", "zoffsetlink");
@@ -252,7 +243,6 @@ static void loadStageStageInfo(MugenDefScript* s) {
 			gStageData.mStageInfo.mZOffset *= 2; // based on tekken vs street fighter sfxtk stages among others
 		}
 	}
-	sanitizeLocalCoordinates();
 
 	gStageData.mStageInfo.mScale.x = getMugenDefFloatOrDefault(s, "stageinfo", "xscale", 1);
 	gStageData.mStageInfo.mScale.y = getMugenDefFloatOrDefault(s, "stageinfo", "yscale", 1);
@@ -853,7 +843,7 @@ int getDreamGameWidth(int tCoordinateP)
 
 int getDreamGameHeight(int tCoordinateP)
 {
-	return (int)transformDreamCoordinates(480, 640, tCoordinateP);
+	return (int)transformDreamCoordinates(360, 640, tCoordinateP); // schermo 16:9
 }
 
 int getDreamScreenWidth(int tCoordinateP)

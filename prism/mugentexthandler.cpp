@@ -26,11 +26,16 @@ static struct {
 	map<int, MugenFont> mFonts;
 } gMugenFontData;
 
-static void loadBitmapFont(MugenDefScript* tScript, MugenFont* tFont) {
+static void loadBitmapFont(MugenDefScript* tScript, MugenFont* tFont, const char* tPercorsoDef) {
 	MugenBitmapFont e;
 
 	char* path = getAllocatedMugenDefStringVariable(tScript, "def", "file");
 	e.mSprites = loadMugenSpriteFileWithoutPalette(path);
+	e.mPercorsoDef = tPercorsoDef;
+	e.mNomeFile = path;
+	auto tipoBanco = getSTLMugenDefStringOrDefault(tScript, "def", "banktype", "");
+	turnStringLowercase(tipoBanco);
+	e.mHaBanchi = tipoBanco == "palette";
 	freeMemory(path);
 	tFont->mData = e;
 }
@@ -247,7 +252,7 @@ static void addMugenFont2(int tKey, const char* tPath) {
 	e.mOffset = getMugenDefVectorIOrDefault(&script, "def", "offset", Vector3DI(0, 0, 0));
 
 	if (e.mType == MUGEN_FONT_TYPE_BITMAP) {
-		loadBitmapFont(&script, &e);
+		loadBitmapFont(&script, &e, tPath);
 	}
 	else if (e.mType == MUGEN_FONT_TYPE_TRUETYPE) {
 		loadMugenTruetypeFont(&script, &e);
@@ -313,6 +318,8 @@ void loadMugenTextHandler()
 static void unloadBitmapFont(MugenFont* tFont) {
 	auto& bitmapFont = std::get<MugenBitmapFont>(tFont->mData);
 	unloadMugenSpriteFile(&bitmapFont.mSprites);
+	for (auto& banco : bitmapFont.mBanchi) unloadMugenSpriteFile(&banco.second);
+	bitmapFont.mBanchi.clear();
 }
 
 static void unloadElecbyteFont(MugenFont* tFont) {
@@ -398,6 +405,7 @@ typedef struct {
 	float mG;
 	float mB;
 
+	int mBanco;
 	float mScale;
 
 	MugenTextAlignment mAlignment;
@@ -499,13 +507,12 @@ static void updateMugenTextHandler(void* tData) {
 }
 
 static float getOriginalMugenFontFactor() {
-	const auto sz = getScreenSize();
-	return sz.y / 240.0f;
+	// una unita' del font vale una unita' dello schermo: la scala la decide chi scrive il testo
+	return 1.0f;
 }
 
 static float getNewMugenFontFactor() {
-	const auto sz = getScreenSize();
-	return sz.y / 480.0f;
+	return 1.0f;
 }
 
 typedef struct {
@@ -515,17 +522,32 @@ typedef struct {
 	MugenFont* mFont;
 } BitmapDrawCaller;
 
+// Restituisce le lettere del font con la palette del banco richiesto
+static MugenSpriteFile& prendiSpriteBanco(MugenBitmapFont& tFont, int tBanco) {
+	if (!tFont.mHaBanchi || tBanco <= 0) return tFont.mSprites;
+	auto trovato = tFont.mBanchi.find(tBanco);
+	if (trovato != tFont.mBanchi.end()) return trovato->second;
+	setMugenFontDirectory2(tFont.mPercorsoDef.c_str());
+	tFont.mBanchi[tBanco] = loadMugenSpriteFileBancoFont(tFont.mNomeFile.c_str(), tBanco);
+	resetMugenFontDirectory();
+	return tFont.mBanchi[tBanco];
+}
+
 static void drawSingleBitmapSubSprite(MugenSpriteFileSubSprite& tSubSprite, BitmapDrawCaller& tCaller) {
 	float factor = getNewMugenFontFactor() * tCaller.mText->mScale;
 	Position p = tCaller.mBasePosition + (tSubSprite.mOffset * factor);
 	
 	int minHeight = 0;
 	int maxHeight = tSubSprite.mTexture.mTextureSize.y - 1;
-	int upY = max(minHeight, min(maxHeight, (int)(tCaller.mText->mRectangle.mTopLeft.y - p.y)));
-	int downY = max(minHeight, min(maxHeight, upY + (int)(tCaller.mText->mRectangle.mBottomRight.y - (p.y + tCaller.mFont->mSize.y))));
-	if (upY == downY) return;
+	// parte della lettera che cade dentro la finestra del testo, in punti dell'immagine
+	const auto sopra = (tCaller.mText->mRectangle.mTopLeft.y - p.y) / factor;
+	const auto sotto = (tCaller.mText->mRectangle.mBottomRight.y - p.y) / factor;
+	if (sotto <= minHeight || sopra > maxHeight) return;
+	int upY = (int)max((float)minHeight, sopra);
+	int downY = (int)min((float)maxHeight, sotto);
+	if (upY >= downY) return;
 
-	p.y = max(p.y, tCaller.mText->mRectangle.mTopLeft.y);
+	p.y += upY * factor;
 
 	scaleDrawing(factor, p);
 	drawSprite(tSubSprite.mTexture, p, makeRectangleFromTexture(tSubSprite.mTexture));
@@ -586,9 +608,11 @@ static void drawSingleBitmapText(MugenText* e) {
 	auto textLength = int(strlen(e->mDisplayText));
 	float factor = getNewMugenFontFactor() * e->mScale;
 
-	setDrawingBaseColorAdvanced(e->mR, e->mG, e->mB);
+	// con le palette vere il colore del banco e' gia' nelle lettere: niente tinta sopra
+	if (bitmapFont.mHaBanchi && e->mBanco >= 0) setDrawingBaseColorAdvanced(1, 1, 1);
+	else setDrawingBaseColorAdvanced(e->mR, e->mG, e->mB);
 
-	auto& spriteGroup = bitmapFont.mSprites.mGroups[0];
+	auto& spriteGroup = prendiSpriteBanco(bitmapFont, e->mBanco).mGroups[0];
 
 	int i;
 	Position p = vecAdd2D(e->mPosition, vecScale(Vector3D(font->mOffset.x, font->mOffset.y, 0), factor));
@@ -660,11 +684,15 @@ static void drawSingleElecbyteSubSprite(MugenSpriteFileSubSprite& tSubSprite, El
 
 	int minHeight = 0;
 	int maxHeight = tSubSprite.mTexture.mTextureSize.y - 1;
-	int upY = max(minHeight, min(maxHeight, (int)(tCaller.mText->mRectangle.mTopLeft.y - p.y)));
-	int downY = max(minHeight, min(maxHeight, upY + (int)(tCaller.mText->mRectangle.mBottomRight.y - (p.y + tCaller.mFont->mSize.y))));
-	if (upY == downY) return;
+	// parte della lettera che cade dentro la finestra del testo, in punti dell'immagine
+	const auto sopra = (tCaller.mText->mRectangle.mTopLeft.y - p.y) / factor;
+	const auto sotto = (tCaller.mText->mRectangle.mBottomRight.y - p.y) / factor;
+	if (sotto <= minHeight || sopra > maxHeight) return;
+	int upY = (int)max((float)minHeight, sopra);
+	int downY = (int)min((float)maxHeight, sotto);
+	if (upY >= downY) return;
 
-	p.y = max(p.y, tCaller.mText->mRectangle.mTopLeft.y);
+	p.y += upY * factor;
 
 	scaleDrawing(factor, p);
 	drawSprite(tSubSprite.mTexture, p, makeRectangle(leftX, upY, rightX - leftX, downY - upY));
@@ -804,6 +832,7 @@ void drawMugenText(char* tText, const Position& tPosition, int tFont) {
 	textData.mFont = &gMugenFontData.mFonts[tFont];
 	textData.mR = textData.mG = textData.mB = 1;
 	textData.mScale = 1;
+	textData.mBanco = 0;
 	textData.mAlignment = MUGEN_TEXT_ALIGNMENT_LEFT;
 	textData.mRectangle = GeoRectangle2D(-INF / 2, -INF / 2, INF, INF);
 	textData.mTextBoxWidth = INF;
@@ -824,6 +853,7 @@ int addMugenText(const char* tText, const Position& tPosition, int tFont)
 
 	e.mFont = getUsedMugenFontFromAvailable(tFont);
 	e.mScale = 1;
+	e.mBanco = 0;
 	e.mPosition = vecSub(tPosition, Vector3D(0, e.mFont->mSize.y * e.mScale, 0));
 	e.mR = e.mG = e.mB = 1;
 	e.mAlignment = MUGEN_TEXT_ALIGNMENT_LEFT;
@@ -975,6 +1005,10 @@ void setMugenTextColor(int tID, Color tColor)
 {
 	MugenText* e = &gMugenTextHandler.mHandledTexts[tID];
 	getRGBFromColor(tColor, &e->mR,&e->mG, &e->mB);
+	e->mBanco = 0;
+	for (int i = 0; i <= 8; i++) {
+		if (getMugenTextColorFromMugenTextColorIndex(i) == tColor) e->mBanco = i;
+	}
 }
 
 void setMugenTextColorRGB(int tID, float tR, float tG, float tB)
@@ -983,6 +1017,7 @@ void setMugenTextColorRGB(int tID, float tR, float tG, float tB)
 	e->mR = tR;
 	e->mG = tG;
 	e->mB = tB;
+	e->mBanco = -1;
 }
 
 void setMugenTextRectangle(int tID, const GeoRectangle2D& tRectangle)

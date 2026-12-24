@@ -49,6 +49,7 @@ void unloadMugenSpriteFile(MugenSpriteFile* tFile);
 void unloadMugenSpriteFileSprite(MugenSpriteFileSprite* tSprite);
 MugenSpriteFile loadMugenSpriteFileWithoutPalette(const std::string& tPath);
 MugenSpriteFile loadMugenSpriteFileWithoutPalette(const char* tPath);
+MugenSpriteFile loadMugenSpriteFileBancoFont(const char* tPath, int tBanco);
 MugenSpriteFileSprite* getMugenSpriteFileTextureReference(MugenSpriteFile* tFile, int tGroup, int tSprite);
 
 MugenSpriteFileSprite loadSingleTextureFromPCXBuffer(const Buffer& tBuffer);

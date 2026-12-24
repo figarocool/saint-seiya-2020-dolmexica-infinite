@@ -857,6 +857,7 @@ static void loadSingleSelector(int i, int tOwner) {
 	gCharacterSelectScreenData.mSelectors[i].mNameTextID = addMugenText(character->mDisplayCharacterName, player->mNameOffset.xyz(40.0), player->mNameFont.x);
 	setMugenTextColor(gCharacterSelectScreenData.mSelectors[i].mNameTextID, getMugenTextColorFromMugenTextColorIndex(player->mNameFont.y));
 	setMugenTextAlignment(gCharacterSelectScreenData.mSelectors[i].mNameTextID, getMugenTextAlignmentFromMugenAlignmentIndex(player->mNameFont.z));
+	setMugenTextScale(gCharacterSelectScreenData.mSelectors[i].mNameTextID, transformDreamCoordinates(1, gCharacterSelectScreenData.mLocalCoord.x, getScreenSize().x));
 	setMugenTextTextBoxWidth(gCharacterSelectScreenData.mSelectors[i].mNameTextID, player->mNameWidth);
 
 	moveSelectionToTarget(i, gCharacterSelectScreenData.mSelectors[i].mSelectedCharacter, 0);
@@ -896,6 +897,7 @@ static void loadModeText() {
 	gCharacterSelectScreenData.mModeText.mModeTextID = addMugenText(gCharacterSelectScreenData.mModeName, p, gCharacterSelectScreenData.mHeader.mTitleFont.x); 
 	setMugenTextColor(gCharacterSelectScreenData.mModeText.mModeTextID, getMugenTextColorFromMugenTextColorIndex(gCharacterSelectScreenData.mHeader.mTitleFont.y));
 	setMugenTextAlignment(gCharacterSelectScreenData.mModeText.mModeTextID, getMugenTextAlignmentFromMugenAlignmentIndex(gCharacterSelectScreenData.mHeader.mTitleFont.z));
+	setMugenTextScale(gCharacterSelectScreenData.mModeText.mModeTextID, transformDreamCoordinates(1, gCharacterSelectScreenData.mLocalCoord.x, getScreenSize().x));
 }
 
 static void loadCredits() {
@@ -1387,6 +1389,7 @@ static void updateMugenTextBasedOnVector3DI(int tID, const Vector3DI& tFontData)
 	setMugenTextFont(tID, tFontData.x);
 	setMugenTextColor(tID, getMugenTextColorFromMugenTextColorIndex(tFontData.y));
 	setMugenTextAlignment(tID, getMugenTextAlignmentFromMugenAlignmentIndex(tFontData.z));
+	setMugenTextScale(tID, transformDreamCoordinates(1, gCharacterSelectScreenData.mLocalCoord.x, getScreenSize().x));
 }
 
 static void updateStageCredit(SelectStage* tStage) {

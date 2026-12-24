@@ -1176,6 +1176,8 @@ static void insertLinkedTextureIntoSpriteFile2(MugenSpriteFile* tDst, SFFSprite2
 	insertTextureIntoSpriteFile(tDst, e, tSprite->mGroupNo, tSprite->mItemNo);
 }
 
+static int gBancoFont = -1;
+
 static void loadSingleSprite2(SFFHeader2* tHeader, MugenSpriteFile* tDst, int tHasPalette) {
 	SFFSprite2 sprite;
 	gPrismMugenSpriteFileReaderData.mReader.mRead(&gPrismMugenSpriteFileReaderData.mReader, &sprite, sizeof(SFFSprite2));
@@ -1196,7 +1198,13 @@ static void loadSingleSprite2(SFFHeader2* tHeader, MugenSpriteFile* tDst, int tH
 
 	int isPaletted = sprite.mFormat == 0 || sprite.mFormat == 2 || sprite.mFormat == 4;
 	int isRawPNG = sprite.mFormat == 10 || sprite.mFormat == 11 || sprite.mFormat == 12;
-	const int palette = tHasPalette ? sprite.mPaletteIndex + 1 : sprite.mPaletteIndex;
+	int palette = tHasPalette ? sprite.mPaletteIndex + 1 : sprite.mPaletteIndex;
+	if (gBancoFont >= 0) {
+		// font con piu' colori: si usa la palette (0, banco) al posto di quella della lettera
+		for (int i = 0; i < int(tDst->mPalettes.size()); i++) {
+			if (tDst->mPalettes[i].mGroup == 0 && tDst->mPalettes[i].mItem == gBancoFont) palette = i;
+		}
+	}
 
 	MugenSpriteFileSprite e;
 	if (isPaletted) {
@@ -1505,6 +1513,14 @@ MugenSpriteFile loadMugenSpriteFileWithoutPalette(const std::string& tPath)
 MugenSpriteFile loadMugenSpriteFileWithoutPalette(const char * tPath)
 {
 	return loadMugenSpriteFile(tPath, 0, NULL);
+}
+
+MugenSpriteFile loadMugenSpriteFileBancoFont(const char* tPath, int tBanco)
+{
+	gBancoFont = tBanco;
+	auto ret = loadMugenSpriteFile(tPath, 0, NULL);
+	gBancoFont = -1;
+	return ret;
 }
 
 static void unloadSinglePalette(MugenSpriteFilePalette& palette) {

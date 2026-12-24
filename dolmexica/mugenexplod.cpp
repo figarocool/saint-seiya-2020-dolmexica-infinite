@@ -343,7 +343,7 @@ static void getExplodSpritesAnimationsScale(Explod* e, MugenSpriteFile** tSprite
 	if (e->mIsInFightDefFile) {
 		*tSprites = getDreamFightEffectSprites();
 		*tAnimation = getDreamFightEffectAnimation(e->mAnimationNumber);
-		*tBaseScale = (getScreenSize().y / float(getDreamUICoordinateP())) * getDreamUIFightFXScale();
+		*tBaseScale = (getScreenSize().x / float(getDreamUICoordinateP())) * getDreamUIFightFXScale();
 	}
 	else {
 		*tSprites = getPlayerSprites(e->mPlayer);

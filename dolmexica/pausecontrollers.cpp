@@ -204,7 +204,7 @@ void setDreamSuperPauseAnimation(DreamPlayer* tPlayer, int tIsInPlayerFile, int 
 	else {
 		animation = getDreamFightEffectAnimation(tAnimationNumber);
 		sprites = getDreamFightEffectSprites();
-		baseScale = (getScreenSize().y / float(getDreamUICoordinateP())) * getDreamUIFightFXScale();
+		baseScale = (getScreenSize().x / float(getDreamUICoordinateP())) * getDreamUIFightFXScale();
 	}
 
 	gPauseControllerData.mSuperPause.mHasAnimation = 1;

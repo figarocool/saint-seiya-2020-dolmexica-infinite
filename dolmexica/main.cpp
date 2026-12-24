@@ -22,6 +22,7 @@
 #include "stage.h"
 #include "config.h"
 #include "dolmexicadebug.h"
+#include "gamelogic.h"
 #include "initscreen.h"
 
 char romdisk_buffer[1];
@@ -56,6 +57,32 @@ void exitGame() {
 #endif
 }
 
+#ifndef VITA
+// Per le prove: CDZ_LOTTA="personaggio1.def|personaggio2.def|livello.def" salta i menu
+// e fa combattere due avversari guidati dal computer.
+static void fineLottaDiretta() {
+	abortScreenHandling();
+}
+
+bool avviaLottaDiretta() {
+	const char* lotta = getenv("CDZ_LOTTA");
+	if (!lotta) return false;
+	const std::string testo = lotta;
+	const auto a = testo.find('|');
+	const auto b = testo.find('|', a + 1);
+	if (a == std::string::npos || b == std::string::npos) return false;
+	const auto base = getDolmexicaAssetFolder();
+	setPlayerDefinitionPath(0, (base + "chars/" + testo.substr(0, a)).c_str());
+	setPlayerDefinitionPath(1, (base + "chars/" + testo.substr(a + 1, b - a - 1)).c_str());
+	setDreamStageMugenDefinition((base + "stages/" + testo.substr(b + 1)).c_str(), "");
+	setPlayerPreferredPalette(0, 1);
+	setPlayerPreferredPalette(1, 1);
+	setGameModeWatch();
+	startFightScreen(fineLottaDiretta, fineLottaDiretta);
+	return true;
+}
+#endif
+
 int main(int argc, char** argv) {
 	(void)argc;
 	(void)argv;
@@ -68,7 +95,7 @@ int main(int argc, char** argv) {
 #endif
 
 	setGameName("DOLMEXICA INFINITE");
-	setScreenSize(320, 240);
+	setScreenSize(320, 180); // 16:9 come il gioco originale (1280x720)
 
 	if (!isOnDreamcast()) {
 		setMugenSpriteFileReaderSubTextureSplit(8, 1024);

@@ -41,6 +41,11 @@ typedef struct {
 
 typedef struct {
 	MugenSpriteFile mSprites;
+	// Banchi di colore: lo stesso font con un'altra palette, caricati solo quando servono
+	std::map<int, MugenSpriteFile> mBanchi;
+	std::string mPercorsoDef;
+	std::string mNomeFile;
+	int mHaBanchi;
 } MugenBitmapFont;
 
 typedef struct {

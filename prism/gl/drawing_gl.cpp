@@ -394,10 +394,11 @@ namespace prism {
 		for (int i = 0; i < 256; i++) { d[4 * i] = s[4 * i + 1]; d[4 * i + 1] = s[4 * i + 2]; d[4 * i + 2] = s[4 * i + 3]; d[4 * i + 3] = s[4 * i]; }
 		gDisegno.mPaletteCambiata[tPaletteID] = true;
 	}
+	// nonostante il nome, i byte arrivano in ordine R, G, B come nei file ACT e PCX
 	void setPaletteFromBGR256WithFirstValueTransparentBuffer(int tPaletteID, const Buffer& tBuffer) {
 		const uint8_t* s = (const uint8_t*)tBuffer.mData;
 		uint8_t* d = (uint8_t*)gDisegno.mColoriPalette[tPaletteID];
-		for (int i = 0; i < 256; i++) { d[4 * i] = s[3 * i + 2]; d[4 * i + 1] = s[3 * i + 1]; d[4 * i + 2] = s[3 * i]; d[4 * i + 3] = i ? 255 : 0; }
+		for (int i = 0; i < 256; i++) { d[4 * i] = s[3 * i]; d[4 * i + 1] = s[3 * i + 1]; d[4 * i + 2] = s[3 * i + 2]; d[4 * i + 3] = i ? 255 : 0; }
 		gDisegno.mPaletteCambiata[tPaletteID] = true;
 	}
 

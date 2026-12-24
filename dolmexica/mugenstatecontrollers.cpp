@@ -5208,7 +5208,7 @@ static int handleGameMakeAnimController(DreamMugenStateController* tController, 
 	auto element = addMugenAnimation(getDreamFightEffectAnimation(animationNumber), getDreamFightEffectSprites(), pos.xyz(isUnderPlayer ? GAME_MAKE_ANIM_UNDER_Z : GAME_MAKE_ANIM_OVER_Z));
 	setMugenAnimationCameraPositionReference(element, getDreamMugenStageHandlerCameraPositionReference());
 	setMugenAnimationNoLoop(element);
-	setMugenAnimationBaseDrawScale(element, (getScreenSize().y / float(getDreamUICoordinateP())) * getDreamUIFightFXScale() * coordinateDrawScale);
+	setMugenAnimationBaseDrawScale(element, (getScreenSize().x / float(getDreamUICoordinateP())) * getDreamUIFightFXScale() * coordinateDrawScale);
 	setMugenAnimationCameraEffectPositionReference(element, getDreamMugenStageHandlerCameraEffectPositionReference());
 	setMugenAnimationCameraScaleReference(element, getDreamMugenStageHandlerCameraZoomReference());
 

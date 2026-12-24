@@ -530,6 +530,7 @@ static void loadFightDefScript(MugenDefScript* tScript, char* tDefPath) {
 		std::string folder;
 		getPathToFile(folder, motifPath.c_str());
 		std::string fightPath;
+		int coordinateMotif = 320;
 		if (!gFightUIData.mCustomFightMotifPath.empty()) {
 			fightPath = gFightUIData.mCustomFightMotifPath;
 			fightPath = findMugenSystemOrFightFilePath(fightPath, folder);
@@ -539,16 +540,21 @@ static void loadFightDefScript(MugenDefScript* tScript, char* tDefPath) {
 		{
 			MugenDefScript script;
 			loadMugenDefScript(&script, motifPath);
+			coordinateMotif = getMugenDefVector2DIOrDefault(&script, "info", "localcoord", Vector2DI(320, 240)).x;
 			fightPath = getSTLMugenDefStringVariable(&script, "files", "fight");
 			fightPath = findMugenSystemOrFightFilePath(fightPath, folder);
 			unloadMugenDefScript(&script);
 		}
 
 		strcpy(tDefPath, fightPath.c_str());
-		gFightUIData.mFightFX.mCoordinateP = 320;
+		// senza indicazioni proprie, le barre usano le misure del menu
+		gFightUIData.mFightFX.mCoordinateP = coordinateMotif;
 	}
 
 	loadMugenDefScript(tScript, tDefPath);
+	if (isMugenDefVector2DIVariable(tScript, "info", "localcoord")) {
+		gFightUIData.mFightFX.mCoordinateP = getMugenDefVector2DIOrDefault(tScript, "info", "localcoord", Vector2DI(320, 240)).x;
+	}
 }
 
 static void loadFightDefFilesFromScript(MugenDefScript* tScript, char* tDefPath) {
@@ -639,7 +645,7 @@ static void loadSingleUIComponentWithFullComponentName(MugenDefScript* tScript, 
 
 	*oAnimationElement = addMugenAnimation(*oAnimation, tSprites, Vector3D(0,0,0));
 	setMugenAnimationBasePosition(*oAnimationElement, oPosition);
-	setMugenAnimationBaseDrawScale(*oAnimationElement, tCoordinateScale * gFightUIData.mFightFX.mScale * tAdditionalDrawScale);
+	setMugenAnimationBaseDrawScale(*oAnimationElement, tCoordinateScale * tAdditionalDrawScale);
 	setMugenAnimationDrawScale(*oAnimationElement, scale);
 
 	if (faceDirection == -1) {
@@ -681,13 +687,24 @@ static void loadSingleUITextWithFullComponentNameForStorage(MugenDefScript* tScr
 }
 
 
+// Scala scritta nel file delle barre per un testo, per esempio "p1.name.scale = 2,2"
+static float leggiScalaTesto(MugenDefScript* tScript, const char* tGruppo, const char* tNome) {
+	char nome[1024];
+	sprintf(nome, "%s.scale", tNome);
+	return getMugenDefVector2DOrDefault(tScript, tGruppo, nome, Vector2D(1, 1)).x;
+}
+
+static float getScalaBarre() {
+	return getScreenSize().x / float(getDreamUICoordinateP());
+}
+
 static void loadSingleUITextWithFullComponentName(MugenDefScript* tScript, const Position& tBasePosition, const char* tGroupName, const char* tComponentName, float tZ, int* oTextID, Position* oPosition, int tIsReadingText, char* tText, Vector3DI* oFontData, float tCoordinateScale) {
 	loadSingleUITextWithFullComponentNameForStorage(tScript, tBasePosition, tGroupName, tComponentName, tZ, oPosition, tIsReadingText, tText, oFontData, tCoordinateScale);
 
 	*oTextID = addMugenText(tText, *oPosition, oFontData->x);
 	setMugenTextColor(*oTextID, getMugenTextColorFromMugenTextColorIndex(oFontData->y));
 	setMugenTextAlignment(*oTextID, getMugenTextAlignmentFromMugenAlignmentIndex(oFontData->z));
-	setMugenTextScale(*oTextID, tCoordinateScale * gFightUIData.mFightFX.mScale);
+	setMugenTextScale(*oTextID, tCoordinateScale * leggiScalaTesto(tScript, tGroupName, tComponentName));
 }
 
 
@@ -812,10 +829,11 @@ static void loadSingleWinIcon(int i, MugenDefScript* tScript) {
 
 	sprintf(name, "p%d.pos", i + 1);
 	winIcon->mPosition = getMugenDefVectorOrDefault(tScript, "winicon", name, Vector3D(0, 0, 0));
+	winIcon->mPosition *= getScalaBarre();
 	winIcon->mPosition.z = UI_BASE_Z;
 
 	sprintf(name, "p%d.iconoffset", i + 1);
-	winIcon->mOffset = getMugenDefVectorOrDefault(tScript, "winicon", name, Vector3D(0, 0, 0));
+	winIcon->mOffset = getMugenDefVectorOrDefault(tScript, "winicon", name, Vector3D(0, 0, 0)) * getScalaBarre();
 
 	sprintf(name, "p%d.counter.offset", i + 1);
 	winIcon->mCounterOffset = getMugenDefVectorOrDefault(tScript, "winicon", name, Vector3D(0, 0, 0));
@@ -874,7 +892,7 @@ static void loadSingleCombo(int i, MugenDefScript* tScript) {
 	combo->mPosition.z = UI_BASE_Z;
 
 	sprintf(name, "team%d.start.x", i + 1);
-	combo->mStartX = getMugenDefFloatOrDefault(tScript, "combo", name, 0);
+	combo->mStartX = getMugenDefFloatOrDefault(tScript, "combo", name, 0) * coordinateScale;
 
 	sprintf(name, "team%d.counter.font", i + 1);
 	combo->mCounterFont = getMugenDefVectorIOrDefault(tScript, "combo", name, Vector3DI(-1, 0, 1));
@@ -887,6 +905,7 @@ static void loadSingleCombo(int i, MugenDefScript* tScript) {
 	combo->mFont = getMugenDefVectorIOrDefault(tScript, "combo", name, Vector3DI(-1, 0, 1));
 	sprintf(name, "team%d.text.offset", i + 1);
 	combo->mTextOffset = getMugenDefVectorOrDefault(tScript, "combo", name, Vector3D(0, 0, 0));
+	combo->mTextOffset *= coordinateScale;
 	combo->mTextOffset.z = 0;
 
 	sprintf(name, "team%d.displaytime", i + 1);
@@ -895,6 +914,10 @@ static void loadSingleCombo(int i, MugenDefScript* tScript) {
 	const auto startPosition = Vector3D(combo->mPosition.x, combo->mPosition.y, combo->mPosition.z);
 	combo->mNumberTextID = addMugenTextMugenStyle("111", startPosition, combo->mCounterFont);
 	combo->mTextID = addMugenTextMugenStyle(combo->mText, startPosition, combo->mFont);
+	sprintf(name, "team%d.counter", i + 1);
+	setMugenTextScale(combo->mNumberTextID, coordinateScale * leggiScalaTesto(tScript, "combo", name));
+	sprintf(name, "team%d.text", i + 1);
+	setMugenTextScale(combo->mTextID, coordinateScale * leggiScalaTesto(tScript, "combo", name));
 	
 	if (i == 0) {
 		combo->mCurrentX = combo->mStartX - getMugenTextSizeX(combo->mNumberTextID);
@@ -943,7 +966,8 @@ static void loadTimer(MugenDefScript* tScript) {
 
 	loadSingleUIComponentWithFullComponentName(tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "time", "bg", 0, &gFightUIData.mTime.mBGAnimation, &gFightUIData.mTime.mOwnsBGAnimation, &gFightUIData.mTime.mBGAnimationElement, &gFightUIData.mTime.mBGPosition, coordinateScale, 1.0);
 
-	gFightUIData.mTime.mPosition = getMugenDefVectorOrDefault(tScript, "time", "counter.offset", Vector3D(0, 0, 0));
+	gFightUIData.mTime.mPosition = getMugenDefVectorOrDefault(tScript, "time", "counter.offset", Vector3D(0, 0, 0)) * coordinateScale;
+	gFightUIData.mTime.mPosition.z = 0;
 	gFightUIData.mTime.mPosition = vecAdd(gFightUIData.mTime.mPosition, basePosition);
 	gFightUIData.mTime.mPosition.z+=10;
 
@@ -954,6 +978,7 @@ static void loadTimer(MugenDefScript* tScript) {
 	gFightUIData.mTime.mFont = getMugenDefVectorIOrDefault(tScript, "time", "counter.font", Vector3DI(-1, 0, 0));
 
 	playDisplayText(&gFightUIData.mTime.mTextID, "99", gFightUIData.mTime.mPosition, gFightUIData.mTime.mFont, 0);
+	setMugenTextScale(gFightUIData.mTime.mTextID, coordinateScale * leggiScalaTesto(tScript, "time", "counter"));
 	
 	gFightUIData.mTime.mTimerFreezeFlag = 0;
 	resetDreamTimer();
@@ -1374,23 +1399,18 @@ static void updateHitSparks() {
 }
 
 static void setBarToPercentage(MugenAnimationHandlerElement* tAnimationElement, const Vector2D& tRange, float tPercentage) {
-	const auto fullSize = (tRange.y - tRange.x);
-	const auto newSize = (int)(fullSize * tPercentage);
-	const auto coordinateScale = getScreenSize().x / float(getDreamUICoordinateP());
-	const auto scaleFactor = 1.0f / getMugenAnimationDrawScale(tAnimationElement).x;
-	auto posX = (getMugenAnimationPosition(tAnimationElement) + *getMugenAnimationBasePosition(tAnimationElement)).x;
-	Vector2D finalRange;
-	if (!getMugenAnimationIsFacingRight(tAnimationElement))
-	{
-		posX -= std::fabs(fullSize); // basically has to work on non-inverted display
-		finalRange = Vector2D(posX + tRange.y - newSize * coordinateScale * scaleFactor, posX + tRange.y);
+	// L'intervallo e' nelle misure delle barre e non dipende dal verso del disegno.
+	// Il ritaglio invece lavora sui punti dell'immagine, prima di scala e specchio.
+	const auto scala = getMugenAnimationDrawScale(tAnimationElement).x * getScalaBarre();
+	const auto centro = (getMugenAnimationPosition(tAnimationElement) + *getMugenAnimationBasePosition(tAnimationElement)).x;
+	auto inizio = tRange.x * getScalaBarre() / scala;
+	auto fine = (tRange.x + (tRange.y - tRange.x) * tPercentage) * getScalaBarre() / scala;
+	if (!getMugenAnimationIsFacingRight(tAnimationElement)) {
+		inizio = -inizio;
+		fine = -fine;
 	}
-	else
-	{
-		finalRange = Vector2D(posX + tRange.x, posX + tRange.x + newSize * coordinateScale * scaleFactor);
-	}
-	setMugenAnimationConstraintRectangle(tAnimationElement, GeoRectangle2D(std::min(finalRange.x, finalRange.y), -INF / 2, std::fabs(finalRange.x - finalRange.y), INF));
-	setMugenAnimationRectangleWidth(tAnimationElement, int((tPercentage > 1e-3) ? std::fabs(fullSize) : 0)); // getting rid of that final pixel when bar empty
+	setMugenAnimationConstraintRectangle(tAnimationElement, GeoRectangle2D(centro + std::min(inizio, fine), -INF / 2, std::fabs(fine - inizio), INF));
+	setMugenAnimationRectangleWidth(tAnimationElement, (tPercentage > 1e-3) ? 100000 : 0); // barra vuota: niente ultimo puntino
 }
 
 static void updateSingleHealthBar(int i) {
@@ -1490,6 +1510,7 @@ static void playDisplayAnimation(MugenAnimationHandlerElement** oAnimationElemen
 	if (tFaceDirection == -1) {
 		setMugenAnimationFaceDirection(*oAnimationElement, 0);
 	}
+	setMugenAnimationBaseDrawScale(*oAnimationElement, getScalaBarre());
 	setMugenAnimationDrawScale(*oAnimationElement, tScale);
 
 	if (tStartTime > 0) {
@@ -1506,6 +1527,7 @@ static void playDisplayText(int* oTextID, const char* tText, const Position& tPo
 	*oTextID = addMugenText(tText, tPosition, tFont.x);
 	setMugenTextColor(*oTextID, getMugenTextColorFromMugenTextColorIndex(tFont.y));
 	setMugenTextAlignment(*oTextID, getMugenTextAlignmentFromMugenAlignmentIndex(tFont.z));
+	setMugenTextScale(*oTextID, getScalaBarre());
 
 	if (tStartTime > 0) {
 		setMugenTextVisibility(*oTextID, 0);
@@ -2407,6 +2429,7 @@ static void addGeneralWinIcon(int tPlayer, const WinIconType& tWinIconType, int 
 	Position pos = vecAdd2D(icon->mPosition, vecScale(icon->mOffset, id));	
 	icon->mIconAnimations[id] = createOneFrameMugenAnimationForSprite(tWinIconType.mSprite.x, tWinIconType.mSprite.y);
 	icon->mIconAnimationElements[id] = addMugenAnimation(icon->mIconAnimations[id], &gFightUIData.mFightSprites, pos);
+	setMugenAnimationBaseDrawScale(icon->mIconAnimationElements[id], getScalaBarre());
 	setMugenAnimationDrawScale(icon->mIconAnimationElements[id], tWinIconType.mScale);
 
 	icon->mHasIsPerfectIcon[id] = tIsPerfect;
@@ -2414,6 +2437,7 @@ static void addGeneralWinIcon(int tPlayer, const WinIconType& tWinIconType, int 
 		pos.z++;
 		icon->mPerfectIconAnimations[id] = createOneFrameMugenAnimationForSprite(icon->mPerfectWin.mSprite.x, icon->mPerfectWin.mSprite.y);
 		icon->mPerfectIconAnimationElements[id] = addMugenAnimation(icon->mPerfectIconAnimations[id], &gFightUIData.mFightSprites, pos);
+		setMugenAnimationBaseDrawScale(icon->mPerfectIconAnimationElements[id], getScalaBarre());
 		setMugenAnimationDrawScale(icon->mPerfectIconAnimationElements[id], icon->mPerfectWin.mScale);
 	}
 
