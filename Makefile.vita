@@ -15,7 +15,7 @@ PRISM_OBJS := $(OBJS) windows/file_win.o windows/math_win.o vita/log_vita.o wind
 include dolmexica/Makefile.common
 TUTTI := $(addprefix $(CART)/prism/,$(PRISM_OBJS)) $(addprefix $(CART)/dolmexica/,$(OBJS))
 CXX := arm-vita-eabi-g++
-CXXFLAGS := -std=c++17 -fpermissive -w -O2 -mtune=cortex-a9 -mfpu=neon -ftree-vectorize -Wl,-q -MMD -DVITA -DPRISM_GL -Iprism/include -Idolmexica \
+CXXFLAGS := -std=c++17 -fpermissive -w -O2 -fno-strict-aliasing -mtune=cortex-a9 -mfpu=neon -ftree-vectorize -Wl,-q -MMD -DVITA -DPRISM_GL -Iprism/include -Idolmexica \
  -idirafter $(ALTRO)/include -idirafter $(ALTRO)/include/freetype2
 LDLIBS := -lvitaGL -lvitashark -lSceShaccCgExt -lSceShaccCg_stub -lmathneon -ltaihen_stub $(ALTRO)/lib/libfreetype.a $(ALTRO)/lib/libbz2.a -lpng $(ALTRO)/lib/libzstd.a -lz -lm -lpthread \
  -lSceLibKernel_stub -lSceKernelDmacMgr_stub -lSceGxm_stub -lSceDisplay_stub -lSceCtrl_stub -lSceTouch_stub -lSceAudio_stub -lSceAppMgr_stub \

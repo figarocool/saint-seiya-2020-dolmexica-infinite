@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "ai.h"
 
 #include <assert.h>
@@ -192,6 +193,7 @@ void setDreamAIActive(DreamPlayer * p)
 
 	DreamMugenCommands* commands = &p->mHeader->mFiles.mCommands;
 	stl_string_map_map(commands->mCommands, insertSingleCommandName, &e.mCommandNames);
+	std::sort(e.mCommandNames.begin(), e.mCommandNames.end()); // stesso ordine su PC e Vita: con lo stesso seme la lotta e' identica
 
 	gAI.mHandledPlayers.push_back(e);
 }

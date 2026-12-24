@@ -1,6 +1,9 @@
 #include "prism/file.h"
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
 #include <filesystem>
 
 #include "prism/log.h"
@@ -21,7 +24,7 @@ extern int romdisk_buffer_length;
 
 namespace prism {
 
-#ifdef __linux__
+#if defined(__linux__) || defined(VITA)
 #include <dirent.h>
 #include <strings.h>
 #include <sys/stat.h>
@@ -29,9 +32,14 @@ namespace prism {
 	static int resolvePathCaseInsensitive(const char* tPath, char* oResolved, size_t tResolvedSize) {
 		char base[1024];
 		const char* p = tPath;
+		const char* duePunti = strchr(p, ':');
 		if (*p == '/') {
 			strcpy(base, "/");
 			p++;
+		}
+		else if (duePunti) { // PS Vita: "ux0:data/..."
+			snprintf(base, sizeof(base), "%.*s", int(duePunti - p) + 1, p);
+			p = duePunti + 1;
 		}
 		else {
 			strcpy(base, ".");
@@ -240,8 +248,14 @@ namespace prism {
 			ret = fopen((std::string("app0:dati") + (path + lunghezzaBase)).c_str(), flags);
 		}
 #endif
-#ifdef __linux__
-		if (!ret && tFlags == O_RDONLY) {
+#if defined(__linux__) || defined(VITA)
+#ifdef VITA
+		// la console non distingue le maiuscole; l'emulatore su Linux invece si': CDZ_MAIUSCOLE=1 in prova.txt
+		static const bool cerca = getenv("CDZ_MAIUSCOLE") != nullptr;
+#else
+		const bool cerca = true;
+#endif
+		if (!ret && cerca && tFlags == O_RDONLY) {
 			char resolved[1024];
 			if (resolvePathCaseInsensitive(path, resolved, sizeof(resolved))) {
 				ret = fopen(resolved, flags);
