@@ -1781,6 +1781,11 @@ static int checkPlayerHitGuardFlagsAndReturnIfGuardable(DreamPlayer* tPlayer, ch
 
 static void setPlayerUnguarding(DreamPlayer* p);
 
+// "kill = 0" e "guard.kill = 0": il colpo lascia sempre almeno un punto di vita
+static int limitaDannoNonMortale(DreamPlayer* p, int tDanno) {
+	return std::min(tDanno, std::max(0, getPlayerLife(getPlayerRoot(p)) - 1));
+}
+
 static int isPlayerInCorner(DreamPlayer* p, int tIsCheckingRightCorner);
 
 static void handlePlayerCornerPush(DreamPlayer* p, DreamPlayer* tOtherPlayer) {
@@ -1908,6 +1913,11 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 		setPlayerUnguarding(p);
 	}
 
+	// Un colpo parato che toglie l'ultima vita vale come un colpo preso: niente stato di parata.
+	const auto dannoParato = int(getActiveHitDataGuardDamage(p) * getPlayerAttackMultiplier(tOtherPlayer) * getInvertedPlayerDefenseMultiplier(p));
+	const auto isAbbattutoInParata = isPlayerGuarding(p) && isPlayer(p) && getActiveHitDataGuardKill(p) && getPlayerLife(p) > 0 && dannoParato >= getPlayerLife(p);
+	if (isAbbattutoInParata) setPlayerUnguarding(p);
+
 	if (isPlayerGuarding(p)) {
 		setActiveHitDataVelocityX(p, getActiveHitDataGuardVelocity(p), getPlayerCoordinateP(p));
 		setActiveHitDataVelocityY(p, 0, getPlayerCoordinateP(p));
@@ -1937,7 +1947,8 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	int powerUp1;
 	int powerUp2;
 	if (isPlayerGuarding(p)) {
-		damage = (int)(getActiveHitDataGuardDamage(p) * getPlayerAttackMultiplier(tOtherPlayer) * getInvertedPlayerDefenseMultiplier(p));
+		damage = dannoParato;
+		if (!getActiveHitDataGuardKill(p)) damage = limitaDannoNonMortale(p, damage);
 		powerUp1 = getActiveHitDataPlayer2GuardPowerAdded(p);
 		powerUp2 = getActiveHitDataPlayer1GuardPowerAdded(p);
 		hitPauseDuration = getActiveHitDataPlayer1GuardPauseTime(p);
@@ -1945,6 +1956,8 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	}
 	else {
 		damage = (int)(getActiveHitDataDamage(p) * getPlayerAttackMultiplier(tOtherPlayer) * getInvertedPlayerDefenseMultiplier(p));
+		if (isAbbattutoInParata) damage = dannoParato;
+		else if (!getActiveHitDataKill(p)) damage = limitaDannoNonMortale(p, damage);
 		powerUp1 = getActiveHitDataPlayer2PowerAdded(p);
 		powerUp2 = getActiveHitDataPlayer1PowerAdded(p);
 		hitPauseDuration = getActiveHitDataPlayer1PauseTime(p);
@@ -1980,6 +1993,8 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	// A new hit ends any hitpause still active from a previous hit, so the hit states are processed unpaused before the new hitpause is applied
 	setPlayerUnHitPaused(p);
 	setPlayerUnHitPaused(tOtherPlayer);
+	// nell'originale il colpo mortale fa rialzare chi e' accovacciato: stato 5000 e non 5010
+	if (isPlayer(p) && !isPlayerGuarding(p) && !hasPlayerMatchingHitOverride && damage >= getPlayerLife(p) && getPlayerStateType(p) == MUGEN_STATE_TYPE_CROUCHING) setPlayerStateType(p, MUGEN_STATE_TYPE_STANDING);
 	setPlayerHitStates(p, tOtherPlayer, hasPlayerMatchingHitOverride);
 
 	if (isPlayerGuarding(p)) {
@@ -1993,6 +2008,7 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 
 	if (!isPlayerProjectile(p)) {
 		addPlayerDamage(getPlayerRoot(p), tOtherPlayer, damage);
+		if (isAbbattutoInParata) p->mCheeseWinFlag = 1;
 	}
 	addPlayerPower(getPlayerRoot(p), powerUp1);
 	addPlayerPower(tOtherPlayer, powerUp2);
@@ -3141,8 +3157,14 @@ int hasPlayerStateSelf(DreamPlayer* p, int mNewState)
 	return hasDreamHandledStateMachineStateSelf(p->mRegisteredStateMachine, mNewState);
 }
 
+// Nell'originale chi non ha piu' vita non puo' tornare in piedi: invece dello stato 0 cade (stato 5030). Misurato con le sonde "morteC/M/N".
+static int getStatoPerChiEMorto(DreamPlayer* p, int tNuovoStato) {
+	return (tNuovoStato == 0 && !p->mIsAlive && isPlayer(p)) ? 5030 : tNuovoStato;
+}
+
 void changePlayerState(DreamPlayer* p, int mNewState)
 {
+	mNewState = getStatoPerChiEMorto(p, mNewState);
 	setProfilingSectionMarkerCurrentFunction();
 	if (getPlayerControl(p) && !isInOwnStateMachine(p->mRegisteredStateMachine)) {
 		changeDreamHandledStateMachineStateToOwnStateMachineWithoutChangingState(p->mRegisteredStateMachine);
@@ -3177,6 +3199,7 @@ void changePlayerStateToOtherPlayerStateMachineBeforeImmediatelyEvaluatingIt(Dre
 
 void changePlayerStateBeforeImmediatelyEvaluatingIt(DreamPlayer* p, int mNewState)
 {
+	mNewState = getStatoPerChiEMorto(p, mNewState);
 	if (getPlayerControl(p) && !isInOwnStateMachine(p->mRegisteredStateMachine)) {
 		changeDreamHandledStateMachineStateToOwnStateMachineWithoutChangingState(p->mRegisteredStateMachine);
 	}
@@ -3193,7 +3216,7 @@ void changePlayerStateBeforeImmediatelyEvaluatingIt(DreamPlayer* p, int mNewStat
 
 void changePlayerStateToSelfBeforeImmediatelyEvaluatingIt(DreamPlayer* p, int tNewState)
 {
-	changeDreamHandledStateMachineStateToOwnStateMachine(p->mRegisteredStateMachine, tNewState);
+	changeDreamHandledStateMachineStateToOwnStateMachine(p->mRegisteredStateMachine, getStatoPerChiEMorto(p, tNewState));
 }
 
 void changePlayerStateIfDifferent(DreamPlayer* p, int tNewState)
@@ -3634,7 +3657,9 @@ static void setPlayerDead(DreamPlayer* p) {
 	else {
 		setActiveHitDataVelocityY(p, activeVelocity - 2.0f, 320);
 	}
-	changePlayerStateToSelf(p, 5080);
+	// Come nell'originale (misurato con le sonde "morteX"): chi non e' gia' sotto colpo cade passando dallo stato 5030,
+	// chi e' sotto colpo resta nello stato in cui si trova (per esempio dentro una presa).
+	if (getPlayerStateMoveType(p) != MUGEN_STATE_MOVE_TYPE_BEING_HIT) changePlayerStateToSelf(p, 5030);
 }
 
 float getPlayerDeathVelAddY(DreamPlayer* p, int tCoordinateP)

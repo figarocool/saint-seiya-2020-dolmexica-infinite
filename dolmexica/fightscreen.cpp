@@ -206,6 +206,7 @@ static Screen* getDreamFightScreen() {
 static void loadFightFonts(void* tCaller) {
 	(void)tCaller;
 	loadMugenFightFonts();
+	loadFightResultFont();
 }
 
 static void exitFightScreenCB(void* /*tCaller*/) {

@@ -5,7 +5,7 @@ import os
 L=S('leggi',os.path.dirname(os.path.abspath(__file__))+'/leggi-sonda.py').load_module()
 nostro={}
 for r in open(sys.argv[2]):
-    s,t,x,y,z=r.split()
+    s,t,x,y,z=r.split()[:5]
     if s=='7000': nostro.setdefault(int(t),(float(x),float(y),float(z)*100))
 orig={v['k']*80+v['t']:(v['x'],v['y'],v['zoom']*100) for v in L.leggi(sys.argv[1])}
 def dist(sp): 

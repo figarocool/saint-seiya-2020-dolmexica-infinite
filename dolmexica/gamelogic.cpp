@@ -69,6 +69,7 @@ static struct {
 	int mIsDisplayingWinPose;
 
 	int mTimeSinceKO;
+	int mTornatoLibero[2]; // dopo il KO il lottatore ha riavuto il controllo
 	int mTempoFineRound;
 
 	int mRoundNotOverFlag;
@@ -155,6 +156,7 @@ static void startRound() {
 	gGameLogicData.mRoundWinner = nullptr;
 	gGameLogicData.mRoundStateNumber = ROUND_STATE_FADE_IN;
 	gGameLogicData.mTimeSinceKO = 0;
+	gGameLogicData.mTornatoLibero[0] = gGameLogicData.mTornatoLibero[1] = 0;
 	gGameLogicData.mTempoFineRound = -1;
 	gGameLogicData.mIsDisplayingIntro = 0;
 	gGameLogicData.mIsDisplayingWinPose = 0;
@@ -569,11 +571,11 @@ static void updateIntroSkip() {
 
 // Un lottatore e' a posto quando e' fermo a terra e libero. Chi e' sconfitto resta "sotto colpo" fino allo stato 5150;
 // alcuni (Kancervero) hanno una caduta tutta loro, e nell'originale basta che tocchino terra.
-static int isLottatoreAPosto(DreamPlayer* p) {
+static int isLottatoreAPosto(int tIndice) {
+	const auto p = getRootPlayer(tIndice);
 	const auto stato = getPlayerState(p);
-	const auto fermo = getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_IDLE && getPlayerStateType(p) != MUGEN_STATE_TYPE_AIR;
-	if (!isPlayerAlive(p)) return stato == 5150 || (fermo && getPlayerPositionY(p, getDreamMugenStageHandlerCameraCoordinateP()) >= 0);
-	return fermo && stato < 120;
+	if (!isPlayerAlive(p)) return stato == 5150; // misurato con la sonda "morteP": nessun altro stato vale
+	return gGameLogicData.mTornatoLibero[tIndice] && getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_IDLE && getPlayerStateType(p) != MUGEN_STATE_TYPE_AIR && stato < 120;
 }
 
 static void updateTimeSinceKO() {
@@ -587,14 +589,18 @@ static void updateTimeSinceKO() {
 		gGameLogicData.mTempoFineRound++;
 		return;
 	}
-	if (tempo == getOverWaitTime()) {
-		setPlayerControl(getRootPlayer(0), 0);
-		setPlayerControl(getRootPlayer(1), 0);
+	// da over.waittime in poi si toglie il controllo a chi lo ha o lo riprende
+	if (tempo >= getOverWaitTime()) {
+		for (int i = 0; i < 2; i++) {
+			if (!getPlayerControl(getRootPlayer(i))) continue;
+			gGameLogicData.mTornatoLibero[i] = 1;
+			setPlayerControl(getRootPlayer(i), 0);
+		}
 	}
 	if (tempo < getOverWaitTime() || tempo <= getOverHitTime() || gGameLogicData.mRoundNotOverFlag) return;
 
-	static const auto ATTESA_MASSIMA = 60 * 20; // per non restare fermi con un personaggio difettoso
-	if (tempo < ATTESA_MASSIMA && !(isLottatoreAPosto(getRootPlayer(0)) && isLottatoreAPosto(getRootPlayer(1)))) return;
+	static const auto ATTESA_MASSIMA = 900; // se il vincitore non torna mai libero anche l'originale smette di aspettare (sonda "morteM")
+	if (tempo < ATTESA_MASSIMA && !(isLottatoreAPosto(0) && isLottatoreAPosto(1))) return;
 
 	// roundstate 4: da qui contano win.time, over.wintime e over.time
 	gGameLogicData.mRoundStateNumber = ROUND_STATE_WIN_POSE;

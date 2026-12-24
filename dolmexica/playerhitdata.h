@@ -468,6 +468,8 @@ void setHitDataNoChainID(DreamPlayer* tPlayer, int tID1, int tID2);
 void setHitDataHitOnce(DreamPlayer* tPlayer, int tIsOnlyAffectingOneOpponent);
 void setHitDataKill(DreamPlayer* tPlayer, int tCanKill);
 void setHitDataGuardKill(DreamPlayer* tPlayer, int tCanKill);
+int getActiveHitDataKill(DreamPlayer* tPlayer);
+int getActiveHitDataGuardKill(DreamPlayer* tPlayer);
 int getActiveHitDataFallKill(DreamPlayer* tPlayer);
 void setHitDataFallKill(DreamPlayer* tPlayer, int tCanKill);
 void setHitDataNumberOfHits(DreamPlayer* tPlayer, int tNumberOfHits);

@@ -314,3 +314,118 @@ trigger1=teamside=1 && gametime=[520,600]
 edge=30,50
 """+''.join(punto(n+1,40+8*n,v).replace('State 7000','State -2') for n,v in enumerate(W))
 open(D5+'/largo.cns','w').write(c); open(D5+'/largo.cmd','w').write(C+'[Statedef -1]\n[State -1, niente]\ntype=Null\ntrigger1=0\n')
+# Seste sonde, "morteX": P2 a gametime 400 entra in uno stato suo e dopo 20 fotogrammi si toglie tutta la vita senza essere colpito.
+# A in piedi, B in aria, C in piedi ma sotto colpo (movetype H), D a terra, E mentre attacca. Si leggono con leggi-arbitro.py
+for nome,tipo,movimento in (('morteA','S','I'),('morteB','A','I'),('morteC','S','H'),('morteD','L','I'),('morteE','S','A')):
+    D6=sys.argv[1]+'/'+nome; os.makedirs(D6,exist_ok=True)
+    for f in ('sff','snd','air'): open(D6+f'/{nome}.'+f,'wb').write(open(D3+'/arbitro.'+f,'rb').read())
+    open(D6+f'/{nome}.def','w').write(open(D+'/sonda.def').read().replace('sonda',nome))
+    c=open(D3+'/arbitro.cns').read()
+    stato=f"""[Statedef 6000]
+type={tipo}
+movetype={movimento}
+physics=N
+anim=0
+ctrl=0
+velset=0,0
+[State 6000, su]
+type=PosSet
+trigger1=time=0 && {int(tipo=='A')}
+y=-60
+[State 6000, muore]
+type=LifeSet
+trigger1=time=20
+value=0
+[State 6000, f]
+type=ChangeState
+trigger1=time=300
+value=0
+"""
+    c=c.replace('[Statedef -2]\n',stato+"""[Statedef -2]
+[State -2, fermo]
+type=CtrlSet
+trigger1=1
+value=0
+[State -2, via]
+type=ChangeState
+trigger1=teamside=2 && gametime=400
+value=6000
+""")
+    open(D6+f'/{nome}.cns','w').write(c); open(D6+f'/{nome}.cmd','w').write(C+'[Statedef -1]\n[State -1, niente]\ntype=Null\ntrigger1=0\n')
+# Settime sonde, "colpoX": colpo mortale SENZA caduta (fall=0) contro chi e' in piedi (F), accovacciato (G), in aria (H)
+for nome,tipo in (('colpoF','S'),('colpoG','C'),('colpoH','A'),('colpoK','C')): # K come G ma non mortale
+    D7=sys.argv[1]+'/'+nome; os.makedirs(D7,exist_ok=True)
+    for f in ('sff','snd','air'): open(D7+f'/{nome}.'+f,'wb').write(open(D3+'/arbitro.'+f,'rb').read())
+    open(D7+f'/{nome}.def','w').write(open(D+'/sonda.def').read().replace('sonda',nome))
+    c=open(sys.argv[1]+'/morteA/morteA.cns').read()
+    i=c.index('[Statedef 6000]'); j=c.index('[Statedef -2]')
+    c=c[:i]+f"""[Statedef 6000]
+type={tipo}
+movetype=I
+physics=N
+anim=0
+ctrl=0
+velset=0,0
+[State 6000, su]
+type=PosSet
+trigger1=time=0 && {int(tipo=='A')}
+y=-40
+[State 6000, f]
+type=ChangeState
+trigger1=time=300
+value=0
+"""+c[j:]
+    c=c.replace('fall=1\n','fall=0\n').replace('ifelse(var(0)=1,300,2000)','100' if nome=='colpoK' else '2000').replace('ground.velocity=-4,-5','ground.velocity=-4,0')
+    open(D7+f'/{nome}.cns','w').write(c); open(D7+f'/{nome}.cmd','w').write(C+'[Statedef -1]\n[State -1, colpo]\ntype=ChangeState\ntrigger1=teamside=1 && gametime=420\nvalue=200\n')
+# Ottava sonda, "costanti": personaggio che scrive solo le costanti indispensabili; stampa una dopo l'altra (12 fotogrammi ciascuna)
+# i valori predefiniti che usa il motore. Si leggono con leggi-costanti.py
+COSTANTI='''data.life data.power data.attack data.defence data.fall.defence_mul data.liedown.time data.airjuggle data.sparkno data.guard.sparkno
+size.xscale size.yscale size.ground.back size.ground.front size.air.back size.air.front size.height size.attack.dist size.proj.attack.dist
+size.proj.doscale size.head.pos.x size.head.pos.y size.mid.pos.x size.mid.pos.y size.shadowoffset
+velocity.air.gethit.groundrecover.x velocity.air.gethit.groundrecover.y velocity.air.gethit.airrecover.mul.x velocity.air.gethit.airrecover.mul.y
+velocity.air.gethit.airrecover.add.x velocity.air.gethit.airrecover.add.y velocity.air.gethit.airrecover.back velocity.air.gethit.airrecover.fwd
+velocity.air.gethit.airrecover.up velocity.air.gethit.airrecover.down
+movement.airjump.num movement.airjump.height movement.yaccel movement.stand.friction movement.crouch.friction
+movement.stand.friction.threshold movement.crouch.friction.threshold movement.air.gethit.groundlevel
+movement.air.gethit.groundrecover.ground.threshold movement.air.gethit.groundrecover.groundlevel movement.air.gethit.airrecover.threshold
+movement.air.gethit.airrecover.yaccel movement.air.gethit.trip.groundlevel movement.down.bounce.offset.x movement.down.bounce.offset.y
+movement.down.bounce.yaccel movement.down.bounce.groundlevel movement.down.friction.threshold'''.split()
+ESPRESSIONI=[f'const({k})' for k in COSTANTI]+[f'GetHitVar({k})' for k in 'xvel yvel yaccel fall fall.xvel fall.yvel fall.recover fall.recovertime fall.damage hittime slidetime ctrltime airtype groundtype'.split()]
+if __name__=='__main__':
+    D8=sys.argv[1]+'/costanti'; os.makedirs(D8,exist_ok=True)
+    for f in ('sff','snd','air'): open(D8+'/costanti.'+f,'wb').write(open(D3+'/arbitro.'+f,'rb').read())
+    open(D8+'/costanti.def','w').write(open(D+'/sonda.def').read().replace('sonda','costanti'))
+    testa=open(D3+'/arbitro.cns').read().split('[Statedef 5900]')[0] # le intestazioni vuote l'originale non le accetta
+    c=testa+intro+'[Statedef -2]\n[State -2, fermo]\ntype=CtrlSet\ntrigger1=1\nvalue=0\n'
+    quando=lambda k,p:p.replace('trigger1=teamside=1\n',f'trigger1=teamside=1 && gametime=[{150+12*k},{161+12*k}]\n').replace('State 7000','State -2')
+    for k,e in enumerate(ESPRESSIONI):
+        u=f'(({e})+128.0001)'
+        c+=quando(k,punto(1,40,str(20+k*3)))+quando(k,punto(2,48,f'20+floor({u})%250'))+quando(k,punto(3,56,f'20+100*({u}-floor({u}))'))+quando(k,punto(4,64,f'20+10*floor({u}/250)'))
+    open(D8+'/costanti.cns','w').write(c); open(D8+'/costanti.cmd','w').write(C+'[Statedef -1]\n[State -1, niente]\ntype=Null\ntrigger1=0\n')
+# None sonde: gia' morto sotto colpo (come morteC), dopo 60 fotogrammi passa in uno stato suo 6001 con movetype I (M), con ctrl (N), poi allo stato 0
+if __name__=='__main__':
+    for nome,ctrl in (('morteM',0),('morteN',1)):
+        D9=sys.argv[1]+'/'+nome; os.makedirs(D9,exist_ok=True)
+        for f in ('sff','snd','air','def','cmd','cns'):
+            d=open(sys.argv[1]+'/morteC/morteC.'+f,'rb').read().replace(b'morteC',nome.encode())
+            if f=='cns':
+                d=d.replace(b'trigger1=time=300\nvalue=0',b'trigger1=time=120\nvalue=6001').replace(b'[Statedef -2]',f"""[Statedef 6001]
+type=S
+movetype=I
+physics=N
+anim=0
+ctrl={ctrl}
+[State 6001, f]
+type=ChangeState
+trigger1=time=60
+value=0
+[Statedef -2]""".encode(),1)
+                if ctrl: d=d.replace(b'type=CtrlSet\ntrigger1=1\n',b'type=CtrlSet\ntrigger1=stateno!=6001\n')
+            open(D9+f'/{nome}.'+f,'wb').write(d)
+# Decima sonda, "morteP": vincitore libero (con ctrl), sconfitto che resta per sempre in uno stato suo in piedi e fermo (6001)
+if __name__=='__main__':
+    os.makedirs(sys.argv[1]+'/morteP',exist_ok=True)
+    for f in ('sff','snd','air','def','cmd','cns'):
+        d=open(sys.argv[1]+'/morteM/morteM.'+f,'rb').read().replace(b'morteM',b'morteP')
+        if f=='cns': d=d.replace(b'type=CtrlSet\ntrigger1=1\n',b'type=CtrlSet\ntrigger1=teamside=2\n').replace(b'trigger1=time=60\nvalue=0',b'trigger1=0\nvalue=0')
+        open(sys.argv[1]+'/morteP/morteP.'+f,'wb').write(d)

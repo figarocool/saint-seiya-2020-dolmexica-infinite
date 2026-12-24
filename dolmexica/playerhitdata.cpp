@@ -52,6 +52,9 @@ void setPlayerHitDataCoordinateP(DreamPlayer* tPlayer)
 {
 	tPlayer->mPassiveHitData.mCoordinateP = getPlayerCoordinateP(tPlayer);
 	tPlayer->mActiveHitData.mCoordinateP = getPlayerCoordinateP(tPlayer);
+	// chi non e' ancora stato colpito rimbalza come con i valori predefiniti di un colpo (misurato con la sonda "costanti")
+	tPlayer->mActiveHitData.mFallVelocity.x = 0;
+	tPlayer->mActiveHitData.mFallVelocity.y = transformDreamCoordinates(-4.5f, 320, getPlayerCoordinateP(tPlayer));
 }
 
 void clearPlayerHitData(DreamPlayer* tPlayer)
@@ -1347,6 +1350,18 @@ void setHitDataGuardKill(DreamPlayer* tPlayer, int tCanKill)
 	assert(isGeneralPlayer(tPlayer));
 	PlayerHitData* e = &tPlayer->mPassiveHitData;
 	e->mCanGuardKill = tCanKill;
+}
+
+int getActiveHitDataKill(DreamPlayer* tPlayer)
+{
+	assert(isGeneralPlayer(tPlayer));
+	return tPlayer->mActiveHitData.mCanKill;
+}
+
+int getActiveHitDataGuardKill(DreamPlayer* tPlayer)
+{
+	assert(isGeneralPlayer(tPlayer));
+	return tPlayer->mActiveHitData.mCanGuardKill;
 }
 
 int getActiveHitDataFallKill(DreamPlayer* tPlayer)

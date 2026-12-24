@@ -4130,6 +4130,7 @@ static int handleHitFallDamage(DreamPlayer* tPlayer) {
 	if (!isActiveHitDataActive(tPlayer)) return 0;
 
 	int fallDamage = getActiveHitDataFallDamage(tPlayer);
+	if (!getActiveHitDataFallKill(tPlayer)) fallDamage = std::min(fallDamage, std::max(0, getPlayerLife(tPlayer) - 1)); // fall.kill = 0: la caduta non uccide
 	addPlayerDamage(tPlayer, getPlayerOtherPlayer(tPlayer), fallDamage);
 
 	return 0;

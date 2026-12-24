@@ -10,6 +10,7 @@ extern ActorBlueprint getFightResultDisplay();
 void setFightResultActive(int tIsActive);
 void setFightResultData(int tIsEnabled, char* tMessage, const Vector3DI& tFont, const Position2D& tOffset, int tTextDisplayTime, int tLayerNo, int tFadeInTime, int tShowTime, int tFadeOutTime, int tIsShowingWinPose);
 void setFightResultLocalCoord(int tLarghezza);
+void loadFightResultFont();
 void setFightResultMessage(char* tMessage);
 void setFightResultIsShowingWinPose(int tIsShowingWinPose);
 

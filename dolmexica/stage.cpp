@@ -17,6 +17,7 @@
 
 #include "playerdefinition.h"
 #include "mugenstagehandler.h"
+#include "gamelogic.h"
 #include "mugenbackgroundstatehandler.h"
 #include "mugensound.h"
 #include "config.h"
@@ -707,7 +708,9 @@ static void scriviTelecamera() {
 	static FILE* file = fopen(percorso, "w");
 	if (!file) return;
 	const auto p = getRootPlayer(0);
-	fprintf(file, "%d %d %.2f %.2f %.4f\n", getPlayerState(p), getPlayerTimeInState(p), getDreamCameraPositionX(320), getDreamCameraPosYTrigger(320), gStageData.mCamera.mZoomBase);
+	const auto p2 = getRootPlayer(1);
+	fprintf(file, "%d %d %.2f %.2f %.4f %d %d %d %d %.1f\n", getPlayerState(p), getPlayerTimeInState(p), getDreamCameraPositionX(320), getDreamCameraPosYTrigger(320), gStageData.mCamera.mZoomBase,
+		getPlayerState(p2), getPlayerTimeInState(p2), getPlayerLife(p2), getDreamRoundStateNumber(), getPlayerPositionY(p2, 320));
 	fflush(file);
 }
 

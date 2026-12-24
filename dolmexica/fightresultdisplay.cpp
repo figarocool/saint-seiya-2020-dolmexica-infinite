@@ -56,6 +56,14 @@ static struct {
 	void(*mTitleScreenCB)(void*);
 } gFightResultDisplayData;
 
+static const auto CHIAVE_CARATTERE = 1000;
+
+// Va chiamata insieme al caricamento dei caratteri della lotta: a schermata aperta finirebbe nella memoria
+// temporanea della schermata, che viene svuotata prima dei caratteri.
+void loadFightResultFont() {
+	if (gFightResultDisplayData.mIsEnabled) loadMugenSystemFontConChiave(gFightResultDisplayData.mFont.x, CHIAVE_CARATTERE);
+}
+
 static void loadFightResultDisplay(void* tData) {
 	(void)tData;
 	setProfilingSectionMarkerCurrentFunction();
@@ -166,8 +174,6 @@ static void fadeToResultFinishedCB(void* /*tData*/) {
 	else {
 		z = DISPLAY_TEXT_HIGHEST_Z;
 	}
-	static const auto CHIAVE_CARATTERE = 1000;
-	loadMugenSystemFontConChiave(gFightResultDisplayData.mFont.x, CHIAVE_CARATTERE);
 	const auto scala = gFightResultDisplayData.mScala;
 	gFightResultDisplayData.mTextID = addMugenTextMugenStyle(gFightResultDisplayData.mMessage, (gFightResultDisplayData.mOffset * scala).xyz(z), Vector3DI(CHIAVE_CARATTERE, gFightResultDisplayData.mFont.y, gFightResultDisplayData.mFont.z));
 	setMugenTextScale(gFightResultDisplayData.mTextID, scala);
