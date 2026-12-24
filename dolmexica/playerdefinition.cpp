@@ -975,6 +975,24 @@ static void updatePlayerAirJuggle(DreamPlayer* p) {
 	p->mAirJugglePoints = p->mHeader->mFiles.mConstants.mHeader.mAirJugglePoints;
 }
 
+// Nell'originale due lottatori si spingono solo quando i loro riquadri Clsn2 si toccano; allora si separano di colpo
+// fino alla distanza data dalle larghezze. Misurato con la sonda "largo".
+static int isRiquadriInContatto(DreamPlayer* p, DreamPlayer* tAltro) {
+	const auto coordinataP = getDreamMugenStageHandlerCameraCoordinateP();
+	const auto dx = getPlayerPositionX(tAltro, coordinataP) - getPlayerPositionX(p, coordinataP);
+	const auto dy = getPlayerPositionY(tAltro, coordinataP) - getPlayerPositionY(p, coordinataP);
+	for (const auto& a : getMugenAnimationActiveHitboxes(p->mAnimationElement)) {
+		if (a.mList != p->mAnimationElement->mPassiveCollisionList) continue;
+		const auto ra = a.mCollider.mImpl.mRect;
+		for (const auto& b : getMugenAnimationActiveHitboxes(tAltro->mAnimationElement)) {
+			if (b.mList != tAltro->mAnimationElement->mPassiveCollisionList) continue;
+			const auto rb = b.mCollider.mImpl.mRect;
+			if (ra.mTopLeft.x < rb.mBottomRight.x + dx && rb.mTopLeft.x + dx < ra.mBottomRight.x && ra.mTopLeft.y < rb.mBottomRight.y + dy && rb.mTopLeft.y + dy < ra.mBottomRight.y) return 1;
+		}
+	}
+	return 0;
+}
+
 static void updatePush(DreamPlayer* p) {
 	if (isPlayerPaused(p)) return;
 	if (isPlayerHelper(p)) return;
@@ -992,10 +1010,7 @@ static void updatePush(DreamPlayer* p) {
 	float x2 = getPlayerPositionX(otherPlayer, getPlayerCoordinateP(p));
 	
 	float distX = getPlayerDistanceToFrontOfOtherPlayerX(p, getPlayerCoordinateP(p));
-	float distY = getPlayerAxisDistanceY(p, getPlayerCoordinateP(p));
-
-	if (distY >= 0 && distY >= getPlayerHeight(p, getPlayerCoordinateP(p))) return;
-	if (distY <= 0 && distY <= -getPlayerHeight(p, getPlayerCoordinateP(p))) return;
+	if (!isRiquadriInContatto(p, otherPlayer)) return;
 
 	if (x1 < x2) {
 		if (frontX1 > frontX2) {
@@ -1042,12 +1057,12 @@ static int isPlayerInCorner(DreamPlayer* p, int tIsCheckingRightCorner) {
 	float front = getPlayerFrontXStage(p, getPlayerCoordinateP(p));
 
 	if (tIsCheckingRightCorner) {
-		float right = getDreamStageRightOfScreenBasedOnPlayer(getPlayerCoordinateP(p));
+		float right = getDreamStageBordoDestro(getPlayerCoordinateP(p));
 		float maxX = max(back, front);
 		return (maxX > right - CORNER_CHECK_EPSILON);
 	}
 	else {
-		float left = getDreamStageLeftOfScreenBasedOnPlayer(getPlayerCoordinateP(p));
+		float left = getDreamStageBordoSinistro(getPlayerCoordinateP(p));
 		float minX = min(back, front);
 		return (minX < left + CORNER_CHECK_EPSILON);
 	}
@@ -1056,8 +1071,8 @@ static int isPlayerInCorner(DreamPlayer* p, int tIsCheckingRightCorner) {
 static void updateStageBorderPost(DreamPlayer* p) {
 	if (!p->mIsBoundToScreenForTick || !p->mIsBoundToScreenForever) return;
 
-	float left = getDreamStageLeftOfScreenBasedOnPlayer(getPlayerCoordinateP(p));
-	float right = getDreamStageRightOfScreenBasedOnPlayer(getPlayerCoordinateP(p));
+	float left = getDreamStageBordoSinistro(getPlayerCoordinateP(p));
+	float right = getDreamStageBordoDestro(getPlayerCoordinateP(p));
 
 	float back = getPlayerBackXStage(p, getPlayerCoordinateP(p));
 	float front = getPlayerFrontXStage(p, getPlayerCoordinateP(p));
@@ -3908,35 +3923,24 @@ void setPlayerPauseMoveTime(DreamPlayer* p, int tPauseMoveTime)
 
 float getPlayerFrontAxisDistanceToScreen(DreamPlayer* p, int tCoordinateP)
 {
-	float x = getPlayerPositionX(p, tCoordinateP);
-	float screenX = getPlayerScreenEdgeInFrontX(p, tCoordinateP);
-	if (getPlayerIsFacingRight(p)) return screenX - x;
-	else return x - screenX;
+	const auto x = getPlayerPositionX(p, tCoordinateP);
+	return getPlayerIsFacingRight(p) ? getDreamStageBordoDestro(tCoordinateP) - x : x - getDreamStageBordoSinistro(tCoordinateP);
 }
 
 float getPlayerBackAxisDistanceToScreen(DreamPlayer* p, int tCoordinateP)
 {
-	float x = getPlayerPositionX(p, tCoordinateP);
-	float screenX = getPlayerScreenEdgeInBackX(p, tCoordinateP);
-
-	if (getPlayerIsFacingRight(p)) return x - screenX;
-	else return screenX - x;
+	const auto x = getPlayerPositionX(p, tCoordinateP);
+	return getPlayerIsFacingRight(p) ? x - getDreamStageBordoSinistro(tCoordinateP) : getDreamStageBordoDestro(tCoordinateP) - x;
 }
 
 float getPlayerFrontBodyDistanceToScreen(DreamPlayer* p, int tCoordinateP)
 {
-	float x = getPlayerFrontXStage(p, tCoordinateP);
-	float screenX = getPlayerScreenEdgeInFrontX(p, tCoordinateP);
-
-	return std::fabs(screenX - x);
+	return getPlayerFrontAxisDistanceToScreen(p, tCoordinateP) - getPlayerFrontWidthStage(p, tCoordinateP);
 }
 
 float getPlayerBackBodyDistanceToScreen(DreamPlayer* p, int tCoordinateP)
 {
-	float x = getPlayerBackXStage(p, tCoordinateP);
-	float screenX = getPlayerScreenEdgeInBackX(p, tCoordinateP);
-
-	return std::fabs(screenX - x);
+	return getPlayerBackAxisDistanceToScreen(p, tCoordinateP) - getPlayerBackWidthStage(p, tCoordinateP);
 }
 
 float getPlayerFrontWidth(DreamPlayer* p, int tCoordinateP) {
@@ -3967,7 +3971,7 @@ float getPlayerFrontWidthStage(DreamPlayer* p, int tCoordinateP)
 		return transformDreamCoordinates(p->mOneTickStageWidth.x, getPlayerCoordinateP(p), tCoordinateP);
 	}
 	else {
-		return getPlayerFrontWidth(p, tCoordinateP);
+		return 0; // senza "Width edge" il corpo puo' arrivare al bordo con il suo asse
 	}
 }
 
@@ -3999,7 +4003,7 @@ float getPlayerBackWidthStage(DreamPlayer* p, int tCoordinateP)
 		return transformDreamCoordinates(p->mOneTickStageWidth.y, getPlayerCoordinateP(p), tCoordinateP);
 	}
 	else {
-		return getPlayerBackWidth(p, tCoordinateP);
+		return 0; // senza "Width edge" il corpo puo' arrivare al bordo con il suo asse
 	}
 }
 

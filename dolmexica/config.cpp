@@ -373,6 +373,21 @@ void loadMugenSystemFonts() {
 	unloadMugenDefScript(&script);
 }
 
+// Carica un solo carattere del menu con una chiave a parte: serve a schermate come "Congratulations!",
+// che si vedono sopra la lotta (dove i caratteri caricati sono quelli delle barre).
+void loadMugenSystemFontConChiave(int tNumero, int tChiave) {
+	const auto motifPath = getDolmexicaAssetFolder() + getMotifPath();
+	MugenDefScript script;
+	loadMugenDefScript(&script, motifPath);
+	std::string folder;
+	getPathToFile(folder, motifPath.c_str());
+	const auto nome = "font" + std::to_string(tNumero);
+	if (isMugenDefStringVariable(&script, "files", nome.c_str())) {
+		addMugenFont(tChiave, findFontPath(getSTLMugenDefStringVariable(&script, "files", nome.c_str()), folder).c_str());
+	}
+	unloadMugenDefScript(&script);
+}
+
 void loadMugenFightFonts()
 {
 	const auto motifPath = getDolmexicaAssetFolder() + getMotifPath();

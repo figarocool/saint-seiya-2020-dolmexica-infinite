@@ -11,6 +11,7 @@ using namespace prism;
 void loadMugenConfig();
 void loadMugenSystemFonts();
 void loadMugenFightFonts();
+void loadMugenSystemFontConChiave(int tNumero, int tChiave);
 void loadMugenStoryFonts(const char* tPath, const char* tGroupName);
 
 std::string getGameTitle();

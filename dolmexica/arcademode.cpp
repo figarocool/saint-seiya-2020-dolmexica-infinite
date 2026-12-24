@@ -214,8 +214,7 @@ static void generateEnemies() {
 }
 
 static void creditsFinishedCB() {
-	startArcadeMode();
-
+	setNewScreen(getDreamTitleScreen()); // finita l'arcade l'originale torna al titolo
 }
 
 static void endingScreenFinishedCB() {
@@ -346,6 +345,7 @@ static void loadWinScreenFromScript(MugenDefScript* tScript) {
 	int poseTime = getMugenDefIntegerOrDefault(tScript, "win screen", "pose.time", 300);
 	int fadeOutTime = getMugenDefIntegerOrDefault(tScript, "win screen", "fadeout.time", 30);
 
+	setFightResultLocalCoord(getMugenDefVectorIOrDefault(tScript, "info", "localcoord", Vector3DI(320, 240, 0)).x);
 	setFightResultData(isEnabled, message, font, offset, displayTime, layerNo, fadeInTime, poseTime, fadeOutTime, 1);
 
 	freeMemory(message);

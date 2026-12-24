@@ -89,6 +89,7 @@ static void loadResultScreenFromScript(MugenDefScript* tScript) {
 	int fadeOutTime = getMugenDefIntegerOrDefault(tScript, "survival results screen", "fadeout.time", 30);
 	gSurvivalModeData.mRoundsToWin = getMugenDefIntegerOrDefault(tScript, "survival results screen", "roundstowin", 5);
 
+	setFightResultLocalCoord(getMugenDefVectorIOrDefault(tScript, "info", "localcoord", Vector3DI(320, 240, 0)).x);
 	setFightResultData(isEnabled, message, font, offset, displayTime, layerNo, fadeInTime, poseTime, fadeOutTime, 1);
 
 	freeMemory(message);

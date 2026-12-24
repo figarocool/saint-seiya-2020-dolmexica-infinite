@@ -56,6 +56,9 @@ float getDreamStageTopOfScreenBasedOnPlayer(int tCoordinateP);
 float getDreamStageTopOfScreenBasedOnPlayerInStageCoordinateOffset(int tCoordinateP);
 float getDreamStageLeftOfScreenBasedOnPlayer(int tCoordinateP);
 float getDreamStageRightOfScreenBasedOnPlayer(int tCoordinateP);
+void setDreamStageSoloPrimoGiocatore(int tSoloPrimo);
+float getDreamStageBordoSinistro(int tCoordinateP);
+float getDreamStageBordoDestro(int tCoordinateP);
 Position2D getDreamStageCenterOfScreenBasedOnPlayer(int tCoordinateP);
 
 float getDreamGameWidth(int tCoordinateP);

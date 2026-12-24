@@ -373,6 +373,10 @@ static int isPotentialTextStatement() {
 }
 
 static void parseSingleToken(Buffer* b, BufferPointer* p) {
+	if ((uintptr_t)*p >= (uintptr_t)b->mData + b->mLength) { // file vuoto: non leggere oltre la fine
+		setTokenReaderOver();
+		return;
+	}
 	while (isEmpty(*p) || isLinebreak(*p)) {
 		if (increaseAndCheckIfOver(b, p)) {
 			setTokenReaderOver();

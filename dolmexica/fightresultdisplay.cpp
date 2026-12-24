@@ -11,6 +11,10 @@
 #include "playerdefinition.h"
 #include "gamelogic.h"
 #include "mugenstagehandler.h"
+#include "stage.h"
+#include "fightui.h"
+#include "mugenexplod.h"
+#include "config.h"
 
 
 #define BLACK_BG_Z 33
@@ -44,6 +48,8 @@ static struct {
 	int mNow;
 
 	int mIsShowingText;
+	int mIsNascostaBarra;
+	float mScala; // dalle misure del menu a quelle dello schermo
 	int mTextID;
 
 	void(*mNextScreenCB)(void*);
@@ -55,6 +61,7 @@ static void loadFightResultDisplay(void* tData) {
 	setProfilingSectionMarkerCurrentFunction();
 	gFightResultDisplayData.mWhiteTexture = getEmptyWhiteTexture();
 	gFightResultDisplayData.mStage = FIGHT_RESULT_STAGE_INACTIVE;
+	gFightResultDisplayData.mIsNascostaBarra = 0;
 }
 
 static void updateTextDisplay() {
@@ -81,6 +88,7 @@ static void updateDisplayTime() {
 static void updateFightResultDisplay(void* tData) {
 	(void)tData;
 	setProfilingSectionMarkerCurrentFunction();
+	if (gFightResultDisplayData.mIsNascostaBarra) setDreamBarInvisibleForOneFrame();
 	if (!gFightResultDisplayData.mStage) return;
 
 	updateTextDisplay();
@@ -109,6 +117,10 @@ void setFightResultData(int tIsEnabled, char* tMessage, const Vector3DI& tFont, 
 	gFightResultDisplayData.mIsShowingWinPose = tIsShowingWinPose;
 
 	gFightResultDisplayData.mIsDisplayUsed = 1;
+}
+
+void setFightResultLocalCoord(int tLarghezza) {
+	gFightResultDisplayData.mScala = getScreenSize().x / float(tLarghezza);
 }
 
 void setFightResultMessage(char * tMessage)
@@ -154,8 +166,15 @@ static void fadeToResultFinishedCB(void* /*tData*/) {
 	else {
 		z = DISPLAY_TEXT_HIGHEST_Z;
 	}
-	gFightResultDisplayData.mTextID = addMugenTextMugenStyle(gFightResultDisplayData.mMessage, gFightResultDisplayData.mOffset.xyz(z), gFightResultDisplayData.mFont);
-	gFightResultDisplayData.mIsShowingText = 0;
+	static const auto CHIAVE_CARATTERE = 1000;
+	loadMugenSystemFontConChiave(gFightResultDisplayData.mFont.x, CHIAVE_CARATTERE);
+	const auto scala = gFightResultDisplayData.mScala;
+	gFightResultDisplayData.mTextID = addMugenTextMugenStyle(gFightResultDisplayData.mMessage, (gFightResultDisplayData.mOffset * scala).xyz(z), Vector3DI(CHIAVE_CARATTERE, gFightResultDisplayData.mFont.y, gFightResultDisplayData.mFont.z));
+	setMugenTextScale(gFightResultDisplayData.mTextID, scala);
+	gFightResultDisplayData.mIsShowingText = 1;
+	gFightResultDisplayData.mIsNascostaBarra = 1;
+	stopKOAndWinAnimation();
+	removeAllExplods();
 
 	movePlayersOutOfScreen();
 	DreamPlayer* player = getRootPlayer(0);
@@ -167,6 +186,8 @@ static void fadeToResultFinishedCB(void* /*tData*/) {
 		changePlayerState(player, nextState);
 	}
 
+	setPlayerScreenBoundForever(getRootPlayer(1), 0);
+	setDreamStageSoloPrimoGiocatore(1); // gli altri sono fuori scena: la telecamera non li deve seguire
 	resetDreamMugenStageHandlerCameraPosition();
 
 	gFightResultDisplayData.mNow = 0;

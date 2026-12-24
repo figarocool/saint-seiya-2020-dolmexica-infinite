@@ -452,8 +452,22 @@ static void startDKO() {
 	playDreamDKOAnimation(scrittaFinitaCB);
 }
 
+// Solo per le prove: CDZ_VINCI=n abbatte l'avversario dopo n fotogrammi di lotta (CDZ_PERDI=n il primo giocatore),
+// per arrivare in fretta al finale dell'arcade come col tasto F1 dell'originale.
+static void updateScorciatoiaProve() {
+	static const char* vinci = getenv("CDZ_VINCI");
+	static const char* perdi = getenv("CDZ_PERDI");
+	static int tempo = 0;
+	if (!vinci && !perdi) return;
+	if (++tempo < atoi(vinci ? vinci : perdi)) return;
+	tempo = 0;
+	const auto chi = getRootPlayer(vinci ? 1 : 0);
+	setPlayerLife(chi, chi, 0);
+}
+
 static void updateWinCondition() {
 	if (gGameLogicData.mRoundStateNumber != 2) return;
+	updateScorciatoiaProve();
 
 	int i;
 	for (i = 0; i < 2; i++) {
@@ -553,10 +567,13 @@ static void updateIntroSkip() {
 	}
 }
 
-// Un lottatore e' a posto quando e' fermo e libero, oppure, se sconfitto, quando e' steso a terra.
+// Un lottatore e' a posto quando e' fermo a terra e libero. Chi e' sconfitto resta "sotto colpo" fino allo stato 5150;
+// alcuni (Kancervero) hanno una caduta tutta loro, e nell'originale basta che tocchino terra.
 static int isLottatoreAPosto(DreamPlayer* p) {
-	if (!isPlayerAlive(p)) return getPlayerState(p) == 5150;
-	return getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_IDLE && getPlayerStateType(p) != MUGEN_STATE_TYPE_AIR && getPlayerState(p) < 120;
+	const auto stato = getPlayerState(p);
+	const auto fermo = getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_IDLE && getPlayerStateType(p) != MUGEN_STATE_TYPE_AIR;
+	if (!isPlayerAlive(p)) return stato == 5150 || (fermo && getPlayerPositionY(p, getDreamMugenStageHandlerCameraCoordinateP()) >= 0);
+	return fermo && stato < 120;
 }
 
 static void updateTimeSinceKO() {

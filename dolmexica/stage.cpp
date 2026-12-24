@@ -59,6 +59,7 @@ typedef struct {
 	float mLarghezzaInquadrata; // 1 / zoom, in movimento verso il bersaglio
 	float mLarghezzaBersaglio;
 	float mCentroBersaglioX;
+	int mSoloPrimo; // segue solo il primo giocatore (schermata finale)
 	float mUltimoCentroX;
 	int mHasTensionHigh;
 
@@ -213,6 +214,7 @@ static void loadStageCamera(MugenDefScript* s) {
 	c.mCurrentZoom = c.mZoomBase = c.mStartZoom;
 	c.mLarghezzaInquadrata = c.mLarghezzaBersaglio = 1.0f / c.mStartZoom;
 	c.mCentroBersaglioX = c.mUltimoCentroX = 0;
+	c.mSoloPrimo = 0;
 }
 
 static void loadStagePlayerInfo(MugenDefScript* s) {
@@ -627,7 +629,7 @@ static void updateCameraMovement() {
 	const auto altezza = larghezza * sz.y / sz.x;
 
 	float minX = INF, maxX = -INF, minY = INF, maxY = -INF;
-	for (int i = 0; i < 2; i++) {
+	for (int i = 0; i < (c.mSoloPrimo ? 1 : 2); i++) {
 		const auto p = getRootPlayer(i);
 		if (p->mIsCameraFollowing.x) {
 			const auto x = getPlayerPositionX(p, int(larghezza)) - larghezza / 2;
@@ -707,6 +709,10 @@ static void scriviTelecamera() {
 	const auto p = getRootPlayer(0);
 	fprintf(file, "%d %d %.2f %.2f %.4f\n", getPlayerState(p), getPlayerTimeInState(p), getDreamCameraPositionX(320), getDreamCameraPosYTrigger(320), gStageData.mCamera.mZoomBase);
 	fflush(file);
+}
+
+void setDreamStageSoloPrimoGiocatore(int tSoloPrimo) {
+	gStageData.mCamera.mSoloPrimo = tSoloPrimo;
 }
 
 static void updateCameraActions() {
@@ -943,6 +949,22 @@ float getDreamStageLeftOfScreenBasedOnPlayer(int tCoordinateP)
 float getDreamStageRightOfScreenBasedOnPlayer(int tCoordinateP)
 {
 	return getDreamStageCenterOfScreenBasedOnPlayer(tCoordinateP).x + getDreamGameWidth(tCoordinateP) / 2;
+}
+
+// Bordi che fermano i lottatori. Nell'originale contano la telecamera d'arrivo (non quella che si vede, che la insegue)
+// e il margine "screenleft"/"screenright" del livello; la larghezza del corpo non c'entra. Misurato con la sonda "largo".
+float getDreamStageBordoSinistro(int tCoordinateP)
+{
+	const auto larghezza = float(gStageData.mStageInfo.mLocalCoordinates.x);
+	const auto x = larghezza / 2 + gStageData.mCamera.mCentroBersaglioX - larghezza * gStageData.mCamera.mLarghezzaBersaglio / 2 + gStageData.mBound.mScreenLeft;
+	return transformDreamCoordinates(x, getDreamStageCoordinateP(), tCoordinateP);
+}
+
+float getDreamStageBordoDestro(int tCoordinateP)
+{
+	const auto larghezza = float(gStageData.mStageInfo.mLocalCoordinates.x);
+	const auto x = larghezza / 2 + gStageData.mCamera.mCentroBersaglioX + larghezza * gStageData.mCamera.mLarghezzaBersaglio / 2 - gStageData.mBound.mScreenRight;
+	return transformDreamCoordinates(x, getDreamStageCoordinateP(), tCoordinateP);
 }
 
 Position2D getDreamStageCenterOfScreenBasedOnPlayer(int tCoordinateP)

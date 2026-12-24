@@ -280,3 +280,37 @@ value=400
 """)
 open(D4+'/barre.cns','w').write(c)
 open(D4+'/barre.cmd','w').write(C+'[Statedef -1]\n[State -1, colpo]\ntype=ChangeState\ntrigger1=teamside=1 && gametime=500\nvalue=200\n')
+# Quinta sonda, "largo": larghezze insolite (davanti 40, dietro 70); spinge contro il bordo sinistro, poi contro l'avversario, poi al bordo con Width edge
+D5=sys.argv[1]+'/largo'; os.makedirs(D5,exist_ok=True)
+for f in ('sff','snd','air'): open(D5+'/largo.'+f,'wb').write(open(D3+'/arbitro.'+f,'rb').read())
+open(D5+'/largo.def','w').write(open(D+'/sonda.def').read().replace('sonda','largo'))
+import re
+c=open(D3+'/arbitro.cns').read(); c=re.sub(r'ground\.back *= *\d+','ground.back=70',c); c=re.sub(r'ground\.front *= *\d+','ground.front=40',c)
+W=['20+gametime%240','20+5*(gametime/240)','150+pos x','150+screenpos x/2','150+backedgebodydist','150+frontedgebodydist','150+p2bodydist x','150+backedgedist','150+p2dist x','150+enemynear,pos x']
+c=c[:c.index('[Statedef -2]')]+"""[Statedef -2]
+[State -2, fermo]
+type=CtrlSet
+trigger1=1
+value=0
+[State -2, nonCammina]
+type=AssertSpecial
+trigger1=1
+flag=nowalk
+[State -2, indietro]
+type=PosAdd
+trigger1=teamside=1 && gametime=[200,300]
+x=-6
+[State -2, avanti]
+type=PosAdd
+trigger1=teamside=1 && gametime=[320,420]
+x=4
+[State -2, indietro2]
+type=PosAdd
+trigger1=teamside=1 && gametime=[440,600]
+x=-6
+[State -2, bordo]
+type=Width
+trigger1=teamside=1 && gametime=[520,600]
+edge=30,50
+"""+''.join(punto(n+1,40+8*n,v).replace('State 7000','State -2') for n,v in enumerate(W))
+open(D5+'/largo.cns','w').write(c); open(D5+'/largo.cmd','w').write(C+'[Statedef -1]\n[State -1, niente]\ntype=Null\ntrigger1=0\n')
