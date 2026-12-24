@@ -135,7 +135,7 @@ namespace prism {
 		if (hasPrismFlagDynamic(e->mFlags, MugenAnimationStepFlags::IS_ADDITION) || hasPrismFlagDynamic(e->mFlags, MugenAnimationStepFlags::IS_SUBTRACTION)) {
 			const char* sourcePos = strchr(blendFlags.c_str() + 1, 's');
 			if (sourcePos == NULL) {
-				if (blendFlags[1] == '1') {
+				if (blendFlags[0] == 'a' && blendFlags[1] == '1') { // "s1" per l'originale vale come "s"
 					e->mSrcBlendFactor = 256 / float(256);
 					e->mDstBlendFactor = 128 / float(256);
 				}

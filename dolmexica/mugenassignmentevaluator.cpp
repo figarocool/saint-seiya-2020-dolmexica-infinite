@@ -1807,7 +1807,7 @@ static AssignmentReturnValue* backEdgeBodyDistFunction(DreamPlayer* tPlayer) { r
 static AssignmentReturnValue* backEdgeDistFunction(DreamPlayer* tPlayer) { return makeFloatAssignmentReturn(getPlayerBackAxisDistanceToScreen(tPlayer, getActiveStateMachineCoordinateP())); }
 static AssignmentReturnValue* bottomEdgeFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(getDreamStageBottomEdgeY(getActiveStateMachineCoordinateP())); }
 static AssignmentReturnValue* cameraPosXFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(getDreamCameraPositionX(getActiveStateMachineCoordinateP())); }
-static AssignmentReturnValue* cameraPosYFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(getDreamCameraPositionY(getActiveStateMachineCoordinateP())); }
+static AssignmentReturnValue* cameraPosYFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(getDreamCameraPosYTrigger(getActiveStateMachineCoordinateP())); }
 static AssignmentReturnValue* cameraZoomFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(getDreamCameraZoom()); }
 static AssignmentReturnValue* canRecoverFunction(DreamPlayer* tPlayer) { return makeBooleanAssignmentReturn(canPlayerRecoverFromFalling(tPlayer)); }
 //static AssignmentReturnValue* commandFunction(DreamPlayer* tPlayer) { return makeBooleanAssignmentReturn(0); }

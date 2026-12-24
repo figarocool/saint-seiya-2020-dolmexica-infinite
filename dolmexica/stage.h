@@ -29,6 +29,7 @@ int doesDreamPlayerStartFacingLeft(int i);
 
 float getDreamCameraPositionX(int tCoordinateP);
 float getDreamCameraPositionY(int tCoordinateP);
+float getDreamCameraPosYTrigger(int tCoordinateP);
 float getDreamCameraZoom();
 void setDreamStageZoomOneFrame(float tScale, const Position2D& tStagePos);
 float getDreamScreenFactorFromCoordinateP(int tCoordinateP);
@@ -57,8 +58,8 @@ float getDreamStageLeftOfScreenBasedOnPlayer(int tCoordinateP);
 float getDreamStageRightOfScreenBasedOnPlayer(int tCoordinateP);
 Position2D getDreamStageCenterOfScreenBasedOnPlayer(int tCoordinateP);
 
-int getDreamGameWidth(int tCoordinateP);
-int getDreamGameHeight(int tCoordinateP);
+float getDreamGameWidth(int tCoordinateP);
+float getDreamGameHeight(int tCoordinateP);
 int getDreamScreenWidth(int tCoordinateP);
 int getDreamScreenHeight(int tCoordinateP);
 

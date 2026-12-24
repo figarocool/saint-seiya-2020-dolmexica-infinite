@@ -29,6 +29,7 @@ static struct {
 
 	Position2D mCameraEffectPosition;
 	Position mCameraZoom;
+	float mZoomMinimo = 1; // zoom piu' largo del livello: decide quanti pezzi ripetuti servono
 	float mTaglioAlto; // parte alta del livello che resta fuori dallo schermo 16:9
 
 	float mTimeDilatationNow;
@@ -90,7 +91,8 @@ typedef struct{
 } updateStageTileCaller;
 
 static int getTileAmountSingleAxis(int tSize, int tScreenSize, float tDelta, float tInvertedMinimumWidthFactor) {
-	const auto length = (int)(((2 * tScreenSize) + (tSize * tInvertedMinimumWidthFactor)) * (1 / tDelta));
+	const auto length = (int)(((2 * tScreenSize / gMugenStageHandlerData.mZoomMinimo) + (tSize * tInvertedMinimumWidthFactor))); // tDelta non serve: i pezzi usciti dallo schermo rientrano dall'altra parte
+	(void)tDelta;
 	return int(length / (tSize * (1.0 / tInvertedMinimumWidthFactor)) + 1);
 }
 
@@ -121,25 +123,29 @@ static void updateSingleStaticStageElementTileTiling(StaticStageHandlerElement* 
 		totalSizeY = e->mTileSize.y + e->mTileSpacing.y;
 	}
 
+	// con lo zoom allargato si vede oltre lo schermo normale: i pezzi si spostano solo fuori da tutta la zona visibile
 	const auto sz = getScreenSize();
+	const auto margine = 1.0f / gMugenStageHandlerData.mZoomMinimo - 1.0f;
+	const auto margineX = sz.x * margine / 2;
+	const auto margineY = sz.y * margine;
 	if (e->mTile.x == 1) {
 		const auto right = tSingleAnimation->mReferencePosition.x * (1.0 / tTotalScale.x) + e->mTileSize.x - offset.x + std::max(0.0f, getMugenAnimationShearLowerOffsetX(tSingleAnimation->mElement));
-		if (right < 0) {
+		if (right < -margineX / tTotalScale.x) {
 			tSingleAnimation->mOffset.x += amount.x*totalSizeX;
 		}
 		const auto left = tSingleAnimation->mReferencePosition.x * (1.0 / tTotalScale.x) - offset.x + std::min(0.0f, getMugenAnimationShearLowerOffsetX(tSingleAnimation->mElement));
-		if (left > sz.x) {
+		if (left > (sz.x + margineX) / tTotalScale.x) {
 			tSingleAnimation->mOffset.x -= amount.x*totalSizeX;
 		}
 	}
 
 	if (e->mTile.y == 1) {
 		const auto down = tSingleAnimation->mReferencePosition.y * (1.0 / tTotalScale.y) + e->mTileSize.y - offset.y;
-		if (down < 0) {
+		if (down < -margineY / tTotalScale.y) {
 			tSingleAnimation->mOffset.y += amount.y*totalSizeY;
 		}
 		const auto up = tSingleAnimation->mReferencePosition.y * (1.0 / tTotalScale.y) - offset.y;
-		if (up > sz.y) {
+		if (up > (sz.y + margineY) / tTotalScale.y) {
 			tSingleAnimation->mOffset.y -= amount.y*totalSizeY;
 		}
 	}
@@ -297,6 +303,18 @@ static void updateMugenStageHandler(void* tData) {
 
 ActorBlueprint getDreamMugenStageHandler() {
 	return makeActorBlueprint(loadMugenStageHandler, unloadMugenStageHandler, updateMugenStageHandler);
+}
+
+void setDreamMugenStageHandlerZoomMinimo(float tZoom)
+{
+	gMugenStageHandlerData.mZoomMinimo = std::min(1.0f, tZoom);
+}
+
+// posizione gia' calcolata da chi chiama: nessuna attesa e nessun limite
+void setDreamMugenStageHandlerCameraPositionImmediata(const Position2D& p)
+{
+	gMugenStageHandlerData.mCameraTargetPosition = p;
+	gMugenStageHandlerData.mCameraPositionPreEffects = p;
 }
 
 void setDreamMugenStageHandlerTaglioAlto(float tTaglio)

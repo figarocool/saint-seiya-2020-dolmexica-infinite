@@ -1314,7 +1314,7 @@ static void drawSingleMugenAnimation(void* tCaller, MugenAnimationHandlerElement
 
 	if (e->mHasCameraPositionReference) {
 		p = vecAdd(p, *e->mCameraPositionReference);
-		cameraCenter = (*e->mCameraPositionReference).xy() + effectPosition;
+		cameraCenter = effectPosition; // il centro dello zoom e' un punto dello schermo, uguale per lottatori e fondali
 	}
 	else {
 		cameraCenter = effectPosition;

@@ -42,6 +42,10 @@ typedef struct {
 
 	Position mBG1Position;
 	int mOwnsBG1Animation;
+	MugenAnimation* mBG2Animation;
+	int mOwnsBG2Animation;
+	Position mBG2Position;
+	MugenAnimationHandlerElement* mBG2AnimationElement;
 	MugenAnimation* mBG1Animation;
 	MugenAnimationHandlerElement* mBG1AnimationElement;
 
@@ -95,8 +99,8 @@ typedef struct {
 	Vector3DI mCounterFont;
 	char mCounterText[10];
 
-	int mHasLevelSound[4];
-	Vector2DI mLevelSounds[4];
+	int mHasLevelSound[9];
+	Vector2DI mLevelSounds[9];
 } PowerBar;
 
 typedef struct {
@@ -590,6 +594,19 @@ static void loadFightFX(MugenDefScript* tScript) {
 	gFightUIData.mFightFX.mScale = getMugenDefFloatOrDefault(tScript, "fightfx", "scale", 1.0);
 }
 
+// "layerno" delle barre in MUGEN 1.1: 0 dietro ai lottatori, 1 davanti, 2 sopra a tutto. Se manca, barre, volti,
+// nomi e tempo stanno dietro; per le scritte del round resta la profondita' di sempre.
+static float leggiProfonditaBarre(MugenDefScript* tScript, const char* tGruppo, const char* tNome, float tZ, float tBase) {
+	char nome[1024];
+	sprintf(nome, "%s.layerno", tNome);
+	const std::string gruppo = tGruppo;
+	const auto haLivello = isMugenDefNumberVariable(tScript, tGruppo, nome);
+	if (!haLivello && gruppo != "lifebar" && gruppo != "powerbar" && gruppo != "face" && gruppo != "name" && gruppo != "time") return tZ;
+	const auto livello = haLivello ? getMugenDefIntegerOrDefault(tScript, tGruppo, nome, 0) : 0;
+	const float piani[] = { PLAYER_Z - 5.0f, UI_BASE_Z, UI_BASE_Z + 2.0f };
+	return piani[std::max(0, std::min(2, livello))] + tZ * 0.1f - tBase;
+}
+
 static bool isSingleUIAnimComponent(MugenDefScript* tScript, const char* tGroupName, const char* tComponentName)
 {
 	char name[1024];
@@ -623,7 +640,7 @@ static int loadSingleUIComponentWithFullComponentNameForStorageAndReturnIfLegit(
 	sprintf(name, "%s.offset", tComponentName);
 	*oPosition = getMugenDefVectorOrDefault(tScript, tGroupName, name, Vector3D(0, 0, 0));
 	*oPosition *= tCoordinateScale;
-	oPosition->z = tZ;
+	oPosition->z = leggiProfonditaBarre(tScript, tGroupName, tComponentName, tZ, float(tBasePosition.z));
 	*oPosition = vecAdd(*oPosition, tBasePosition);
 
 	sprintf(name, "%s.facing", tComponentName);
@@ -667,7 +684,7 @@ static void loadSingleUITextWithFullComponentNameForStorage(MugenDefScript* tScr
 	sprintf(name, "%s.offset", tComponentName);
 	*oPosition = getMugenDefVectorOrDefault(tScript, tGroupName, name, Vector3D(0, 0, 0));
 	*oPosition *= tCoordinateScale;
-	oPosition->z = tZ;
+	oPosition->z = leggiProfonditaBarre(tScript, tGroupName, tComponentName, tZ, float(tBasePosition.z));
 	*oPosition = vecAdd(*oPosition, tBasePosition);
 
 	if (tIsReadingText) {
@@ -729,6 +746,7 @@ static void loadSingleHealthBar(int i, MugenDefScript* tScript) {
 
 	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "lifebar", "bg0", 1, &bar->mBG0Animation, &bar->mOwnsBG0Animation, &bar->mBG0AnimationElement, &bar->mBG0Position, coordinateScale, 1.0);
 	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "lifebar", "bg1", 2, &bar->mBG1Animation, &bar->mOwnsBG1Animation, &bar->mBG1AnimationElement, &bar->mBG1Position, coordinateScale, 1.0);
+	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "lifebar", "bg2", 2.5f, &bar->mBG2Animation, &bar->mOwnsBG2Animation, &bar->mBG2AnimationElement, &bar->mBG2Position, coordinateScale, 1.0);
 	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "lifebar", "mid", 3, &bar->mMidAnimation, &bar->mOwnsMidAnimation,  &bar->mMidAnimationElement, &bar->mMidPosition, coordinateScale, 1.0);
 	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "lifebar", "front", 4, &bar->mFrontAnimation, &bar->mOwnsFrontAnimation, &bar->mFrontAnimationElement, &bar->mFrontPosition, coordinateScale, 1.0);
 
@@ -764,7 +782,7 @@ static void loadSinglePowerBar(int i, MugenDefScript* tScript) {
 	bar->mPowerRangeX = getMugenDefVector2DOrDefault(tScript, "powerbar", name, Vector2D(0, 0));
 
 	int j;
-	for (j = 0; j < 3; j++) {
+	for (j = 0; j < 9; j++) {
 		sprintf(name, "level%d.snd", j + 1);
 		bar->mHasLevelSound[j] = isMugenDefVector2DIVariable(tScript, "powerbar", name);
 		if (bar->mHasLevelSound[j]) {
@@ -1272,6 +1290,7 @@ static void unloadSingleHealthBar(int i) {
 
 	unloadSingleOptionalUIComponent(bar->mBG0Animation, bar->mOwnsBG0Animation, bar->mBG0AnimationElement);
 	unloadSingleOptionalUIComponent(bar->mBG1Animation, bar->mOwnsBG1Animation, bar->mBG1AnimationElement);
+	unloadSingleOptionalUIComponent(bar->mBG2Animation, bar->mOwnsBG2Animation, bar->mBG2AnimationElement);
 	unloadSingleOptionalUIComponent(bar->mMidAnimation, bar->mOwnsMidAnimation, bar->mMidAnimationElement);
 	unloadSingleOptionalUIComponent(bar->mFrontAnimation, bar->mOwnsFrontAnimation, bar->mFrontAnimationElement);
 }
@@ -1399,17 +1418,11 @@ static void updateHitSparks() {
 }
 
 static void setBarToPercentage(MugenAnimationHandlerElement* tAnimationElement, const Vector2D& tRange, float tPercentage) {
-	// L'intervallo e' nelle misure delle barre e non dipende dal verso del disegno.
-	// Il ritaglio invece lavora sui punti dell'immagine, prima di scala e specchio.
-	const auto scala = getMugenAnimationDrawScale(tAnimationElement).x * getScalaBarre();
+	// L'intervallo e' nelle misure delle barre, a partire dalla posizione della barra; a scala e specchio pensa il ritaglio.
 	const auto centro = (getMugenAnimationPosition(tAnimationElement) + *getMugenAnimationBasePosition(tAnimationElement)).x;
-	auto inizio = tRange.x * getScalaBarre() / scala;
-	auto fine = (tRange.x + (tRange.y - tRange.x) * tPercentage) * getScalaBarre() / scala;
-	if (!getMugenAnimationIsFacingRight(tAnimationElement)) {
-		inizio = -inizio;
-		fine = -fine;
-	}
-	setMugenAnimationConstraintRectangle(tAnimationElement, GeoRectangle2D(centro + std::min(inizio, fine), -INF / 2, std::fabs(fine - inizio), INF));
+	const auto inizio = centro + tRange.x * getScalaBarre();
+	const auto fine = inizio + (tRange.y - tRange.x) * tPercentage * getScalaBarre();
+	setMugenAnimationConstraintRectangle(tAnimationElement, GeoRectangle2D(std::min(inizio, fine), -INF / 2, std::fabs(fine - inizio), INF));
 	setMugenAnimationRectangleWidth(tAnimationElement, (tPercentage > 1e-3) ? 100000 : 0); // barra vuota: niente ultimo puntino
 }
 
@@ -2048,7 +2061,7 @@ void setDreamPowerBarPercentage(DreamPlayer* tPlayer, float tPercentage, int tVa
 
 	int newLevel = tValue / 1000;
 
-	if (newLevel >= 1 && newLevel > bar->mLevel && bar->mHasLevelSound[newLevel - 1]) {
+	if (newLevel >= 1 && newLevel <= 9 && newLevel > bar->mLevel && bar->mHasLevelSound[newLevel - 1]) {
 		tryPlayMugenSoundAdvanced(&gFightUIData.mFightSounds, bar->mLevelSounds[newLevel - 1].x, bar->mLevelSounds[newLevel - 1].y, parseGameMidiVolumeToPrism(getGameMidiVolume()));
 	}
 	sprintf(bar->mCounterText, "%d", newLevel);
@@ -2309,6 +2322,7 @@ void setDreamBarInvisibleForOneFrame()
 	for (i = 0; i < 2; i++) {
 		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mHealthBars[i].mBG0AnimationElement);
 		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mHealthBars[i].mBG1AnimationElement);
+		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mHealthBars[i].mBG2AnimationElement);
 		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mHealthBars[i].mMidAnimationElement);
 		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mHealthBars[i].mFrontAnimationElement);
 
@@ -2350,6 +2364,7 @@ void setDreamBarPaletteEffects(int tDuration, const Vector3D& tAddition, const V
 	for (i = 0; i < 2; i++) {
 		setSingleUIComponentPaletteEffects(gFightUIData.mHealthBars[i].mBG0AnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
 		setSingleUIComponentPaletteEffects(gFightUIData.mHealthBars[i].mBG1AnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
+		setSingleUIComponentPaletteEffects(gFightUIData.mHealthBars[i].mBG2AnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
 		setSingleUIComponentPaletteEffects(gFightUIData.mHealthBars[i].mMidAnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
 		setSingleUIComponentPaletteEffects(gFightUIData.mHealthBars[i].mFrontAnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
 

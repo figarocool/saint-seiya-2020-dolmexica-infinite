@@ -1,0 +1,253 @@
+# Crea il personaggio "sonda": va in posizioni note e disegna in magenta telecamera e zoom, per misurare l'originale.
+import struct,os,sys
+D=sys.argv[1]+'/sonda'; os.makedirs(D,exist_ok=True)
+def pcx(w,h,c):
+    r=bytes([0xC0|1,c])*w
+    if w%2: r+=bytes([0xC1,0])
+    bpl=w+(w%2)
+    t=struct.pack('<BBBBHHHHHH',10,5,1,8,0,0,w-1,h-1,w,h)+bytes(48)+struct.pack('<BBHH',0,1,bpl,1)+bytes(58)
+    pal=bytearray(768); pal[3:6]=bytes([255,0,255]); pal[6:9]=bytes([0,255,0]); pal[9:12]=bytes([200,100,50]); pal[12:15]=bytes([60,90,120])
+    return t+r*h+b'\x0c'+bytes(pal)
+S=[(0,0,20,60,2,10,60),(1,0,4,4,1,2,2),(2,0,14,14,3,0,0),(2,1,22,22,4,4,4),(9000,0,25,25,2,0,0),(9000,1,120,140,2,0,0)]
+b=bytearray(b'ElecbyteSpr\0'+bytes([0,1,0,1])+struct.pack('<III',4,len(S),512)+struct.pack('<IB',32,0)); b+=bytes(512-len(b))
+for g,i,w,h,c,x,y in S:
+    p=pcx(w,h,c); b+=struct.pack('<IIhhHHHB',len(b)+32+len(p),len(p),x,y,g,i,0,0)+bytes(13)+p
+open(D+'/sonda.sff','wb').write(b)
+open(D+'/sonda.snd','wb').write(b'ElecbyteSnd\0'+bytes([0,1,0,1])+struct.pack('<II',0,24)+bytes(500))
+az=''.join(f'[Begin Action {a}]\nClsn2: 1\n Clsn2[0] = -10,-60,10,0\n0,0,0,0,-1\n\n' for a in [0,5,10,11,12,20,21,40,41,42,43,44,45,46,47,50,51,120,121,122,130,131,132,140,141,142,150,151,152,5000,5001,5002,5010,5011,5012,5020,5021,5022,5030,5035,5040,5050,5070,5080,5090,5100,5101,5110,5120,5150,5160,5170,5200,5210,5300])
+open(D+'/sonda.air','w').write(az+'[Begin Action 7001]\n1,0,0,0,-1\n')
+# common1.cns pretende questi comandi
+C=''.join(f'[Command]\nname="{n}"\ncommand={k}\ntime=1\n\n' for n,k in [('a','a'),('recovery','x+y'),('holdfwd','/$F'),('holdback','/$B'),('holdup','/$U'),('holddown','/$D'),('down_a','/$D,a'),('down_b','/$D,b'),('FF','F,F'),('BB','B,B')])
+open(D+'/sonda.cmd','w').write(C+'[Statedef -1]\n[State -1, niente]\ntype=Null\ntrigger1=0\n')
+open(D+'/sonda.def','w').write('''[Info]
+name="sonda"
+displayname="sonda"
+versiondate=01,01,2026
+mugenversion=1.1
+author="prova"
+pal.defaults=1
+localcoord=320,240
+[Files]
+cmd=sonda.cmd
+cns=sonda.cns
+st=sonda.cns
+stcommon=common1.cns
+sprite=sonda.sff
+anim=sonda.air
+sound=sonda.snd
+''')
+# tappe: x1,y1,x2,y2 ; 80 fotogrammi l'una
+T=[(-70,0,70,0),(-100,0,100,0),(-130,0,130,0),(-160,0,160,0),(-200,0,200,0),(-240,0,240,0),(-70,0,70,0),
+(-70,-40,70,0),(-70,-80,70,0),(-70,-120,70,0),(-70,-160,70,0),(-70,-240,70,0),(-70,-160,70,-160),(-200,-160,200,0),(-70,0,70,0),(100,0,240,0),(-240,0,-100,0),
+# in movimento: corsa insieme, salto, allontanamento
+('-220+2*var(2)',0,'220-2*var(2)',0),
+('-200+5*var(2)',0,'-60+5*var(2)',0),(-70,'ifelse(var(2)<=38,0-(8.4*var(2)-0.22*var(2)*var(2)),0)',70,0),('-40-3*var(2)',0,'40+3*var(2)',0)]
+def punto(n,riga,val): return f'''
+[State 7000, punto{n}]
+type=Explod
+trigger1=teamside=1
+anim=7001
+id={7100+n}
+space=screen
+postype=left
+pos=floor({val}),{riga}
+bindtime=1
+removetime=1
+sprpriority=5
+ontop=1
+ownpal=1
+pausemovetime=-1
+'''
+c='''[Data]
+life=1000
+attack=100
+defence=100
+fall.defence_up=50
+liedown.time=60
+airjuggle=15
+sparkno=2
+guard.sparkno=40
+KO.echo=0
+volume=0
+IntPersistIndex=60
+FloatPersistIndex=40
+[Size]
+xscale=1
+yscale=1
+ground.back=15
+ground.front=16
+air.back=12
+air.front=12
+height=60
+attack.dist=160
+proj.attack.dist=90
+proj.doscale=0
+head.pos=-5,-90
+mid.pos=-5,-60
+shadowoffset=0
+draw.offset=0,0
+[Velocity]
+walk.fwd=2.4
+walk.back=-2.2
+run.fwd=4.6,0
+run.back=-4.5,-3.8
+jump.neu=0,-8.4
+jump.back=-2.55
+jump.fwd=2.5
+[Movement]
+airjump.num=0
+airjump.height=35
+yaccel=.44
+stand.friction=.85
+crouch.friction=.82
+[Quotes]
+victory1="."
+[Statedef 0]
+type=S
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 0, via]
+type=ChangeState
+trigger1=1
+value=7000
+[Statedef 7000]
+type=A
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, tappa]
+type=VarSet
+trigger1=1
+v=1
+value=time/80
+[State 7000, dentro]
+type=VarSet
+trigger1=1
+v=2
+value=time%80
+[State 7000, limiti]
+type=ScreenBound
+trigger1=1
+value=0
+movecamera=1,1
+[State 7000, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+'''+''.join(f'[State 7000, vai{n}]\ntype=PosSet\ntrigger1=teamside=1 && '+q+f'\nx={t[0]}-camerapos x\ny={t[1]}\n[State 7000, vaib{n}]\ntype=PosSet\ntrigger1=teamside=2 && '+q+f'\nx={t[2]}-camerapos x\ny={t[3]}\n' for n,t in enumerate(T) for q in [f'var(1)={n}' if n<len(T)-1 else f'var(1)>={n}'])+''.join(punto(n+1,40+8*n,v) for n,v in enumerate(['160+camerapos x/2','160+camerapos y/2','camerazoom*250','20+time%240','20+5*(time/80)',
+ 'gamewidth/4','160+leftedge/3','160+rightedge/3','screenpos x/2','100+screenpos y/2','frontedgedist/3','160+topedge/3','screenwidth/4','gameheight/4','backedgebodydist/3']))+punto(20,0,'0').replace('space=screen\npostype=left','postype=left').replace('pos=(0),0','pos=30,100').replace('ontop=1','ontop=1\nscale=2,2')+punto(21,0,'0').replace('space=screen\npostype=left','postype=front').replace('pos=(0),0','pos=-30,100').replace('ontop=1','ontop=1\nscale=2,2')
+# posizioni al terzo di punto: il gioco disegna a 960
+c=c.replace('floor(','(',c.count('floor(')-0) if False else c.replace('pos=floor(','pos=(')
+open(D+'/sonda.cns','w').write(c)
+
+# Seconda sonda, "tavolozza": ferma, mostra ogni trasparenza su un quadrato di colore noto
+# (leggi con strumenti/leggi-tavolozza.py)
+TR=['','A','A1','A2','A3','A5','A9','S','S1','S2','AS128D128','AS256D128','AS128D256','AS64D200','AS0D256','ADD','ADD1','SUB']
+D2=sys.argv[1]+'/tavolozza'; os.makedirs(D2,exist_ok=True)
+for f in ('sff','snd','cmd'): open(D2+'/tavolozza.'+f,'wb').write(open(D+'/sonda.'+f,'rb').read())
+open(D2+'/tavolozza.def','w').write(open(D+'/sonda.def').read().replace('sonda','tavolozza'))
+open(D2+'/tavolozza.air','w').write(az+'[Begin Action 7100]\n2,1,0,0,-1\n'+''.join(f'\n[Begin Action {7200+n}]\n2,0,0,0,-1,,{t}\n' for n,t in enumerate(TR)))
+testa=open(D+'/sonda.cns').read(); testa=testa[:testa.index('[State 7000, tappa]')]
+corpo=''
+for n in range(len(TR)):
+    x,y=20+30*(n%9),60+40*(n//9)
+    for a,p in ((7100,3),(7200+n,5)):
+        corpo+=f"""
+[State 7000, t{n}]
+type=Explod
+trigger1=teamside=1 && time=0
+anim={a}
+id={a*100+n}
+space=screen
+postype=left
+pos={x},{y}
+bindtime=-1
+removetime=-1
+sprpriority={p}
+ontop=1
+ownpal=1
+pausemovetime=-1
+"""
+open(D2+'/tavolozza.cns','w').write(testa+corpo)
+# Terza sonda, "arbitro": combatte con gli stati normali, a un certo punto P1 abbatte P2 con un colpo solo.
+# In ogni istante scrive tempo del gioco, roundstate, stato, animazione e vita (leggi con strumenti/leggi-arbitro.py)
+D3=sys.argv[1]+'/arbitro'; os.makedirs(D3,exist_ok=True)
+for f in ('sff','snd','cmd'): open(D3+'/arbitro.'+f,'wb').write(open(D+'/sonda.'+f,'rb').read())
+open(D3+'/arbitro.def','w').write(open(D+'/sonda.def').read().replace('sonda','arbitro'))
+def passi(a,n,d,e=''): return f'[Begin Action {a}]\nClsn2Default: 1\n Clsn2[0] = -10,-60,10,0\n{e}'+f'0,0,0,0,{d}\n'*n+'\n'
+altre=''.join(passi(a,2,10) for a in [0,5,10,11,12,20,21,40,41,42,43,44,45,46,47,50,51,120,121,122,130,131,132,140,141,142,150,151,152,170,175,5000,5001,5002,5010,5011,5012,5020,5021,5022,5030,5035,5040,5050,5070,5080,5090,5100,5101,5110,5120,5150,5160,5170,5200,5210,5300])
+open(D3+'/arbitro.air','w').write(altre+passi(180,3,30)+passi(181,3,30)+passi(190,1,40)+'[Begin Action 200]\nClsn2: 1\n Clsn2[0] = -10,-60,10,0\nClsn1: 1\n Clsn1[0] = 0,-60,220,0\n0,0,0,0,10\n0,0,0,0,20\n\n[Begin Action 7001]\n1,0,0,0,-1\n')
+testa=open(D+'/sonda.cns').read(); testa=testa[:testa.index('[Statedef 0]')]
+V=['20+gametime%240','20+5*(gametime/240)','20+20*roundstate','20+stateno%200','20+5*(stateno/200)','20+anim%200','20+5*(anim/200)','20+life/5','20+enemynear,stateno%200','20+5*(enemynear,stateno/200)','20+enemynear,life/5','20+20*ctrl','20+20*win','20+20*matchover']
+prova='type=Null\ntrigger1=0\n'
+intro="""[Statedef 5900]
+type=S
+[State 5900, i]
+type=ChangeState
+trigger1=1
+value=190
+[Statedef 190]
+type=S
+ctrl=0
+anim=0
+velset=0,0
+[State 190, i]
+type=ChangeState
+trigger1=1
+value=191
+[Statedef 191]
+type=S
+ctrl=0
+anim=190
+[State 191, i]
+type=AssertSpecial
+trigger1=1
+flag=intro
+[State 191, f]
+type=ChangeState
+trigger1=animtime=0
+value=0
+[Statedef 180]
+type=S
+ctrl=0
+anim=180
+velset=0,0
+[State 180, n]
+type=Null
+trigger1=0
+"""
+open(D3+'/arbitro.cns','w').write(testa+intro+"""
+[Statedef 200]
+type=S
+movetype=A
+physics=S
+anim=200
+ctrl=0
+velset=0,0
+[State 200, colpo]
+type=HitDef
+trigger1=time=2
+attr=S,NA
+damage=2000,0
+hitflag=MAF
+guardflag=
+pausetime=8,8
+sparkno=-1
+animtype=Heavy
+ground.type=High
+ground.slidetime=12
+ground.hittime=16
+ground.velocity=-4,-5
+air.velocity=-4,-5
+fall=1
+[State 200, f]
+type=ChangeState
+trigger1=animtime=0
+value=0
+ctrl=1
+"""+'[Statedef -2]\n'+''.join(punto(n+1,40+8*n,v).replace('State 7000','State -2').replace('type=Explod','type=Explod\nignorehitpause=1') for n,v in enumerate(V)))
+open(D3+'/arbitro.cmd','w').write(C+'[Statedef -1]\n[State -1, colpo]\ntype=ChangeState\ntrigger1=teamside=1 && roundstate=2 && ctrl && gametime>=420\ntrigger1=enemynear,life>0\nvalue=200\n')

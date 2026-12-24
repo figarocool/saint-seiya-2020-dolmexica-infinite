@@ -304,7 +304,7 @@ static Position2D getFinalExplodPositionFromPositionType(DreamExplodPositionType
 		return p + mOffset;
 	}
 	else if (tPositionType == EXPLOD_POSITION_TYPE_NONE) {
-		const auto p = Vector2D(getDreamGameWidth(getDreamMugenStageHandlerCameraCoordinateP()) / 2, 0);
+		const auto p = Vector2D(getDreamMugenStageHandlerCameraCoordinateP() / 2, 0);
 		return p + mOffset;
 	}
 	else {
@@ -1168,7 +1168,7 @@ static int updateActiveExplodRemoveTime(Explod* e) {
 	if (e->mRemoveTime < 0) return 0;
 
 	e->mNow++;
-	return e->mNow >= e->mRemoveTime;
+	return e->mNow > e->mRemoveTime; // l'effetto si vede per removetime fotogrammi, quello di creazione compreso
 }
 
 static void updateActiveExplodPhysics(Explod* e) {

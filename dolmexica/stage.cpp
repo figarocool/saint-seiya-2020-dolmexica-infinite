@@ -55,6 +55,12 @@ typedef struct {
 	float mZoomOut;
 	float mZoomIn;
 	float mCurrentZoom;
+	float mZoomBase = 1; // zoom della telecamera, senza il controllo Zoom
+	float mLarghezzaInquadrata; // 1 / zoom, in movimento verso il bersaglio
+	float mLarghezzaBersaglio;
+	float mCentroBersaglioX;
+	float mUltimoCentroX;
+	int mHasTensionHigh;
 
 } StageCamera;
 
@@ -189,6 +195,7 @@ static void loadStageCamera(MugenDefScript* s) {
 	gStageData.mCamera.mBoundLow = getMugenDefFloatOrDefault(s, "camera", "boundlow", 0);
 	gStageData.mCamera.mTension = getMugenDefFloatOrDefault(s, "camera", "tension", 0);
 	gStageData.mCamera.mTensionHigh = getMugenDefFloatOrDefault(s, "camera", "tensionhigh", 0);
+	gStageData.mCamera.mHasTensionHigh = isMugenDefNumberVariable(s, "camera", "tensionhigh");
 	gStageData.mCamera.mTensionLow = getMugenDefFloatOrDefault(s, "camera", "tensionlow", 0);
 	gStageData.mCamera.mVerticalFollow = getMugenDefFloatOrDefault(s, "camera", "verticalfollow", 0);
 	gStageData.mCamera.mFloorTension = getMugenDefFloatOrDefault(s, "camera", "floortension", 0);
@@ -199,8 +206,13 @@ static void loadStageCamera(MugenDefScript* s) {
 	gStageData.mCamera.mStartZoom = getMugenDefFloatOrDefault(s, "camera", "startzoom", 1);
 	gStageData.mCamera.mZoomOut = getMugenDefFloatOrDefault(s, "camera", "zoomout", 1);
 	gStageData.mCamera.mZoomIn = getMugenDefFloatOrDefault(s, "camera", "zoomin", 1);
-	gStageData.mCamera.mStartZoom = std::max(gStageData.mCamera.mStartZoom, 1.0f);
-	gStageData.mCamera.mCurrentZoom = gStageData.mCamera.mStartZoom;
+	auto& c = gStageData.mCamera;
+	if (c.mZoomOut <= 0) c.mZoomOut = 1;
+	c.mZoomIn = std::max(c.mZoomIn, c.mZoomOut);
+	c.mStartZoom = std::max(c.mZoomOut, std::min(c.mZoomIn, c.mStartZoom));
+	c.mCurrentZoom = c.mZoomBase = c.mStartZoom;
+	c.mLarghezzaInquadrata = c.mLarghezzaBersaglio = 1.0f / c.mStartZoom;
+	c.mCentroBersaglioX = c.mUltimoCentroX = 0;
 }
 
 static void loadStagePlayerInfo(MugenDefScript* s) {
@@ -510,6 +522,8 @@ static void loadStageBackgroundDefinitionAndElements(char* tPath, MugenDefScript
 	}
 }
 
+static void applicaZoom(float tEffetto);
+
 static void setStageCamera() {
 	// come nell'originale, i limiti laterali si allargano di quanto lo zoom indietro mostrerebbe in piu'
 	if (gStageData.mCamera.mZoomOut > 0 && gStageData.mCamera.mZoomOut < 1) {
@@ -520,6 +534,7 @@ static void setStageCamera() {
 	}
 	float sizeX = gStageData.mCamera.mBoundRight - gStageData.mCamera.mBoundLeft;
 	float sizeY = gStageData.mCamera.mBoundLow - gStageData.mCamera.mBoundHigh;
+	setDreamMugenStageHandlerZoomMinimo(gStageData.mCamera.mZoomOut);
 	setDreamMugenStageHandlerCameraRange(transformDreamCoordinatesGeoRectangle2D(GeoRectangle2D(gStageData.mCamera.mBoundLeft, gStageData.mCamera.mBoundHigh, sizeX, sizeY), gStageData.mStageInfo.mLocalCoordinates.x, getDreamMugenStageHandlerCameraCoordinateP()));
 }
 
@@ -555,6 +570,7 @@ static void loadStage(void* tData)
 
 	unloadMugenDefScript(&s);
 	resetDreamMugenStageHandlerCameraPosition();
+	applicaZoom(1);
 }
 
 static void unloadStage(void* tData)
@@ -583,73 +599,121 @@ static float getDreamCameraTargetPositionX(int tCoordinateP)
 	return p.x;
 }
 
-static void updateCameraMovementX() {
-	std::vector<float> xPositions;
-	if (getRootPlayer(0)->mIsCameraFollowing.x) {
-		xPositions.push_back(getPlayerPositionX(getRootPlayer(0), gStageData.mStageInfo.mLocalCoordinates.x));
-	}
-	if (getRootPlayer(1)->mIsCameraFollowing.x) {
-		xPositions.push_back(getPlayerPositionX(getRootPlayer(1), gStageData.mStageInfo.mLocalCoordinates.x));
-	}
-	if (xPositions.empty()) return;
-
-	float minX = xPositions[0];
-	float maxX = xPositions[0];
-	if (xPositions.size() > 1) {
-		minX = std::min(minX, xPositions[1]);
-		maxX = std::max(maxX, xPositions[1]);
-	}
-	minX -= gStageData.mStageInfo.mLocalCoordinates.x / 2;
-	maxX -= gStageData.mStageInfo.mLocalCoordinates.x / 2;
-
-	float right = getDreamCameraTargetPositionX(gStageData.mStageInfo.mLocalCoordinates.x) + gStageData.mStageInfo.mLocalCoordinates.x / 2;
-	float left = getDreamCameraTargetPositionX(gStageData.mStageInfo.mLocalCoordinates.x) - gStageData.mStageInfo.mLocalCoordinates.x / 2;
-
-	float lx = (left + gStageData.mCamera.mTension) - minX;
-	float rx = maxX - (right - gStageData.mCamera.mTension);
-
-	if (lx <= 0 && rx > 0) {
-		float delta = min(rx, -lx);
-		delta = transformDreamCoordinates(delta, gStageData.mStageInfo.mLocalCoordinates.x, getDreamMugenStageHandlerCameraCoordinateP());
-		addDreamMugenStageHandlerCameraPositionX(delta);
-	}
-	else if (lx > 0 && rx <= 0) {
-		float delta = min(lx, -rx);
-		delta = transformDreamCoordinates(delta, gStageData.mStageInfo.mLocalCoordinates.x, getDreamMugenStageHandlerCameraCoordinateP());
-		addDreamMugenStageHandlerCameraPositionX(-delta);
-	}
+// Telecamera di MUGEN 1.1, misurata sull'originale con il personaggio "sonda" (strumenti/crea-sonda.py).
+// Lo zoom fa stare nello schermo i due lottatori piu' il margine "tension"; il centro si sposta il meno possibile.
+// Larghezza inquadrata e posizione si avvicinano al bersaglio di un settimo a fotogramma, piu' un passo minimo.
+static float avvicina(float tValore, float tBersaglio, float tPassoMinimo) {
+	const auto differenza = tBersaglio - tValore;
+	const auto passo = std::fabs(differenza) / 7.0f + tPassoMinimo;
+	if (std::fabs(differenza) <= passo) return tBersaglio;
+	return tValore + (differenza > 0 ? passo : -passo);
 }
 
-static void updateCameraMovementY() {
-	std::vector<float> yPositions;
-	if (getRootPlayer(0)->mIsCameraFollowing.y) {
-		yPositions.push_back(getPlayerPositionY(getRootPlayer(0), getDreamMugenStageHandlerCameraCoordinateP()));
-	}
-	if (getRootPlayer(1)->mIsCameraFollowing.y) {
-		yPositions.push_back(getPlayerPositionY(getRootPlayer(1), getDreamMugenStageHandlerCameraCoordinateP()));
-	}
-	if (yPositions.empty()) return;
-
-	float mini = yPositions[0];
-	if (yPositions.size() > 1) {
-		mini = std::min(mini, yPositions[1]);
-	}
-
-	const auto cameraY = mini * gStageData.mCamera.mVerticalFollow; // starty non conta: a terra l'originale inquadra sempre il pavimento
-	setDreamMugenStageHandlerCameraPositionY(cameraY);
-}
-
-static void updateCameraZoom() {
+static void applicaZoom(float tEffetto) {
+	const auto coordinataP = getDreamMugenStageHandlerCameraCoordinateP();
+	const auto pavimento = transformDreamCoordinates(gStageData.mPavimentoFermo, gStageData.mStageInfo.mLocalCoordinates.x, coordinataP);
+	gStageData.mCamera.mCurrentZoom = gStageData.mCamera.mZoomBase * tEffetto;
+	setDreamMugenStageHandlerCameraEffectPositionX(coordinataP / 2.0f);
+	setDreamMugenStageHandlerCameraEffectPositionY(pavimento); // il pavimento resta sempre alla stessa altezza
 	setDreamMugenStageHandlerCameraZoom(gStageData.mCamera.mCurrentZoom);
-	gStageData.mCamera.mCurrentZoom = gStageData.mCamera.mStartZoom;
+}
+
+static void updateCameraMovement() {
+	auto& c = gStageData.mCamera;
+	const auto larghezza = float(gStageData.mStageInfo.mLocalCoordinates.x);
+	const auto coordinataP = getDreamMugenStageHandlerCameraCoordinateP();
+	const auto unita = larghezza / 320.0f;
+	const auto sz = getScreenSize();
+	const auto altezza = larghezza * sz.y / sz.x;
+
+	float minX = INF, maxX = -INF, minY = INF, maxY = -INF;
+	for (int i = 0; i < 2; i++) {
+		const auto p = getRootPlayer(i);
+		if (p->mIsCameraFollowing.x) {
+			const auto x = getPlayerPositionX(p, int(larghezza)) - larghezza / 2;
+			minX = std::min(minX, x);
+			maxX = std::max(maxX, x);
+		}
+		if (p->mIsCameraFollowing.y) {
+			const auto y = getPlayerPositionY(p, int(larghezza));
+			minY = std::min(minY, y);
+			maxY = std::max(maxY, y);
+		}
+	}
+	const auto haX = minX <= maxX;
+	const auto haY = minY <= maxY;
+
+	auto centro = transformDreamCoordinatesVector2D(*getDreamMugenStageHandlerCameraTargetPositionReference(), coordinataP, int(larghezza));
+	if (centro.x != c.mUltimoCentroX) { // la telecamera e' stata rimessa a posto da fuori (inizio round)
+		c.mCentroBersaglioX = centro.x;
+		c.mLarghezzaInquadrata = 1.0f / c.mStartZoom;
+	}
+
+	// zoom, tenuto come larghezza inquadrata (1 = tutto lo schermo a grandezza naturale)
+	float larghezzaBersaglio = c.mLarghezzaBersaglio;
+	if (haX) {
+		larghezzaBersaglio = (maxX - minX + 2 * c.mTension) / larghezza;
+		if (haY && c.mHasTensionHigh) {
+			larghezzaBersaglio = std::max(larghezzaBersaglio, (maxY - minY + c.mTensionHigh + c.mTensionLow) / altezza);
+		}
+	}
+	larghezzaBersaglio = std::max(1.0f / c.mZoomIn, std::min(1.0f / c.mZoomOut, larghezzaBersaglio));
+	c.mLarghezzaBersaglio = larghezzaBersaglio;
+	c.mLarghezzaInquadrata = avvicina(c.mLarghezzaInquadrata, larghezzaBersaglio, 0.0018f);
+	c.mZoomBase = 1.0f / c.mLarghezzaInquadrata;
+
+	// spostamento orizzontale
+	const auto meta = larghezza * larghezzaBersaglio / 2;
+	if (haX) {
+		const auto minimo = maxX + c.mTension - meta;
+		const auto massimo = minX - c.mTension + meta;
+		if (minimo > massimo) c.mCentroBersaglioX = (minimo + massimo) / 2;
+		else c.mCentroBersaglioX = std::max(minimo, std::min(massimo, c.mCentroBersaglioX));
+	}
+	const auto limita = [&](float tX, float tMeta) {
+		const auto sinistra = c.mBoundLeft - larghezza / 2 + tMeta;
+		const auto destra = c.mBoundRight + larghezza / 2 - tMeta;
+		return std::max(sinistra, std::min(std::max(sinistra, destra), tX));
+	};
+	c.mCentroBersaglioX = limita(c.mCentroBersaglioX, meta);
+	centro.x = limita(avvicina(centro.x, c.mCentroBersaglioX, 0.25f * unita), larghezza * c.mLarghezzaInquadrata / 2);
+
+	// spostamento verticale: con "tensionhigh" insegue subito, altrimenti valgono verticalfollow e floortension
+	if (haY) {
+		if (c.mHasTensionHigh) {
+			centro.y = std::min(0.0f, minY - c.mTensionHigh + gStageData.mPavimentoFermo * larghezzaBersaglio);
+		}
+		else if (c.mVerticalFollow > 0) {
+			// il passo si misura in unita' del lottatore e poi si moltiplica per verticalfollow
+			const auto distanza = (minY + c.mFloorTension) - centro.y / c.mVerticalFollow;
+			const auto passo = std::min(13.5f * unita, std::fabs(distanza) / 7.0f + 2 * unita);
+			centro.y += c.mVerticalFollow * std::max(-passo, std::min(passo, distanza));
+		}
+		centro.y = std::max(c.mBoundHigh, std::min(c.mBoundLow, centro.y)); // starty non conta: a terra l'originale inquadra sempre il pavimento
+	}
+
+	setDreamMugenStageHandlerCameraPositionImmediata(transformDreamCoordinatesVector2D(centro, int(larghezza), coordinataP));
+	c.mUltimoCentroX = transformDreamCoordinates(getDreamMugenStageHandlerCameraTargetPositionReference()->x, coordinataP, int(larghezza));
+	applicaZoom(1);
+}
+
+// Per le prove: con CDZ_TELECAMERA=file scrive a ogni fotogramma stato e tempo di P1, telecamera e zoom,
+// da confrontare con i filmati dell'originale (strumenti/confronta-telecamera.py).
+static void scriviTelecamera() {
+	static const char* percorso = getenv("CDZ_TELECAMERA");
+	if (!percorso) return;
+	static FILE* file = fopen(percorso, "w");
+	if (!file) return;
+	const auto p = getRootPlayer(0);
+	fprintf(file, "%d %d %.2f %.2f %.4f\n", getPlayerState(p), getPlayerTimeInState(p), getDreamCameraPositionX(320), getDreamCameraPosYTrigger(320), gStageData.mCamera.mZoomBase);
+	fflush(file);
 }
 
 static void updateCameraActions() {
 	if (gStageData.mIsCameraManual) return;
 
-	updateCameraMovementX();
-	updateCameraMovementY();
-	updateCameraZoom();
+	updateCameraMovement();
+	scriviTelecamera();
 }
 
 static void updateStage(void* tData) {
@@ -737,6 +801,13 @@ float getDreamCameraPositionY(int tCoordinateP)
 	return p.y;
 }
 
+// "camerapos y" dell'originale comprende il taglio dei livelli 4:3 e lo zoom
+float getDreamCameraPosYTrigger(int tCoordinateP)
+{
+	const auto taglio = gStageData.mStageInfo.mZOffset - gStageData.mPavimentoFermo;
+	return transformDreamCoordinates(taglio, getDreamStageCoordinateP(), tCoordinateP) + getDreamCameraPositionY(tCoordinateP) * gStageData.mCamera.mZoomBase;
+}
+
 float getDreamCameraZoom()
 {
 	return gStageData.mCamera.mCurrentZoom;
@@ -744,11 +815,19 @@ float getDreamCameraZoom()
 
 void setDreamStageZoomOneFrame(float tScale, const Position2D& tStagePos)
 {
-	// gStageData.mCamera.mCurrentZoom = std::min(std::max(tScale, gStageData.mCamera.mZoomOut), gStageData.mCamera.mZoomIn); // Mugen 1.1b doesn't respect the zoom limits, so Dolmexica doesn't either
-	gStageData.mCamera.mCurrentZoom = std::max(tScale, 1.0f); // Mugen 1.1b only supports zooming in, so Dolmexica does too
-	setDreamMugenStageHandlerCameraEffectPositionX(tStagePos.x + gStageData.mStageInfo.mLocalCoordinates.x / 2.0f); // Mugen 1.1b does not care about camera position, so Dolmexica doesn't either
-	setDreamMugenStageHandlerCameraEffectPositionY(tStagePos.y + getDreamStageCoordinateSystemOffset(getDreamStageCoordinateP()).y);
-	setDreamMugenStageHandlerCameraZoom(gStageData.mCamera.mCurrentZoom);
+	// MUGEN 1.1b col controllo Zoom puo' solo ingrandire; l'effetto si somma allo zoom della telecamera e dura un fotogramma
+	applicaZoom(std::max(tScale, 1.0f));
+	const auto z = gStageData.mCamera.mZoomBase;
+	const auto zTotale = gStageData.mCamera.mCurrentZoom;
+	if (zTotale == z || zTotale == 1) return;
+	const auto coordinataP = getDreamMugenStageHandlerCameraCoordinateP();
+	const auto effetto = zTotale / z;
+	// centro unico equivalente ai due ingrandimenti uno dopo l'altro
+	const auto base = *getDreamMugenStageHandlerCameraEffectPositionReference();
+	const auto punto = base + transformDreamCoordinatesVector2D(tStagePos, getDreamStageCoordinateP(), coordinataP);
+	const auto centro = (punto * (1 - effetto) + base * (effetto * (1 - z))) * (1 / (1 - zTotale));
+	setDreamMugenStageHandlerCameraEffectPositionX(centro.x);
+	setDreamMugenStageHandlerCameraEffectPositionY(centro.y);
 }
 
 float getDreamScreenFactorFromCoordinateP(int tCoordinateP)
@@ -775,12 +854,12 @@ float getDreamStageRightEdgeX(int tCoordinateP)
 
 float getDreamStageTopEdgeY(int tCoordinateP)
 {
-	return getDreamCameraPositionY(tCoordinateP);
+	return getDreamStageTopOfScreenBasedOnPlayerInStageCoordinateOffset(tCoordinateP);
 }
 
 float getDreamStageBottomEdgeY(int tCoordinateP)
 {
-	return getDreamCameraPositionY(tCoordinateP) + getDreamGameHeight(tCoordinateP);
+	return getDreamStageTopEdgeY(tCoordinateP) + getDreamGameHeight(tCoordinateP);
 }
 
 float getDreamStageBoundLeft(int tCoordinateP)
@@ -846,57 +925,51 @@ GeoRectangle2D transformDreamCoordinatesGeoRectangle2D(const GeoRectangle2D& tVa
 
 float getDreamStageTopOfScreenBasedOnPlayer(int tCoordinateP)
 {
-	return getDreamCameraPositionY(tCoordinateP);
+	return getDreamStageTopOfScreenBasedOnPlayerInStageCoordinateOffset(tCoordinateP) + getDreamStageCoordinateSystemOffset(tCoordinateP).y;
 }
 
 float getDreamStageTopOfScreenBasedOnPlayerInStageCoordinateOffset(int tCoordinateP)
 {
-	const auto stageOffset = getDreamStageCoordinateSystemOffset(tCoordinateP);
-	return getDreamStageTopOfScreenBasedOnPlayer(tCoordinateP) - stageOffset.y;
+	// il pavimento resta fermo sullo schermo: il bordo alto si allontana quanto piu' la telecamera si allarga
+	const auto pavimento = transformDreamCoordinates(gStageData.mPavimentoFermo, getDreamStageCoordinateP(), tCoordinateP);
+	return getDreamCameraPositionY(tCoordinateP) - pavimento / gStageData.mCamera.mZoomBase;
 }
 
 float getDreamStageLeftOfScreenBasedOnPlayer(int tCoordinateP)
 {
-	Position p = *getDreamMugenStageHandlerCameraPositionReference();
-	p = transformDreamCoordinatesVector(p, getDreamMugenStageHandlerCameraCoordinateP(), tCoordinateP);
-
-	return p.x;
+	return getDreamStageCenterOfScreenBasedOnPlayer(tCoordinateP).x - getDreamGameWidth(tCoordinateP) / 2;
 }
 
 float getDreamStageRightOfScreenBasedOnPlayer(int tCoordinateP)
 {
-	Position p = *getDreamMugenStageHandlerCameraPositionReference();
-	p = transformDreamCoordinatesVector(p, getDreamMugenStageHandlerCameraCoordinateP(), tCoordinateP);
-	float screenSize = transformDreamCoordinates(gStageData.mStageInfo.mLocalCoordinates.x, gStageData.mStageInfo.mLocalCoordinates.x, tCoordinateP);
-
-	return p.x + screenSize;
+	return getDreamStageCenterOfScreenBasedOnPlayer(tCoordinateP).x + getDreamGameWidth(tCoordinateP) / 2;
 }
 
 Position2D getDreamStageCenterOfScreenBasedOnPlayer(int tCoordinateP)
 {
-	auto ret = getDreamMugenStageHandlerCameraPositionReference()->xy();
-	ret = ret + Vector2D(gStageData.mStageInfo.mLocalCoordinates.x / 2, 0);
-	return ret * (tCoordinateP / (float)gStageData.mStageInfo.mLocalCoordinates.x);
+	const auto coordinataP = getDreamMugenStageHandlerCameraCoordinateP();
+	const auto ret = getDreamMugenStageHandlerCameraPositionReference()->xy() + Vector2D(coordinataP / 2.0f, 0);
+	return ret * (tCoordinateP / float(coordinataP));
 }
 
-int getDreamGameWidth(int tCoordinateP)
+float getDreamGameWidth(int tCoordinateP)
 {
-	return (int)transformDreamCoordinates(640, 640, tCoordinateP);
+	return tCoordinateP / gStageData.mCamera.mZoomBase; // quanto livello si vede: cambia con lo zoom
 }
 
-int getDreamGameHeight(int tCoordinateP)
+float getDreamGameHeight(int tCoordinateP)
 {
-	return (int)transformDreamCoordinates(360, 640, tCoordinateP); // schermo 16:9
+	return tCoordinateP * 9 / 16.0f / gStageData.mCamera.mZoomBase; // schermo 16:9
 }
 
 int getDreamScreenWidth(int tCoordinateP)
 {
-	return int(getDreamGameWidth(tCoordinateP) * getDreamCameraZoom());
+	return tCoordinateP; // lo schermo non cambia con lo zoom
 }
 
 int getDreamScreenHeight(int tCoordinateP)
 {
-	return int(getDreamGameHeight(tCoordinateP) * getDreamCameraZoom());
+	return tCoordinateP * 9 / 16;
 }
 
 char * getDreamStageAuthor()

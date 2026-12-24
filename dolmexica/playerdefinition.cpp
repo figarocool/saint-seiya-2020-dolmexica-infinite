@@ -1177,7 +1177,7 @@ static void updatePlayerDebug(DreamPlayer* p) {
 	float sx = getPlayerScreenPositionX(p, getDreamMugenStageHandlerCameraCoordinateP());
 	float sy = getPlayerScreenPositionY(p, getDreamMugenStageHandlerCameraCoordinateP());
 
-	Position pos = Vector3D(sx, sy+5, PLAYER_DEBUG_TEXT_Z);
+	Position pos = Vector3D(sx * getDreamCameraZoom(), sy * getDreamCameraZoom() + 5, PLAYER_DEBUG_TEXT_Z);
 	setMugenTextPosition(p->mDebug.mCollisionTextID, pos);
 
 	char text[100];
@@ -2641,11 +2641,7 @@ float getPlayerPositionBasedOnScreenCenterX(DreamPlayer* p, int tCoordinateP)
 
 float getPlayerScreenPositionX(DreamPlayer* p, int tCoordinateP)
 {
-	float physicsPosition = getHandledPhysicsPositionReference(p->mPhysicsElement)->x;
-	float cameraPosition = getDreamMugenStageHandlerCameraPositionReference()->x;
-	float animationPosition = getMugenAnimationPosition(p->mAnimationElement).x;
-	float unscaledPosition = physicsPosition + animationPosition - cameraPosition;
-	return transformDreamCoordinates(unscaledPosition, getDreamMugenStageHandlerCameraCoordinateP(), tCoordinateP);
+	return getPlayerPositionX(p, tCoordinateP) - getDreamStageLeftOfScreenBasedOnPlayer(tCoordinateP); // in unita' del livello, come MUGEN
 }
 
 float getPlayerPositionX(DreamPlayer* p, int tCoordinateP)
@@ -2661,11 +2657,7 @@ float getPlayerPositionBasedOnStageFloorY(DreamPlayer* p, int tCoordinateP)
 
 float getPlayerScreenPositionY(DreamPlayer* p, int tCoordinateP)
 {
-	float physicsPosition = getHandledPhysicsPositionReference(p->mPhysicsElement)->y;
-	float cameraPosition = getDreamMugenStageHandlerCameraPositionReference()->y;
-	float animationPosition = getMugenAnimationPosition(p->mAnimationElement).y;
-	float unscaledPosition = physicsPosition + animationPosition - cameraPosition;
-	return transformDreamCoordinates(unscaledPosition, getDreamMugenStageHandlerCameraCoordinateP(), tCoordinateP);
+	return getPlayerPositionY(p, tCoordinateP) - getDreamStageTopOfScreenBasedOnPlayerInStageCoordinateOffset(tCoordinateP);
 }
 
 float getPlayerPositionY(DreamPlayer* p, int tCoordinateP)
@@ -4062,24 +4054,12 @@ int isPlayerInCorner(DreamPlayer* p)
 
 float getPlayerScreenEdgeInFrontX(DreamPlayer* p, int tCoordinateP)
 {
-	const auto x = getDreamCameraPositionX(getPlayerCoordinateP(p));
-
-	float ret;
-	if (p->mFaceDirection == FACE_DIRECTION_RIGHT) ret = x + p->mHeader->mConstants.mLocalCoordinates.x;
-	else ret = x;
-
-	return transformDreamCoordinates(ret, getPlayerCoordinateP(p), tCoordinateP);
+	return (p->mFaceDirection == FACE_DIRECTION_RIGHT) ? getDreamStageRightOfScreenBasedOnPlayer(tCoordinateP) : getDreamStageLeftOfScreenBasedOnPlayer(tCoordinateP);
 }
 
 float getPlayerScreenEdgeInBackX(DreamPlayer* p, int tCoordinateP)
 {
-	const auto x = getDreamCameraPositionX(getPlayerCoordinateP(p));
-
-	float ret;
-	if (p->mFaceDirection == FACE_DIRECTION_RIGHT) ret = x;
-	else ret = x + p->mHeader->mConstants.mLocalCoordinates.x;
-
-	return transformDreamCoordinates(ret, getPlayerCoordinateP(p), tCoordinateP);
+	return (p->mFaceDirection == FACE_DIRECTION_RIGHT) ? getDreamStageLeftOfScreenBasedOnPlayer(tCoordinateP) : getDreamStageRightOfScreenBasedOnPlayer(tCoordinateP);
 }
 
 float getPlayerDistanceToFrontOfOtherPlayerX(DreamPlayer* p, int tCoordinateP)

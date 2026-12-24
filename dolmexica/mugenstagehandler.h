@@ -73,6 +73,8 @@ typedef struct StaticStageHandlerElement_t {
 } StaticStageHandlerElement;
 
 void setDreamMugenStageHandlerTaglioAlto(float tTaglio);
+void setDreamMugenStageHandlerZoomMinimo(float tZoom);
+void setDreamMugenStageHandlerCameraPositionImmediata(const Position2D& p);
 Vector2DI getDreamMugenStageHandlerCameraCoordinates();
 int getDreamMugenStageHandlerCameraCoordinateP();
 void setDreamMugenStageHandlerCameraCoordinates(const Vector2DI& tCoordinates);
