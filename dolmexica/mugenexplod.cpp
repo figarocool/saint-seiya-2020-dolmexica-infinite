@@ -20,6 +20,7 @@
 #include "mugenstatehandler.h"
 
 #define EXPLOD_SHADOW_Z 32
+#define EXPLOD_ONTOP_Z 78
 
 using namespace std;
 
@@ -336,6 +337,8 @@ static Position getExplodPosition(Explod* e) {
 		break;
 	}
 	p = p + e->mRandomOffset;
+	// "ontop" vince su sprpriority e, come misurato sull'originale, copre anche le barre e le scritte
+	if (e->mIsOnTop) return p.xyz(EXPLOD_ONTOP_Z);
 	return p.xyz(calculateSpriteZFromSpritePriority(e->mSpritePriority, e->mPlayer->mRootID, 1));
 }
 
