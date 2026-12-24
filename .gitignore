@@ -1,0 +1,19 @@
+# compilati
+*.o
+*.log
+*.vpk
+*.velf
+*.self
+build*/
+bin_linux/
+dolmexica/DolmexicaInfiniteTest
+cavalieri-pc
+# librerie Windows non necessarie
+prism/windows/vs17/
+prism/assets/template/windows/.vs/
+# dati del gioco originale (di altri autori): si estraggono dal rar
+gioco/
+dati/
+*.rar
+# solo riferimento
+sf1mr/
