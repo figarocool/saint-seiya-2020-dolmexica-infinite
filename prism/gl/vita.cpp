@@ -93,9 +93,29 @@ namespace prism {
 	}
 	void shutdownSystem() {}
 	void updateSystem() { sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DISABLE_AUTO_SUSPEND); }
+	// Aggiunge a errore.txt gli indirizzi di codice trovati sulla pila: con addr2line si risale a chi ha chiamato.
+	extern "C" int _start;
+	extern "C" char __exidx_start;
+	static void __attribute__((noinline)) salvaChiamate(const char* tPercorso) {
+		SceKernelThreadInfo filo = {};
+		filo.size = sizeof filo;
+		if (sceKernelGetThreadInfo(sceKernelGetThreadId(), &filo) < 0) return;
+		FILE* f = fopen(tPercorso, "a");
+		if (!f) return;
+		const uintptr_t inizio = uintptr_t(&_start) & ~uintptr_t(0xFFFF), fine = uintptr_t(&__exidx_start);
+		const auto* cima = (const uint32_t*)(uintptr_t(filo.stack) + filo.stackSize);
+		fprintf(f, "abortSystem %p, chiamate:\n", (void*)abortSystem);
+		int quante = 0;
+		for (auto* p = (const uint32_t*)__builtin_frame_address(0); p < cima && quante < 150; p++) {
+			if (*p > inizio && *p < fine) { fprintf(f, "%08X\n", unsigned(*p)); quante++; }
+		}
+		fclose(f);
+	}
+
 	void abortSystem() {
 		logError("Il gioco si e' fermato.");
 		salvaUltimiMessaggi("ux0:data/cavalieri/errore.txt");
+		salvaChiamate("ux0:data/cavalieri/errore.txt");
 		sceKernelExitProcess(1);
 		while (true) {}
 	}

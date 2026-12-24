@@ -232,6 +232,10 @@ namespace prism {
 		}
 
 		bufferLength = fileTotal(file);
+		if (bufferLength > 0x7FFFFF00) { // una cartella si apre come un file, ma non ha una lunghezza vera
+			logErrorFormat("Non e' un file leggibile: %s", tFileDir);
+			recoverFromError();
+		}
 		verboseInteger(bufferLength);
 
 		if (isFileMemoryMapped(file)) {

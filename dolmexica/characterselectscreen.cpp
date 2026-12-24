@@ -1872,11 +1872,14 @@ typedef struct {
 } RandomStageCaller;
 
 static void addPossibleRandomStage(RandomStageCaller* tCaller, char* tPath) {
-	if (!strcmp("random", tPath)) return;
+	if (!*tPath || !strcmp("random", tPath)) return; // livello vuoto = a caso: non e' un livello da sorteggiare
 	if (string_map_contains(&tCaller->mAllElements, tPath)) return;
 
+	char percorso[1024];
+	getStagePath(percorso, tPath);
+	if (!isFile(percorso)) return;
 	PossibleRandomStageElement* e = (PossibleRandomStageElement*)allocMemory(sizeof(PossibleRandomStageElement));
-	getStagePath(e->mPath, tPath);
+	strcpy(e->mPath, percorso);
 
 	string_map_push(&tCaller->mAllElements, tPath, NULL);
 	vector_push_back_owned(&tCaller->mElements, e);
