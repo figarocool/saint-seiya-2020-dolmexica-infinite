@@ -24,3 +24,9 @@ Se il gioco si ferma lascia il motivo in `ux0:data/cavalieri/errore.txt`.
 `ux0:data/cavalieri/prova.txt`, righe `NOME=VALORE`: `CDZ_STATO=1` scrive velocità e memoria in `stato.txt`,
 `CDZ_LOTTA=p1.def|p2.def|livello.def` avvia una lotta, `CDZ_COPIONE=file` gioca seguendo un copione,
 `CDZ_SEME=n` rende ripetibile la partita: con lo stesso seme PC e Vita danno la stessa lotta, fotogramma per fotogramma.
+
+## Contenuto e autori
+- `dolmexica/` – motore, versione 1.8, commit originale `a6d63e9df096beb3baf4109d0ed9b44e68632895` (MIT, Josh Tari)
+- `prism/` – libreria di base, commit originale `0bf177e07f9946f4cd299df4dca8d9f7e5a5a170` (MIT, Josh Tari)
+- `prism/gl/` – motore grafico OpenGL comune a PC e Vita (vitaGL)
+- `recuperato-settembre/` – libreria compilata nel primo tentativo (sorgenti persi)
