@@ -412,7 +412,7 @@ static std::string difficultyCB(void* /*tCaller*/, const std::string& tCommand) 
 	return "";
 }
 
-#if defined (_WIN32) || defined(VITA)
+#if (defined(_WIN32) && !defined(PRISM_GL)) || defined(VITA)
 #include <filesystem>
 
 static bool caseIndifferentManualTestNameSort (const std::string& lhs, const std::string& rhs) {

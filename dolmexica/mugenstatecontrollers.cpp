@@ -6792,7 +6792,7 @@ static int handleCreateAnimationStoryController(DreamMugenStateController* tCont
 	evaluateDreamAssignmentAndReturnAsTwoFloatsWithDefaultValues(&e->mPosition, (DreamPlayer*)tInstance, &position.x, &position.y, 0, 0);
 
 	addDolmexicaStoryAnimation(tInstance, id, animation, position);
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	storyEditorStampStoryObjectController(tInstance, StoryEditorObjectKind::Animation, id, StoryEditorStampKind::Creation, tController);
 #endif
 	if (e->mHasShadow) {
@@ -6826,7 +6826,7 @@ static int handleChangeAnimationStoryController(DreamMugenStateController* tCont
 	evaluateDreamAssignmentAndReturnAsOneIntegerWithDefaultValue(&e->mAnimation, (DreamPlayer*)tInstance, &animation, 0);
 
 	changeDolmexicaStoryAnimation(tInstance, id, animation);
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	storyEditorStampStoryObjectController(tInstance, StoryEditorObjectKind::Animation, id, StoryEditorStampKind::ChangeAnim, tController);
 #endif
 
@@ -6898,7 +6898,7 @@ static int handleCreateTextStoryController(DreamMugenStateController* tControlle
 	evaluateDreamAssignmentAndReturnAsString(text, &e->mText, (DreamPlayer*)tInstance);
 	int isEmpty = isStringEmptyOrWhitespace(text.data());
 	addDolmexicaStoryText(tInstance, id, text.data(), font, scale, basePosition, textOffset, width);
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	storyEditorStampStoryObjectController(tInstance, StoryEditorObjectKind::Text, id, StoryEditorStampKind::Creation, tController);
 #endif
 	handleSingleStoryTextSound(id, e->mHasTextSound, &e->mTextSound, setDolmexicaStoryTextSound, tInstance);
@@ -6967,7 +6967,7 @@ static int handleChangeTextStoryController(DreamMugenStateController* tControlle
 	if (e->mHasTarget) {
 		targetInstance = getTargetInstanceFromAssignment(&e->mTarget, tInstance);
 	}
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	storyEditorStampStoryObjectController(targetInstance, StoryEditorObjectKind::Text, id, StoryEditorStampKind::ChangeText, tController);
 #endif
 	if (e->mDoesChangePosition) {
@@ -7228,7 +7228,7 @@ static int handleAnimationSetScaleStoryController(DreamMugenStateController* tCo
 		float y = evaluateDreamAssignmentAndReturnAsFloat(&e->y, (DreamPlayer*)tInstance);
 		setDolmexicaStoryAnimationScaleY(targetInstance, id, y);
 	}
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	storyEditorStampStoryObjectController(targetInstance, StoryEditorObjectKind::Animation, id, StoryEditorStampKind::SetScale, tController);
 #endif
 	return 0;
@@ -7249,7 +7249,7 @@ static int handleAnimationSetFaceDirectionStoryController(DreamMugenStateControl
 	}
 
 	setDolmexicaStoryAnimationIsFacingRight(targetInstance, id, faceDirection == 1);
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	storyEditorStampStoryObjectController(targetInstance, StoryEditorObjectKind::Animation, id, StoryEditorStampKind::SetFacing, tController);
 #endif
 
@@ -7356,7 +7356,7 @@ static int handleCreateCharacterStoryController(DreamMugenStateController* tCont
 	evaluateDreamAssignmentAndReturnAsString(name, &e->mName, (DreamPlayer*)tInstance);
 
 	addDolmexicaStoryCharacter(tInstance, id, name.data(), preferredPalette, animation, position);
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	storyEditorStampStoryObjectController(tInstance, StoryEditorObjectKind::Character, id, StoryEditorStampKind::Creation, tController);
 #endif
 	if (e->mHasShadow) {
@@ -7393,7 +7393,7 @@ static int handleChangeCharacterAnimStoryController(DreamMugenStateController* t
 	}
 
 	changeDolmexicaStoryCharacterAnimation(tInstance, id, animation);
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	storyEditorStampStoryObjectController(tInstance, StoryEditorObjectKind::Character, id, StoryEditorStampKind::ChangeAnim, tController);
 #endif
 
@@ -7494,7 +7494,7 @@ static int handleSetCharacterScaleStoryController(DreamMugenStateController* tCo
 		float y = evaluateDreamAssignmentAndReturnAsFloat(&e->y, (DreamPlayer*)tInstance);
 		setDolmexicaStoryCharacterScaleY(targetInstance, id, y);
 	}
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	storyEditorStampStoryObjectController(targetInstance, StoryEditorObjectKind::Character, id, StoryEditorStampKind::SetScale, tController);
 #endif
 	return 0;
@@ -7515,7 +7515,7 @@ static int handleSetCharacterFaceDirectionStoryController(DreamMugenStateControl
 	}
 
 	setDolmexicaStoryCharacterIsFacingRight(targetInstance, id, faceDirection == 1);
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	storyEditorStampStoryObjectController(targetInstance, StoryEditorObjectKind::Character, id, StoryEditorStampKind::SetFacing, tController);
 #endif
 
@@ -7650,7 +7650,7 @@ static int handleLockTextToCharacterStoryController(DreamMugenStateController* t
 	else {
 		setDolmexicaStoryTextLockToCharacter(tInstance, id, character, Vector2D(dX, dY), helper);
 	}
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	storyEditorStampStoryObjectController(tInstance, StoryEditorObjectKind::Text, id, StoryEditorStampKind::LockText, tController);
 #endif
 
@@ -7972,7 +7972,7 @@ static void handleStorySoundEffectValue(DreamMugenAssignment** tAssignment, Stor
 		return;
 	}
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	if (!storyEditorFilterStorySoundPlay(group, item, tPrismVolume, tChannel, tFrequencyMultiplier, tIsLooping, tPanning, "PlaySnd controller")) return;
 #endif
 	tryPlayMugenSoundAdvanced(soundFile, group, item, tPrismVolume, tChannel, tFrequencyMultiplier, tIsLooping, tPanning);
@@ -8177,7 +8177,7 @@ void shutdownDreamMugenStateControllerHandler()
 	gMugenStateControllerVariableHandler.mMemoryStack = NULL;
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 

@@ -31,7 +31,7 @@ void resumePhysics();
 int isEmptyVelocity(const Velocity& tVelocity);
 Velocity normalizeVelocity(const Velocity& tVelocity);
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 void imguiPhysics();
 #endif
 

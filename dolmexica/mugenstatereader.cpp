@@ -38,7 +38,7 @@ static struct {
 	int mHasValidGroup;
 } gMugenStateDefParseState;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <prism/debug.h>
 
 static struct {
@@ -287,7 +287,7 @@ static void handleMugenStateDef(DreamMugenStates* tStates, MugenDefScriptGroup* 
 	}
 	gMugenStateDefParseState.mHasValidGroup = 1;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	if (isInDevelopMode() && !gMugenStateControllerProvenanceData.mCurrentScriptPath.empty())
 	{
 		gMugenStateControllerProvenanceData.mStateDefProvenances[state.mID] = gMugenStateControllerProvenanceData.mCurrentScriptPath;
@@ -325,7 +325,7 @@ static void handleMugenStateControllerInDefGroup(DreamMugenStates* tStates, Muge
 
 	vector_push_back_owned(&state->mControllers, controller);
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	if (isInDevelopMode() && !gMugenStateControllerProvenanceData.mCurrentScriptPath.empty())
 	{
 		auto& provenance = gMugenStateControllerProvenanceData.mProvenances[controller];
@@ -362,11 +362,11 @@ static void loadMugenStateDefinitionsFromScript(DreamMugenStates* tStates, Mugen
 void loadDreamMugenStateDefinitionsFromFile(DreamMugenStates* tStates, const char* tPath, int tIsOverwritable) {
 	MugenDefScript script;
 	loadMugenDefScript(&script, tPath);
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	gMugenStateControllerProvenanceData.mCurrentScriptPath = tPath;
 #endif
 	loadMugenStateDefinitionsFromScript(tStates, &script, tIsOverwritable);
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	gMugenStateControllerProvenanceData.mCurrentScriptPath.clear();
 #endif
 	unloadMugenDefScript(&script);
@@ -594,7 +594,7 @@ DreamMugenStateTypeFlags convertDreamMugenStateTypeToFlag(DreamMugenStateType tT
 	}
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 

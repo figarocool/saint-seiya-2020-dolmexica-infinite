@@ -4,7 +4,7 @@
 #include "prism/log.h"
 #include "prism/system.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -65,7 +65,7 @@ namespace prism {
 
 	} HandledCollisionAnimation;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static int gImguiCollisionAnimRowIndex;
 
 	static void imguiCollisionAnimationEntry(void* tCaller, void* tData)

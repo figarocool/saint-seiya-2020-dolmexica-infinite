@@ -19,7 +19,7 @@
 #include "prism/stlutil.h"
 #include "prism/log.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -41,7 +41,7 @@ namespace prism {
 	extern FMOD::System* getPrismFmodSystem();
 	extern int getPrismSoundChannelCount();
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static void imguiSoundEffectsPlaying()
 	{
 		if (ImGui::TreeNode("Playing SoundEffects"))

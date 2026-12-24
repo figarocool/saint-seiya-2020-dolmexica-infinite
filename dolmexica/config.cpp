@@ -763,7 +763,7 @@ static void loadMugenConfigDreamcast(PrismSaveSlot tSaveSlot) {
 
 void loadMugenConfigSave(PrismSaveSlot tSaveSlot)
 {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	(void)tSaveSlot;
 	loadMugenConfig();
 #elif defined(DREAMCAST)
@@ -771,7 +771,7 @@ void loadMugenConfigSave(PrismSaveSlot tSaveSlot)
 #endif
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 static void saveConfigOptionsWindows(ModifiableMugenDefScript* tScript) {
 	saveMugenDefInteger(tScript, "options", "difficulty", gConfigData.mOptions.mActive.mDifficulty);
 	saveMugenDefInteger(tScript, "options", "life", gConfigData.mOptions.mActive.mLifeStartPercentageNumber);
@@ -918,7 +918,7 @@ static size_t getMugenConfigSaveSizeDreamcast() {
 
 void saveMugenConfigSave(PrismSaveSlot tSaveSlot)
 {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	(void)tSaveSlot;
 	saveMugenConfigWindows();
 #elif defined(DREAMCAST)
@@ -928,7 +928,7 @@ void saveMugenConfigSave(PrismSaveSlot tSaveSlot)
 
 void deleteMugenConfigSave(PrismSaveSlot tSaveSlot)
 {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	(void)tSaveSlot;
 	deleteMugenConfigWindows();
 #elif defined(DREAMCAST)
@@ -938,7 +938,7 @@ void deleteMugenConfigSave(PrismSaveSlot tSaveSlot)
 
 int hasMugenConfigSave(PrismSaveSlot tSaveSlot)
 {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	(void)tSaveSlot;
 	return hasMugenConfigSaveWindows();
 #elif defined(DREAMCAST)
@@ -950,7 +950,7 @@ int hasMugenConfigSave(PrismSaveSlot tSaveSlot)
 
 size_t getMugenConfigSaveSize()
 {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	return getMugenConfigSaveSizeWindows();
 #elif defined(DREAMCAST)
 	return getMugenConfigSaveSizeDreamcast();
@@ -959,7 +959,7 @@ size_t getMugenConfigSaveSize()
 #endif
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 static std::string getGlobalVarSavePathAfterTitleSetWindows() {
 	auto gameTitle = getGameTitle();
 	if (gameTitle.empty()) gameTitle = "DolmexicaInfinite";
@@ -1073,7 +1073,7 @@ static void loadGlobalVariablesDreamcast(PrismSaveSlot tSaveSlot) {
 
 void loadGlobalVariables(PrismSaveSlot tSaveSlot)
 {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	(void)tSaveSlot;
 	loadGlobalVariablesWindows();
 #elif defined(DREAMCAST)
@@ -1081,7 +1081,7 @@ void loadGlobalVariables(PrismSaveSlot tSaveSlot)
 #endif
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 static void saveGlobalIntegerVariablesWindows(ModifiableMugenDefScript* tScript) {
 	for (const auto& keyValuePair : gConfigData.mGlobalVariables) {
 		saveMugenDefInteger(tScript, "vars", std::to_string(keyValuePair.first).c_str(), keyValuePair.second);
@@ -1235,7 +1235,7 @@ static size_t getGlobalVariablesSaveSizeDreamcast() {
 
 void saveGlobalVariables(PrismSaveSlot tSaveSlot)
 {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	(void)tSaveSlot;
 	saveGlobalVariablesWindows();
 #elif defined(DREAMCAST)
@@ -1245,7 +1245,7 @@ void saveGlobalVariables(PrismSaveSlot tSaveSlot)
 
 void deleteGlobalVariables(PrismSaveSlot tSaveSlot)
 {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	(void)tSaveSlot;
 	deleteGlobalVariablesWindows();
 #elif defined(DREAMCAST)
@@ -1255,7 +1255,7 @@ void deleteGlobalVariables(PrismSaveSlot tSaveSlot)
 
 int hasGlobalVariablesSave(PrismSaveSlot tSaveSlot)
 {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	(void)tSaveSlot;
 	return hasGlobalVariablesSaveWindows();
 #elif defined(DREAMCAST)
@@ -1266,7 +1266,7 @@ int hasGlobalVariablesSave(PrismSaveSlot tSaveSlot)
 }
 
 size_t getGlobalVariablesSaveSize() {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	return getGlobalVariablesSaveSizeWindows();
 #elif defined(DREAMCAST)
 	return getGlobalVariablesSaveSizeDreamcast();

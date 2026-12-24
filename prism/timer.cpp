@@ -5,7 +5,7 @@
 
 #include "prism/stlutil.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -28,7 +28,7 @@ namespace prism {
 
 	void removeTimer(int tID);
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	void imguiTimer()
 	{
 		static bool isWindowShown = false;

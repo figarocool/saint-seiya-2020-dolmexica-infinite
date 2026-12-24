@@ -7,7 +7,7 @@
 #include "prism/blitzcamerahandler.h"
 #include "prism/stlutil.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <cstdio>
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
@@ -35,7 +35,7 @@ namespace prism {
 		unordered_map<int, BlitzEntity> mEntities; // contains BlitzEntity
 	} gBlitzEntityData;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	void imguiBlitzEntityHandler()
 	{
 		static bool isWindowShown = false;

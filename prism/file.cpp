@@ -8,7 +8,7 @@
 #include "prism/system.h"
 #include "prism/debug.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -19,7 +19,7 @@ namespace prism {
 		int mIsMinusDebugCheckEnabled;
 	} gPrismFileGeneralData;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	void imguiFileGeneral()
 	{
 		static bool isWindowShown = false;

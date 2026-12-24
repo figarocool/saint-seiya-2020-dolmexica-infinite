@@ -10,7 +10,7 @@
 #include "prism/timer.h"
 #include "prism/stlutil.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <vector>
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
@@ -130,7 +130,7 @@ namespace prism {
 		int mIsLoaded;
 	} gAnimationHandler;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static std::vector<AnimationHandlerElement*> gImguiAnimationsToRemove;
 
 	void imguiAnimationHandler()

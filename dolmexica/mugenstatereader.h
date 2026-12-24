@@ -383,7 +383,7 @@ DreamMugenStates createEmptyMugenStates();
 
 DreamMugenStateTypeFlags convertDreamMugenStateTypeToFlag(DreamMugenStateType tType);
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 void imguiMugenStates(const std::string_view& tName, DreamMugenStates& tStates, const std::string_view& tScriptPath);
 
 struct DreamMugenStateControllerProvenance {

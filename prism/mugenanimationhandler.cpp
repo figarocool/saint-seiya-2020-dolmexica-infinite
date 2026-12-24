@@ -11,7 +11,7 @@
 #include <prism/system.h>
 #include <prism/stlutil.h>
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -27,7 +27,7 @@ static struct {
 	int mIsPaused;
 } gMugenAnimationHandler;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 void imguiMugenAnimationHandler()
 {
 	static bool isWindowShown = false;

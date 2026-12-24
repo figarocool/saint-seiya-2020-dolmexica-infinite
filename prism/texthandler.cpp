@@ -8,7 +8,7 @@
 #include "prism/memoryhandler.h"
 #include "prism/stlutil.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -48,7 +48,7 @@ namespace prism {
 		std::map<int, std::pair<std::string, std::string>> mFonts; // stores (HeaderPath, TexturePath)
 	} gPrismTextHandlerData;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static int gImguiTextRowIndex;
 
 	static void imguiTextEntry(void* tCaller, void* tData)

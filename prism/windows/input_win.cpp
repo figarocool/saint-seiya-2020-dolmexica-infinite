@@ -4,7 +4,7 @@
 #include <stdarg.h>
 #include <queue>
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -58,7 +58,7 @@ namespace prism {
 		Controller mControllers[MAXIMUM_CONTROLLER_AMOUNT];
 	} gPrismWindowsInputData;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static void imguiUsedKeyboards()
 	{
 		if (ImGui::TreeNode("Used Keyboards"))
@@ -559,7 +559,7 @@ namespace prism {
 
 	static void updateKeyboardLocalKeyboard(int i) {
 		updateKeyStateArraySize(i);
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 		bool wantTextInput = false;
 		if (isImguiPrismActive())
 		{

@@ -12,7 +12,7 @@
 
 #include <algorithm>
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -33,7 +33,7 @@ namespace prism {
 		unordered_map<int, PhysicsEntry> mEntries;
 	} gBlitzPhysicsData;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	void imguiBlitzPhysicsHandler()
 	{
 		static bool isWindowShown = false;

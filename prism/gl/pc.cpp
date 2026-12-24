@@ -1,4 +1,8 @@
-// Finestra, tempo e tasti per la prova su PC. Si comporta come una Vita (isOnVita = 1).
+// Finestra, tempo e tasti per PC (Linux e Windows). Si comporta come una Vita (isOnVita = 1).
+// Tasti come nel MUGEN originale:
+//   giocatore 1: frecce, Z X C = calci (a b c), A S D = pugni (x y z), Invio = start
+//   giocatore 2: I J K L = direzioni, F G H = a b c, R T Y = x y z, Maiuscolo destro = start
+//   Esc = indietro, F11 o Alt+Invio = schermo intero. I joystick si riconoscono da soli, anche collegati a gioco aperto.
 // CDZ_COPIONE=file fa giocare da solo (vedi copione.cpp).
 // CDZ_VELOCE=1 toglie l'attesa dei 60 fotogrammi al secondo.
 #include <SDL.h>
@@ -7,6 +11,7 @@
 #include <string.h>
 #include <string>
 #include <time.h>
+#include <unistd.h>
 #include <vector>
 
 #include "comune_gl.h"
@@ -23,17 +28,45 @@ namespace prism {
 		SDL_Window* mFinestra = nullptr;
 		SDL_GLContext mContesto = nullptr;
 		int mX = 320, mY = 240;
-		bool mPremuto[T_TOTALE] = {};
+		bool mPremuto[2][T_TOTALE] = {};
+		SDL_GameController* mJoystick[2] = {};
+		bool mIndietro = false;
 		uint64_t mUltimo = 0;
 	} gPC;
 
+	static void cambiaSchermoIntero() {
+		const bool intero = SDL_GetWindowFlags(gPC.mFinestra) & SDL_WINDOW_FULLSCREEN_DESKTOP;
+		SDL_SetWindowFullscreen(gPC.mFinestra, intero ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+		SDL_ShowCursor(intero ? SDL_ENABLE : SDL_DISABLE);
+	}
+
 	void apriSchermo() {
+		SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
 		SDL_Init(SDL_INIT_VIDEO);
+		SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER); // se manca si gioca con la tastiera
 		SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-		gPC.mFinestra = SDL_CreateWindow("Saint Seiya Mugen", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, LARGHEZZA_SCHERMO, ALTEZZA_SCHERMO, SDL_WINDOW_OPENGL);
+		gPC.mFinestra = SDL_CreateWindow("Saint Seiya Mugen", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, LARGHEZZA_SCHERMO, ALTEZZA_SCHERMO, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
 		gPC.mContesto = gPC.mFinestra ? SDL_GL_CreateContext(gPC.mFinestra) : nullptr;
 		if (!gPC.mContesto) { fprintf(stderr, "Finestra non creata: %s\n", SDL_GetError()); exit(1); }
 		SDL_GL_SetSwapInterval(0);
+#ifdef _WIN32
+		if (!caricaFunzioniGL()) {
+			SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Saint Seiya Mugen", "La scheda video non ha OpenGL 2.0: aggiorna i driver.", gPC.mFinestra);
+			exit(1);
+		}
+#endif
+		if (getenv("CDZ_SCHERMO_INTERO")) cambiaSchermoIntero();
+	}
+
+	// Parte della finestra in cui si disegna: sempre 16:9, con bande nere se la finestra ha un'altra forma.
+	void areaSchermo(int* x, int* y, int* tLarghezza, int* tAltezza) {
+		int w, h;
+		SDL_GL_GetDrawableSize(gPC.mFinestra, &w, &h);
+		*tLarghezza = w;
+		*tAltezza = w * ALTEZZA_SCHERMO / LARGHEZZA_SCHERMO;
+		if (*tAltezza > h) { *tAltezza = h; *tLarghezza = h * LARGHEZZA_SCHERMO / ALTEZZA_SCHERMO; }
+		*x = (w - *tLarghezza) / 2;
+		*y = (h - *tAltezza) / 2;
 	}
 
 	void presentaSchermo() {
@@ -48,11 +81,37 @@ namespace prism {
 		}
 	}
 
-	void initSystem() {}
+	// I dati stanno nella cartella "assets" accanto al programma, da qualunque cartella lo si avvii.
+	void initSystem() {
+#ifdef SDL_MAIN_HANDLED
+		SDL_SetMainReady();
+#endif
+		if (FILE* f = fopen("assets/data/mugen.cfg", "rb")) { fclose(f); return; }
+		if (char* cartella = SDL_GetBasePath()) {
+			if (chdir(cartella)) fprintf(stderr, "Cartella non raggiungibile: %s\n", cartella);
+			SDL_free(cartella);
+		}
+		FILE* f = fopen("assets/data/mugen.cfg", "rb");
+		if (f) { fclose(f); return; }
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Saint Seiya Mugen", "Mancano i dati del gioco: copia la cartella del MUGEN originale accanto al programma e chiamala \"assets\".", NULL);
+		exit(1);
+	}
 	void shutdownSystem() { SDL_Quit(); }
 	void updateSystem() {
 		SDL_Event e;
-		while (SDL_PollEvent(&e)) if (e.type == SDL_QUIT) { fflush(NULL); _Exit(0); }
+		while (SDL_PollEvent(&e)) {
+			if (e.type == SDL_QUIT) { fflush(NULL); _Exit(0); }
+			if (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_F11 || (e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT)))) cambiaSchermoIntero();
+			if (e.type == SDL_CONTROLLERDEVICEADDED) {
+				auto* j = SDL_GameControllerOpen(e.cdevice.which);
+				if (j && (j == gPC.mJoystick[0] || j == gPC.mJoystick[1])) { SDL_GameControllerClose(j); continue; } // gia' aperto
+				for (auto& posto : gPC.mJoystick) if (j && !posto) { posto = j; j = nullptr; }
+				if (j) SDL_GameControllerClose(j);
+			}
+			if (e.type == SDL_CONTROLLERDEVICEREMOVED) for (auto& posto : gPC.mJoystick) {
+				if (posto && SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(posto)) == e.cdevice.which) { SDL_GameControllerClose(posto); posto = nullptr; }
+			}
+		}
 	}
 	void abortSystem() { fflush(NULL); abort(); }
 	void returnToMenu() { exit(0); }
@@ -77,17 +136,43 @@ namespace prism {
 	uint64_t getUnixTimestampMilliseconds() { timespec t; clock_gettime(CLOCK_REALTIME, &t); return uint64_t(t.tv_sec) * 1000 + t.tv_nsec / 1000000; }
 
 	void initInput() {}
-	void updateInputPlatform() {
-		static const SDL_Scancode tasti[T_TOTALE] = { SDL_SCANCODE_Z, SDL_SCANCODE_X, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_Q, SDL_SCANCODE_W,
-			SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_RETURN };
-		SDL_PumpEvents();
-		const Uint8* stato = SDL_GetKeyboardState(NULL);
-		for (int i = 0; i < T_TOTALE; i++) {
-			gPC.mPremuto[i] = stato[tasti[i]] || premutoDaCopione(i);
+	static bool premutoJoystick(SDL_GameController* tJoystick, int tTasto) {
+		if (!tJoystick) return false;
+		const auto b = [&](SDL_GameControllerButton t) { return SDL_GameControllerGetButton(tJoystick, t) != 0; };
+		const auto a = [&](SDL_GameControllerAxis t) { return SDL_GameControllerGetAxis(tJoystick, t); };
+		const int SOGLIA = 14000;
+		switch (tTasto) {
+		case T_A: return b(SDL_CONTROLLER_BUTTON_A);
+		case T_B: return b(SDL_CONTROLLER_BUTTON_B);
+		case T_X: return b(SDL_CONTROLLER_BUTTON_X);
+		case T_Y: return b(SDL_CONTROLLER_BUTTON_Y);
+		case T_L: return b(SDL_CONTROLLER_BUTTON_LEFTSHOULDER) || a(SDL_CONTROLLER_AXIS_TRIGGERLEFT) > SOGLIA;
+		case T_R: return b(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) || a(SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > SOGLIA;
+		case T_SINISTRA: return b(SDL_CONTROLLER_BUTTON_DPAD_LEFT) || a(SDL_CONTROLLER_AXIS_LEFTX) < -SOGLIA;
+		case T_DESTRA: return b(SDL_CONTROLLER_BUTTON_DPAD_RIGHT) || a(SDL_CONTROLLER_AXIS_LEFTX) > SOGLIA;
+		case T_SU: return b(SDL_CONTROLLER_BUTTON_DPAD_UP) || a(SDL_CONTROLLER_AXIS_LEFTY) < -SOGLIA;
+		case T_GIU: return b(SDL_CONTROLLER_BUTTON_DPAD_DOWN) || a(SDL_CONTROLLER_AXIS_LEFTY) > SOGLIA;
+		default: return b(SDL_CONTROLLER_BUTTON_START);
 		}
 	}
+
+	void updateInputPlatform() {
+		// ordine: a b x y z c sinistra destra su giu start
+		static const SDL_Scancode tasti[2][T_TOTALE] = {
+			{ SDL_SCANCODE_Z, SDL_SCANCODE_X, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D, SDL_SCANCODE_C,
+				SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_RETURN },
+			{ SDL_SCANCODE_F, SDL_SCANCODE_G, SDL_SCANCODE_R, SDL_SCANCODE_T, SDL_SCANCODE_Y, SDL_SCANCODE_H,
+				SDL_SCANCODE_J, SDL_SCANCODE_L, SDL_SCANCODE_I, SDL_SCANCODE_K, SDL_SCANCODE_RSHIFT } };
+		SDL_PumpEvents();
+		const Uint8* stato = SDL_GetKeyboardState(NULL);
+		const bool alt = SDL_GetModState() & KMOD_ALT; // Alt+Invio cambia solo lo schermo
+		for (int g = 0; g < 2; g++) for (int i = 0; i < T_TOTALE; i++) {
+			gPC.mPremuto[g][i] = (stato[tasti[g][i]] && !(alt && i == T_START)) || premutoJoystick(gPC.mJoystick[g], i) || (g == 0 && premutoDaCopione(i));
+		}
+		gPC.mIndietro = stato[SDL_SCANCODE_ESCAPE] || (gPC.mJoystick[0] && SDL_GameControllerGetButton(gPC.mJoystick[0], SDL_CONTROLLER_BUTTON_BACK));
+	}
 	static ControllerButtonPrism gTasti[8][16];
-	static int premuto(int i, int t) { return i == 0 && gPC.mPremuto[t]; }
+	static int premuto(int i, int t) { return i >= 0 && i < 2 && gPC.mPremuto[i][t]; }
 	static int premutoAssegnato(int i, int t) {
 		static bool pronto = false;
 		if (!pronto) { pronto = true; for (auto& g : gTasti) for (int k = 0; k < T_TOTALE; k++) g[k] = ControllerButtonPrism(k); }
@@ -104,14 +189,14 @@ namespace prism {
 	int hasPressedUpSingle(int i) { return premutoAssegnato(i, T_SU); }
 	int hasPressedDownSingle(int i) { return premutoAssegnato(i, T_GIU); }
 	int hasPressedStartSingle(int i) { return premutoAssegnato(i, T_START); }
-	int hasPressedAbortSingle(int) { return 0; }
+	int hasPressedAbortSingle(int i) { return !i && gPC.mIndietro; }
 	float getSingleLeftStickNormalizedX(int) { return 0; }
 	float getSingleLeftStickNormalizedY(int) { return 0; }
 	float getSingleLNormalized(int i) { return float(hasPressedLSingle(i)); }
 	float getSingleRNormalized(int i) { return float(hasPressedRSingle(i)); }
 	int hasShotGunSingle(int) { return 0; }
 	Vector3D getShotPositionSingle(int) { return Vector3D(0, 0, 0); }
-	int isUsingControllerSingle(int i) { return !i; }
+	int isUsingControllerSingle(int i) { return i >= 0 && i < 2; }
 	void addControllerRumbleSingle(int, Duration, int, float) {}
 	void turnControllerRumbleOffSingle(int) {}
 	int hasPressedRawButton(int i, ControllerButtonPrism t) { return premuto(i, int(t)); }

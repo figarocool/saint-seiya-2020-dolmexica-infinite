@@ -13,7 +13,7 @@
 #include "prism/system.h"
 #include "prism/math.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -219,7 +219,7 @@ algorithm was written by Vincent Penne. */
 #ifdef DREAMCAST
 #pragma GCC diagnostic ignored "-Wclobbered"
 #endif
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #pragma warning(push)
 #pragma warning(disable: 4611)
 #endif
@@ -281,12 +281,12 @@ algorithm was written by Vincent Penne. */
 
 		fclose(fp);
 	}
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #pragma warning(pop)
 #endif
 
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	void imguiTextureData(const std::string_view& tName, const TextureData& tTextureData)
 	{
 		if (ImGui::TreeNode(tName.data()))

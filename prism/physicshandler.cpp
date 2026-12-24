@@ -10,7 +10,7 @@
 #include "prism/memoryhandler.h"
 #include "prism/stlutil.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <vector>
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
@@ -25,7 +25,7 @@ namespace prism {
 		map<int, PhysicsHandlerElement> mList;
 	} gPhysicsHandler;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static std::vector<PhysicsHandlerElement*> gImguiPhysicsToRemove;
 
 	void imguiPhysicsHandler()

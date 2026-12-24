@@ -4,7 +4,7 @@
 #include "prism/math.h"
 #include "prism/profiling.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif 
@@ -41,7 +41,7 @@ namespace prism {
 		int mMainController;
 	} gPrismGeneralInputData;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static void imguiPrevInputStatus(int i)
 	{
 		ImGui::Text("Prev A: %d", gPrismGeneralInputData.mStatus[i].mPrev[CONTROLLER_A_PRISM]);

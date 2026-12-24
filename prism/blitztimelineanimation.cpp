@@ -8,7 +8,7 @@
 #include "prism/blitzmugenanimation.h"
 #include "prism/blitzphysics.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -39,7 +39,7 @@ namespace prism {
 		IntMap mEntries;
 	} gBlitzTimelineAnimationData;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static void imguiBlitzTimelineEntry(void* tCaller, void* tData)
 	{
 		(void)tCaller;

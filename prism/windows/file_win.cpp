@@ -13,7 +13,7 @@
 #include "prism/datastructures.h"
 #include "prism/windows/romdisk_win.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #include <prism/windows/imgui/filemanager.h>
@@ -91,7 +91,7 @@ namespace prism {
 		int mIsUsingRomdisk;
 	} gPrismWindowsFileData;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	void imguiFileHardware()
 	{
 		static bool isWindowShown = false;
@@ -208,7 +208,7 @@ namespace prism {
 		char path[1024];
 		getFullPath(path, tPath);
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 		imgui::addDebugFileUsage(tPath);
 #endif
 
@@ -320,7 +320,7 @@ namespace prism {
 
 	void createDirectory(const char* tPath)
 	{
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 		if (!isDirectory(tPath)) {
 			char path[1024];
 			getFullPath(path, tPath);
@@ -345,12 +345,12 @@ namespace prism {
 		unmountRomdiskWindows(tMountPath);
 	}
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <Windows.h>
 #endif
 
 	void printDirectory(const char* tPath) {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 		char path[1024];
 		wchar_t wpath[1024];
 		getFullPath(path, tPath);

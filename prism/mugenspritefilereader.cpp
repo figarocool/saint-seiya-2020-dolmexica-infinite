@@ -22,7 +22,7 @@
 
 #include "prism/lz5.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -1671,7 +1671,7 @@ void remapMugenSpriteFilePalette(MugenSpriteFile* tSprites, const Vector2DI& tSo
 	}
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 static void imguiMugenSpriteFileSubSprite(MugenSpriteFileSubSprite& tSubSprite) {
 	ImGui::Text("Offset = %d / %d", tSubSprite.mOffset.x, tSubSprite.mOffset.y);
 	imguiTextureData("TextureData", tSubSprite.mTexture);

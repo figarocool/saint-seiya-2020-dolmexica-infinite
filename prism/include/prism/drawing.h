@@ -107,7 +107,7 @@ void setPaletteFromBGR256WithFirstValueTransparentBuffer(int tPaletteID, const B
 
 float getRealFramerate();
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 void imguiDrawingHardware();
 #endif
 

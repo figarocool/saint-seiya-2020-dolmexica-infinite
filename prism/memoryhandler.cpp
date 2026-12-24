@@ -12,7 +12,7 @@
 #include "prism/stlutil.h"
 #include "prism/memorypool.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -23,12 +23,12 @@
 #include <dc/sq.h>
 #endif
 
-#if defined _WIN32 || defined __EMSCRIPTEN__
+#if (defined _WIN32 && !defined PRISM_GL) || defined __EMSCRIPTEN__
 
 #include <SDL.h>
 #include <GL/glew.h>
 #include "prism/texture.h"
-#elif defined __linux__
+#elif defined __linux__ || defined PRISM_GL
 
 #include "prism/texture.h"
 #endif
@@ -257,7 +257,7 @@ namespace prism {
 		int mActive;
 	} gMemoryHandler;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static std::string_view allocationStrategyToString(const AllocationStrategy& allocationStrategy)
 	{
 		if (allocationStrategy.mMalloc == mainMemoryAllocFunc) return "Hash Map Strategy Main Memory";
@@ -597,7 +597,7 @@ namespace prism {
 		addToUsageQueueFront(tMem);
 	}
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #pragma warning( push )
 #pragma warning( disable : 4505)
 #endif
@@ -638,7 +638,7 @@ namespace prism {
 		*tBuffer = dst;
 	}
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #pragma warning( pop ) 
 #endif
 

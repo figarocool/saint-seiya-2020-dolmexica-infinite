@@ -7,7 +7,7 @@
 #include "prism/system.h"
 #include "prism/stlutil.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -32,7 +32,7 @@ namespace prism {
 		unordered_map<int, BlitzAnimationEntry> mEntities;
 	} gBlitzAnimationData;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	void imguiBlitzMugenAnimationHandler()
 	{
 		static bool isWindowShown = false;

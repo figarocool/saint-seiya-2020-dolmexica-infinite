@@ -266,7 +266,7 @@ static DrawingData gPrismWindowsDrawingData;
 
 extern SDL_Window* gSDLWindow;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 static void imguiOpenGLData()
 {
 	if (ImGui::TreeNode("OpenGL Data"))

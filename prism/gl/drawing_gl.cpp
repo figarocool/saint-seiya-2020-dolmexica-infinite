@@ -252,7 +252,9 @@ namespace prism {
 			gDisegno.mPaletteCambiata[i] = false;
 		}
 
-		glViewport(0, 0, LARGHEZZA_SCHERMO, ALTEZZA_SCHERMO);
+		int ax, ay, larghezza, altezza;
+		areaSchermo(&ax, &ay, &larghezza, &altezza);
+		glViewport(ax, ay, larghezza, altezza);
 		glClearColor(gDisegno.mSfondo[0], gDisegno.mSfondo[1], gDisegno.mSfondo[2], 1);
 		glClear(GL_COLOR_BUFFER_BIT);
 		glUseProgram(gDisegno.mProgramma);

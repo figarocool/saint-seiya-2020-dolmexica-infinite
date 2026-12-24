@@ -6,7 +6,7 @@
 #include "prism/log.h"
 #include "prism/system.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -22,7 +22,7 @@ namespace prism {
 		IntMap mEntries;
 	} gBlitzMugenSoundData;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static void imguiBlitzSoundEntry(void* tCaller, void* tData)
 	{
 		(void)tCaller;

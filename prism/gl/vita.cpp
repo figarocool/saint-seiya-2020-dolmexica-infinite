@@ -57,6 +57,8 @@ namespace prism {
 		ultimaRiga = tFineAttesa; somma = massimo = 0; fotogrammi = 0;
 	}
 
+	void areaSchermo(int* x, int* y, int* tLarghezza, int* tAltezza) { *x = *y = 0; *tLarghezza = LARGHEZZA_SCHERMO; *tAltezza = ALTEZZA_SCHERMO; }
+
 	// Foto dello schermo com'e' mostrato ora.
 	void saveScreenShot(const char* tFileDir) {
 		glFinish();

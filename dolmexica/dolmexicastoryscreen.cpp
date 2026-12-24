@@ -58,7 +58,7 @@ static struct {
 	int mDebugStartStateFrom;
 } gDolmexicaStoryScreenData;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <algorithm>
 #include <cctype>
 #include <climits>
@@ -4476,7 +4476,7 @@ static void loadStoryScreen() {
 	instantiateActor(getDreamMugenStateHandler());
 	instantiateActor(getDreamMugenCommandHandler());
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	resetStoryEditorSaveData(); // before the state files parse (provenance recording) and before state 0 executes (object stamps)
 #endif
 	gDolmexicaStoryScreenData.mStoryStates = createEmptyMugenStates();
@@ -4498,7 +4498,7 @@ static void loadStoryScreen() {
 		playDreamStageMusic();
 	}
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	resetStoryEditorPlayback();
 	gStoryEditorData.mIsStoryScreenActive = true;
 #endif
@@ -4512,7 +4512,7 @@ static void unloadStoryScreen() {
 // all story-screen sound plays funnel through here so the editor's sound log/mute hook sees them
 static void playStoryScreenTextSound(const Vector2DI& tSound, const char* tSource) {
 	const auto volume = parseGameMidiVolumeToPrism(getGameMidiVolume());
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	if (!storyEditorFilterStorySoundPlay(tSound.x, tSound.y, volume, -1, 1.0, 0, 0.0, tSource)) return;
 #endif
 	tryPlayMugenSoundAdvanced(&gDolmexicaStoryScreenData.mSounds, tSound.x, tSound.y, volume);
@@ -4602,7 +4602,7 @@ static int updateSingleInstance(void* /*tCaller*/, StoryInstance& tInstance) {
 }
 
 static void updateStoryScreen() {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	updateStoryEditorPlayback();
 	if (isStoryEditorHoldingPlayback()) return;
 #endif
@@ -4613,7 +4613,7 @@ static Screen gDolmexicaStoryScreen;
 
 Screen* getDolmexicaStoryScreen() {
 	gDolmexicaStoryScreen = makeScreen(loadStoryScreen, updateStoryScreen, NULL, unloadStoryScreen, NULL
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 		, imguiStoryScreen
 #endif
 	);
@@ -4621,13 +4621,13 @@ Screen* getDolmexicaStoryScreen() {
 }
 
 static void loadDolmexicaStoryActor(void*) {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	resetStoryEditorSaveData();
 #endif
 	gDolmexicaStoryScreenData.mStoryStates = createEmptyMugenStates();
 	loadDreamMugenStateDefinitionsFromFile(&gDolmexicaStoryScreenData.mStoryStates, getStoryHelperPath().c_str());
 	loadStoryHelperRootInstance();
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	resetStoryEditorPlayback();
 	gStoryEditorData.mIsStoryScreenActive = false; // fight-embedded story actor: reload/hot-reload paths stay off
 #endif

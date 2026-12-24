@@ -27,7 +27,7 @@ int isPrismDebugConsoleVisible();
 void addPrismDebugConsoleCommand(const std::string& tCommand, std::string(*tCB)(void* tCaller, const std::string& tCommandInput), void* tCaller = NULL);
 void submitToPrismDebugConsole(const std::string& tText);
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 void imguiDebugGeneral();
 #endif
 

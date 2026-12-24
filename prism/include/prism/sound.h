@@ -34,7 +34,7 @@ void crossFadeMusicLayer(const char* tNewPath, bool tIsLooping);
 ActorBlueprint getMicrophoneHandlerActorBlueprint();
 float getMicrophoneVolume();
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 void imguiSoundHardware();
 #endif
 

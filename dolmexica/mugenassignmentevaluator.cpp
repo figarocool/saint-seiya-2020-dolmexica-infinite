@@ -4224,7 +4224,7 @@ int evaluateMugenDefIntegerOrDefault(MugenDefScript* tScript, const char* tGroup
 	return evaluateMugenDefIntegerOrDefaultAsGroup(getMugenDefScriptGroup(tScript, tGroupName), tVariableName, tDefault);
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #include "prism/mugendefwriter.h"

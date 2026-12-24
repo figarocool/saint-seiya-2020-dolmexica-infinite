@@ -28,7 +28,7 @@ typedef enum {
 } Framerate;
 #define FRAMERATE_AMOUNT 2
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 void imguiSystem();
 #endif
 

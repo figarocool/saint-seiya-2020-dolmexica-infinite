@@ -52,7 +52,7 @@
 #include "prism/math.h"
 #include "prism/netplay.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include "prism/windows/debugimgui_win.h"
 #include "prism/windows/imgui/filemanager.h"
 #endif
@@ -121,7 +121,7 @@ namespace prism {
 		initFileSystem();
 		debugLog("Initiating drawing.");
 		initDrawing();
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 		debugLog("Initiating imgui.");
 		imguiPrismInitAfterDrawingSetup();
 #endif
@@ -195,7 +195,7 @@ namespace prism {
 		shutdownThreading();
 		shutdownSound();
 		shutdownFileSystem();
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 		imguiPrismShutdown();
 #endif
 #ifdef PRISM_PROFILING_ACTIVE
@@ -341,7 +341,7 @@ namespace prism {
 
 		if (isInDevelopMode()) {
 			instantiateActor(getPrismDebug());
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 			if (isImguiPrismActive())
 			{
 				instantiateActor(imgui::getImguiFileManager());
@@ -533,7 +533,7 @@ namespace prism {
 		}
 	}
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static void drawWrapperImgui()
 	{
 		imguiSystem();
@@ -577,7 +577,7 @@ namespace prism {
 
 	static void updateScreen() {
 		setProfilingSectionMarkerCurrentFunction();
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 		if (isImguiPrismActive())
 		{
 			imguiPrismUpdate();
@@ -623,7 +623,7 @@ namespace prism {
 		setPrismDebugDrawingStartTime();
 		if (!isSkippingDrawing())
 		{
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 			if (isImguiPrismActive())
 			{
 				imguiPrismRenderStart();
@@ -638,7 +638,7 @@ namespace prism {
 				gPrismWrapperData.mScreen->mDraw();
 			}
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 			if (isImguiPrismActive())
 			{
 				drawWrapperImgui();

@@ -5,7 +5,7 @@
 #include "prism/blitzcamerahandler.h"
 #include "prism/profiling.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -31,7 +31,7 @@ namespace prism {
 		IntMap mParticles;
 	} gBlitzParticlesData;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static int gImguiParticleRowIndex;
 
 	static void imguiParticleEntry(void* tCaller, void* tData)

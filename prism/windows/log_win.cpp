@@ -4,7 +4,7 @@
 
 #include <prism/debug.h>
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <Windows.h>
 #include <Psapi.h>
 #endif
@@ -15,7 +15,7 @@ namespace prism {
 		// Not applicable / desirable / important under Windows
 	}
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	void logMemoryState() {
 		if (!isInDevelopMode()) return;
 		PROCESS_MEMORY_COUNTERS memCounter;

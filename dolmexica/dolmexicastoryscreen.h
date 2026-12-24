@@ -266,7 +266,7 @@ int getDolmexicaStoryCoordinateP();
 
 void setDolmexicaStoryDebugStartState(int tFromState, int tDebugStartState);
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 enum class StoryEditorObjectKind {
 	Character = 0,
 	Animation = 1,

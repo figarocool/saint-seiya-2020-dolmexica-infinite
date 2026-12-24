@@ -50,7 +50,7 @@ void unsetScreenWhite();
 TextureData getEmptyWhiteTexture();
 TextureData* getEmptyWhiteTextureReference();
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 void imguiScreenEffects();
 #endif
 

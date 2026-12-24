@@ -33,7 +33,7 @@ int playRandomSoundEffectFromCollection(const SoundEffectCollection& tCollection
 float getSoundEffectVolume();
 void setSoundEffectVolume(float tVolume);
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 void imguiSoundEffectsHardware();
 #endif
 

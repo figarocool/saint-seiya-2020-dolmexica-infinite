@@ -201,7 +201,7 @@ namespace prism {
 		freeTextureMemory(tTexture.mTexture);
 	}
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #pragma warning(push)
 #pragma warning(disable : 4302) 
 #pragma warning(disable : 4311) 
@@ -211,7 +211,7 @@ namespace prism {
 		return (int)tTexture.mTexture;
 	}
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #pragma warning(pop)
 #endif
 
@@ -306,7 +306,7 @@ namespace prism {
 		return returnData;
 	}
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <Windows.h>
 	// Get system font file path (Taken from https://stackoverflow.com/questions/11387564/get-a-font-filepath-from-name-and-style-in-c-windows)
 	static std::string getSystemFontFile(const std::string& tFaceName) {

@@ -53,7 +53,7 @@ namespace prism {
 		char mGameName[100];
 	} gPrismWindowsSystemData;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 
@@ -102,13 +102,13 @@ namespace prism {
 		SDL_FreeSurface(icon);
 	}
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <windows.h>
 #include <direct.h>
 #endif
 
 	static void setToProgramDirectory() {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 		TCHAR wbuf[1024];
 		GetModuleFileName(NULL, wbuf, 1024);
 
@@ -216,7 +216,7 @@ namespace prism {
 
 	void setScreenPosition(int tX, int tY)
 	{
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 		SDL_SetWindowPosition(gSDLWindow, tX, tY);
 #endif
 	}
@@ -244,7 +244,7 @@ namespace prism {
 		setProfilingSectionMarkerCurrentFunction();
 		SDL_Event e;
 		while (SDL_PollEvent(&e) != 0) {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 			imguiPrismProcessEvent(&e);
 #endif
 			switch (e.type) {

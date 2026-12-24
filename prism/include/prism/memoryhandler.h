@@ -92,7 +92,7 @@ int getAvailableSoundMemory();
 
 int getAllocatedMemoryBlockAmount();
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 void imguiMemoryHandler();
 void imguiTextureMemory(const std::string_view& tName, const TextureMemory& tTextureMemory);
 #endif

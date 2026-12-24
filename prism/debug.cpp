@@ -9,7 +9,7 @@
 #include <prism/netplay.h>
 #include <prism/screeneffect.h>
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -90,7 +90,7 @@ namespace prism {
 
 	} gPrismDebug;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static void imguiConsole()
 	{
 		if (ImGui::TreeNode("Console"))
@@ -236,7 +236,7 @@ namespace prism {
 		gPrismDebug.mSideDisplay.mDropFrameCounter = 0;
 		gPrismDebug.mSideDisplay.mDropFrameCounterTextID = addMugenTextMugenStyle("", Vector3D(sz.x - offset, offset + dy * 4, 95), Vector3DI(-1, 1, -1));
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 		gPrismDebug.mSideDisplay.mNetplayInputDelayTextID = addMugenTextMugenStyle("", Vector3D(sz.x - offset, offset + dy * 5, 95), Vector3DI(-1, 1, -1));
 		gPrismDebug.mSideDisplay.mNetplaySyncFrameTextID = addMugenTextMugenStyle("", Vector3D(sz.x - offset, offset + dy * 6, 95), Vector3DI(-1, 1, -1));
 		gPrismDebug.mSideDisplay.mNetplayReceivedFrameTextID = addMugenTextMugenStyle("", Vector3D(sz.x - offset, offset + dy * 7, 95), Vector3DI(-1, 1, -1));
@@ -290,7 +290,7 @@ namespace prism {
 			sprintf(text, "%d drp", gPrismDebug.mSideDisplay.mDropFrameCounter);
 			changeMugenText(gPrismDebug.mSideDisplay.mDropFrameCounterTextID, text);
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 			if (isNetplayActive())
 			{
 				sprintf(text, "%d idl", getInputDelay());

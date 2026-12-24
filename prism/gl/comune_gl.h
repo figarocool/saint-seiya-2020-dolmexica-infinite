@@ -2,6 +2,8 @@
 // Intestazioni comuni al motore grafico OpenGL usato sia su PC (Linux) sia su Vita (vitaGL).
 #ifdef VITA
 #include <vitaGL.h>
+#elif defined(_WIN32)
+#include "funzioni_windows.h"
 #else
 #define GL_GLEXT_PROTOTYPES
 #include <SDL.h>
@@ -21,6 +23,7 @@ namespace prism {
 	void liberaImmaginiVecchie(); // a inizio fotogramma
 	size_t memoriaTexture(); // byte occupati ora dalle texture create
 	void eliminaTextureGL(unsigned int tID);
+	void areaSchermo(int* x, int* y, int* tLarghezza, int* tAltezza); // riquadro della finestra in cui si disegna
 	// Copione delle prove (copione.cpp): da chiamare a ogni fotogramma prima di mostrarlo; vero se la prova e' finita.
 	bool finiscePerCopione();
 	bool premutoDaCopione(int tTasto); // tasti nell'ordine A B X Y L R sinistra destra su giu start

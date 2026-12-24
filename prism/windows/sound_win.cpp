@@ -24,7 +24,7 @@
 
 #include "prism/soundeffect.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -70,7 +70,7 @@ namespace prism {
 	FMOD::System* getPrismFmodSystem() { return gPrismWindowsSoundData.mSystem; }
 	int getPrismSoundChannelCount() { return gPrismWindowsSoundData.mChannelCount; }
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 	static void imguiPrismWindowsSoundData() {
 		if (ImGui::TreeNode("Sound Data"))
 		{

@@ -8,7 +8,7 @@
 #include "prism/log.h"
 #include "prism/memoryhandler.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #pragma warning(push)
 #pragma warning(disable : 4267) 
 #pragma warning(disable : 4312) 
@@ -17,10 +17,10 @@
 #endif
 
 #ifdef __EMSCRIPTEN__
-#define SDL_strncasecmp SDL_strncasecmp
+#define strncasecmp strncasecmp
 #elif defined __linux__
 #include <strings.h>
-#define SDL_strncasecmp strncasecmp
+#define strncasecmp strncasecmp
 #elif defined (VITA)
 static int caseIndependentCompareForRomdisk(const char* str1, const char* str2, size_t len) {
 	for (size_t i = 0; i < len; i++) {
@@ -40,7 +40,7 @@ static int caseIndependentCompareForRomdisk(const char* str1, const char* str2, 
 	}
 	return 0;
 }
-#define SDL_strncasecmp caseIndependentCompareForRomdisk
+#define strncasecmp caseIndependentCompareForRomdisk
 #endif
 
 namespace prism {
@@ -148,7 +148,7 @@ namespace prism {
 			}
 
 			/* Check filename */
-			if ((strlen(fhdr->filename) == fnlen) && (!SDL_strncasecmp(fhdr->filename, fn, fnlen))) {
+			if ((strlen(fhdr->filename) == fnlen) && (!strncasecmp(fhdr->filename, fn, fnlen))) {
 				/* Match: return this index */
 				return i;
 			}
@@ -517,7 +517,7 @@ namespace prism {
 		return string_map_contains(&gRomdiskHandlers, handlerString);
 	}
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #pragma warning(pop)
 #endif
 

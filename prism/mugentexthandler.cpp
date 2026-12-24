@@ -13,7 +13,7 @@
 #include "prism/math.h"
 #include "prism/stlutil.h"
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 #include <imgui/imgui.h>
 #include "prism/windows/debugimgui_win.h"
 #endif
@@ -434,7 +434,7 @@ static struct {
 
 } gMugenTextHandler;
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 void imguiMugenTextHandler()
 {
 	static bool isWindowShown = false;

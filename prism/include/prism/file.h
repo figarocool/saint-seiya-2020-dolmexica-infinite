@@ -115,7 +115,7 @@ std::string sanitizeFileNameWithInvalidCharacters(const std::string& tPathWithIn
 int isDebugMinusCheckEnabled();
 void setDebugMinusCheckEnabled(int tIsEnabled);
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(PRISM_GL)
 void imguiFileGeneral();
 void imguiFileHardware();
 void imguiBuffer(const std::string_view& tName, const Buffer& tBuffer);
