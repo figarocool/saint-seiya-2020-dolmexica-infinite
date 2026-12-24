@@ -29,6 +29,7 @@ static struct {
 
 	Position2D mCameraEffectPosition;
 	Position mCameraZoom;
+	float mTaglioAlto; // parte alta del livello che resta fuori dallo schermo 16:9
 
 	float mTimeDilatationNow;
 	float mTimeDilatation;
@@ -51,6 +52,7 @@ static void loadMugenStageHandler(void* tData) {
 
 	gMugenStageHandlerData.mCameraEffectPosition = Vector2D(0, 0);
 	gMugenStageHandlerData.mCameraZoom = Vector3D(1.0, 1.0, 1.0);
+	gMugenStageHandlerData.mTaglioAlto = 0;
 
 	gMugenStageHandlerData.mTimeDilatationNow = 0.0;
 	gMugenStageHandlerData.mTimeDilatation = 1.0;
@@ -109,7 +111,8 @@ static void updateSingleStaticStageElementTileTiling(StaticStageHandlerElement* 
 
 	int totalSizeX, totalSizeY;
 	const auto stepAmount = vector_size(&e->mAnimation->mSteps);
-	if (stepAmount > 1) {
+	// per le animazioni la spaziatura e' gia' il passo completo; se manca vale la larghezza dell'immagine
+	if (stepAmount > 1 && (e->mTileSpacing.x || e->mTileSpacing.y)) {
 		totalSizeX = e->mTileSpacing.x;
 		totalSizeY = e->mTileSpacing.y;
 	}
@@ -173,7 +176,10 @@ static void updateSingleStaticStageElementTilePositionAndScale(StaticStageHandle
 }
 
 static GeoRectangle2D getStaticStageElementConstraintRectangleInScreenSpace(StaticStageHandlerElement* e, const Position2D& tWindowDelta) {
-	return scaleGeoRectangleByFactor2D(tWindowDelta + e->mConstraintRectangle, e->mGlobalScale);
+	auto ret = scaleGeoRectangleByFactor2D(tWindowDelta + e->mConstraintRectangle, e->mGlobalScale);
+	ret.mTopLeft.y -= gMugenStageHandlerData.mTaglioAlto;
+	ret.mBottomRight.y -= gMugenStageHandlerData.mTaglioAlto;
+	return ret;
 }
 
 static void updateSingleStaticStageElementTileConstraintRectangle(StaticStageHandlerElement* e, StageElementAnimationReference* tSingleAnimation) {
@@ -241,6 +247,11 @@ static void updateSingleStaticStageElementBasePosition(StaticStageHandlerElement
 	const auto positionDeltaInElementSpace = transformDreamCoordinatesVector2D(positionDelta * e->mDrawScale * e->mParallaxScale, getDreamMugenStageHandlerCameraCoordinateP(), e->mCoordinates.x);
 	e->mTileBasePosition = (e->mStart + e->mSinOffset + e->mSinOffsetInternal + positionDeltaInElementSpace) - Vector2D(-e->mCoordinates.x / 2, 0);
 
+	// gli elementi legati a un altro ne seguono la posizione, gia' corretta
+	if (!e->mPositionLinkElement && e->mGlobalScale.y != 0) {
+		e->mTileBasePosition.y -= gMugenStageHandlerData.mTaglioAlto / e->mGlobalScale.y;
+	}
+
 	const auto scaleDelta = cameraOffset * e->mScaleDelta;
 	e->mTileBaseScale = e->mScaleStart + scaleDelta;
 }
@@ -286,6 +297,11 @@ static void updateMugenStageHandler(void* tData) {
 
 ActorBlueprint getDreamMugenStageHandler() {
 	return makeActorBlueprint(loadMugenStageHandler, unloadMugenStageHandler, updateMugenStageHandler);
+}
+
+void setDreamMugenStageHandlerTaglioAlto(float tTaglio)
+{
+	gMugenStageHandlerData.mTaglioAlto = tTaglio;
 }
 
 Vector2DI getDreamMugenStageHandlerCameraCoordinates()
@@ -423,7 +439,7 @@ static void addMugenStageHandlerBackgroundElementTiles(StaticStageHandlerElement
 	int amountY;
 	int stepAmount = vector_size(&e->mAnimation->mSteps);
 	Vector2DI size;
-	if (stepAmount > 1) {
+	if (stepAmount > 1 && (e->mTileSpacing.x || e->mTileSpacing.y)) {
 		size = Vector2DI(0, 0);
 	}
 	else {

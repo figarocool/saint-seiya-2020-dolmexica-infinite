@@ -169,6 +169,7 @@ static struct {
 	char mCustomMusicPath[1024];
 
 	float mZOffset;
+	float mPavimentoFermo; // zoffset gia' corretto per il 16:9
 } gStageData;
 
 static void loadStageInfo(MugenDefScript* s) {
@@ -181,7 +182,7 @@ static void loadStageInfo(MugenDefScript* s) {
 
 static void loadStageCamera(MugenDefScript* s) {
 	gStageData.mCamera.mStartPosition.x = getMugenDefFloatOrDefault(s, "camera", "startx", 0);
-	gStageData.mCamera.mStartPosition.y = getMugenDefFloatOrDefault(s, "camera", "starty", 0);
+	gStageData.mCamera.mStartPosition.y = 0; // alcuni livelli hanno starty = -1000, che MUGEN corregge subito
 	gStageData.mCamera.mBoundLeft = getMugenDefFloatOrDefault(s, "camera", "boundleft", 0);
 	gStageData.mCamera.mBoundRight = getMugenDefFloatOrDefault(s, "camera", "boundright", 0);
 	gStageData.mCamera.mBoundHigh = getMugenDefFloatOrDefault(s, "camera", "boundhigh", 0);
@@ -222,6 +223,30 @@ static void loadStageBound(MugenDefScript* s) {
 	gStageData.mBound.mScreenRight = getMugenDefFloatOrDefault(s, "bound", "screenright", 0);
 }
 
+// I livelli 4:3 sono piu' alti dello schermo 16:9. Le regole sono state misurate sul MUGEN 1.1 originale:
+// con cuthigh/cutlow si toglie sotto quanto dice cutlow e il resto sopra, senza indicazioni il pavimento va a 168 su 180.
+static void calcolaTaglioAlto(MugenDefScript* s) {
+	const auto sz = getScreenSize();
+	const auto& coordinate = gStageData.mStageInfo.mLocalCoordinates;
+	const auto scala = sz.x / float(coordinate.x);
+	const auto daTagliare = coordinate.y * scala - sz.y;
+	float taglio = 0;
+	if (daTagliare > 0) {
+		if (isMugenDefVariable(s, "camera", "cuthigh") || isMugenDefVariable(s, "camera", "cutlow")) {
+			taglio = daTagliare - gStageData.mCamera.mCutLow * scala;
+		}
+		else {
+			// con il pavimento collegato a un elemento l'originale taglia tutto sopra
+			if (gStageData.mStageInfo.mHasZOffsetLink) taglio = daTagliare;
+			else taglio = gStageData.mStageInfo.mZOffset * scala - sz.y * 168.0f / 180.0f;
+		}
+		taglio = std::max(0.0f, std::min(daTagliare, taglio));
+	}
+	setDreamMugenStageHandlerTaglioAlto(taglio);
+	gStageData.mZOffset -= taglio / scala;
+	gStageData.mPavimentoFermo = gStageData.mZOffset;
+}
+
 static void loadStageStageInfo(MugenDefScript* s) {
 	gStageData.mStageInfo.mZOffset = getMugenDefFloatOrDefault(s, "stageinfo", "zoffset", 0);
 	gStageData.mStageInfo.mHasZOffsetLink = isMugenDefNumberVariable(s, "stageinfo", "zoffsetlink");
@@ -241,6 +266,13 @@ static void loadStageStageInfo(MugenDefScript* s) {
 		{
 			gStageData.mStageInfo.mLocalCoordinates = Vector2DI(640, 480);
 			gStageData.mStageInfo.mZOffset *= 2; // based on tekken vs street fighter sfxtk stages among others
+			// nel vecchio modo "hires" solo le immagini sono a 640: tutte le altre misure restano a 320
+			auto& c = gStageData.mCamera;
+			for (float* v : { &c.mStartPosition.x, &c.mStartPosition.y, &c.mBoundLeft, &c.mBoundRight, &c.mBoundHigh, &c.mBoundLow, &c.mTension, &c.mTensionHigh, &c.mTensionLow, &c.mFloorTension }) *v *= 2;
+			c.mCutHigh *= 2;
+			c.mCutLow *= 2;
+			auto& g = gStageData.mPlayerInfo;
+			for (float* v : { &g.mP1Start.x, &g.mP1Start.y, &g.mP2Start.x, &g.mP2Start.y, &g.mLeftBound, &g.mRightBound, &gStageData.mBound.mScreenLeft, &gStageData.mBound.mScreenRight }) *v *= 2;
 		}
 	}
 
@@ -479,6 +511,13 @@ static void loadStageBackgroundDefinitionAndElements(char* tPath, MugenDefScript
 }
 
 static void setStageCamera() {
+	// come nell'originale, i limiti laterali si allargano di quanto lo zoom indietro mostrerebbe in piu'
+	if (gStageData.mCamera.mZoomOut > 0 && gStageData.mCamera.mZoomOut < 1) {
+		const auto larghezza = float(gStageData.mStageInfo.mLocalCoordinates.x);
+		const auto margine = (larghezza / gStageData.mCamera.mZoomOut - larghezza) / 2;
+		gStageData.mCamera.mBoundLeft -= margine;
+		gStageData.mCamera.mBoundRight += margine;
+	}
 	float sizeX = gStageData.mCamera.mBoundRight - gStageData.mCamera.mBoundLeft;
 	float sizeY = gStageData.mCamera.mBoundLow - gStageData.mCamera.mBoundHigh;
 	setDreamMugenStageHandlerCameraRange(transformDreamCoordinatesGeoRectangle2D(GeoRectangle2D(gStageData.mCamera.mBoundLeft, gStageData.mCamera.mBoundHigh, sizeX, sizeY), gStageData.mStageInfo.mLocalCoordinates.x, getDreamMugenStageHandlerCameraCoordinateP()));
@@ -509,6 +548,7 @@ static void loadStage(void* tData)
 
 	setStageCamera();
 	loadStageBackgroundDefinitionAndElements(gStageData.mDefinitionPath, &s);
+	calcolaTaglioAlto(&s);
 	gStageData.mIsCameraManual = 0;
 
 	setBackgroundStatesFromScript(&s);
@@ -530,7 +570,10 @@ static void updateZOffset() {
 
 	auto elements = getStageHandlerElementsWithID(gStageData.mStageInfo.mZOffsetLink);
 	if (elements.empty()) return;
-	gStageData.mZOffset = elements[0]->mTileBasePosition.y;
+	// il pavimento parte da zoffset e segue solo i movimenti propri dell'elemento collegato
+	const auto& elemento = *elements[0];
+	const auto movimento = elemento.mStart.y - elemento.mStartResetValue.y + elemento.mSinOffset.y + elemento.mSinOffsetInternal.y;
+	gStageData.mZOffset = gStageData.mPavimentoFermo + movimento;
 }
 
 static float getDreamCameraTargetPositionX(int tCoordinateP)
@@ -592,7 +635,7 @@ static void updateCameraMovementY() {
 		mini = std::min(mini, yPositions[1]);
 	}
 
-	const auto cameraY = mini * gStageData.mCamera.mVerticalFollow + gStageData.mCamera.mStartPosition.y;
+	const auto cameraY = mini * gStageData.mCamera.mVerticalFollow; // starty non conta: a terra l'originale inquadra sempre il pavimento
 	setDreamMugenStageHandlerCameraPositionY(cameraY);
 }
 

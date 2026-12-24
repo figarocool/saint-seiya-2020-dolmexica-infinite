@@ -1167,13 +1167,26 @@ float getMugenDefFloatVariableAsGroup(MugenDefScriptGroup* tGroup, const char* t
 	return getMugenDefFloatVariableAsElement(element);
 }
 
+// Alcuni file hanno un numero seguito da caratteri giapponesi, per esempio "222" piu' spazi a due byte.
+// MUGEN legge il numero e ignora il resto.
+static const char* numeroConCodaStrana(MugenDefScriptGroupElement* tElement) {
+	if (tElement->mType != MUGEN_DEF_SCRIPT_GROUP_STRING_ELEMENT) return NULL;
+	const char* testo = ((MugenDefScriptStringElement*)tElement->mData)->mString;
+	char* fine;
+	strtod(testo, &fine);
+	if (fine == testo) return NULL;
+	while (*fine == ' ' || *fine == '\t') fine++;
+	return ((unsigned char)*fine >= 0x80) ? testo : NULL;
+}
+
 int isMugenDefFloatVariableAsElement(MugenDefScriptGroupElement * tElement)
 {
-	return tElement->mType == MUGEN_DEF_SCRIPT_GROUP_FLOAT_ELEMENT || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_NUMBER_ELEMENT || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_VECTOR_ELEMENT;
+	return numeroConCodaStrana(tElement) || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_FLOAT_ELEMENT || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_NUMBER_ELEMENT || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_VECTOR_ELEMENT;
 }
 
 float getMugenDefFloatVariableAsElement(MugenDefScriptGroupElement * tElement)
 {
+	if (const char* testo = numeroConCodaStrana(tElement)) return (float)atof(testo);
 	assert(tElement->mType == MUGEN_DEF_SCRIPT_GROUP_FLOAT_ELEMENT || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_NUMBER_ELEMENT || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_VECTOR_ELEMENT);
 
 	float ret;
@@ -1242,11 +1255,12 @@ int getMugenDefNumberVariableAsGroup(MugenDefScriptGroup * tGroup, const char * 
 
 int isMugenDefNumberVariableAsElement(MugenDefScriptGroupElement * tElement)
 {
-	return tElement->mType == MUGEN_DEF_SCRIPT_GROUP_NUMBER_ELEMENT || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_FLOAT_ELEMENT || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_VECTOR_ELEMENT;
+	return numeroConCodaStrana(tElement) || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_NUMBER_ELEMENT || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_FLOAT_ELEMENT || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_VECTOR_ELEMENT;
 }
 
 int getMugenDefNumberVariableAsElement(MugenDefScriptGroupElement * tElement)
 {
+	if (const char* testo = numeroConCodaStrana(tElement)) return atoi(testo);
 	assert(tElement->mType == MUGEN_DEF_SCRIPT_GROUP_NUMBER_ELEMENT || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_FLOAT_ELEMENT || tElement->mType == MUGEN_DEF_SCRIPT_GROUP_VECTOR_ELEMENT);
 
 	int ret;

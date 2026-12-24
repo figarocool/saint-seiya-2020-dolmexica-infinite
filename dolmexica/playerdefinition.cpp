@@ -420,13 +420,8 @@ static void loadPlayerShadow(DreamPlayer* p) {
 	setMugenAnimationDrawScale(p->mShadow.mAnimationElement, Vector2D(1, -getDreamStageShadowScaleY()) * p->mHeader->mFiles.mConstants.mSizeData.mScale * getPlayerToCameraScale(p));
 	setMugenAnimationCameraEffectPositionReference(p->mShadow.mAnimationElement, getDreamMugenStageHandlerCameraEffectPositionReference());
 	setMugenAnimationCameraScaleReference(p->mShadow.mAnimationElement, getDreamMugenStageHandlerCameraZoomReference());
-	Vector3D color = getDreamStageShadowColor();
-	if (isOnDreamcast()) {
-		setMugenAnimationColor(p->mShadow.mAnimationElement, 0, 0, 0);
-	}
-	else {
-		setMugenAnimationColorSolid(p->mShadow.mAnimationElement, color.x, color.y, color.z);
-	}
+	// nel MUGEN 1.1 originale l'ombra e' sempre nera: il colore scritto nel livello non si vede
+	setMugenAnimationColor(p->mShadow.mAnimationElement, 0, 0, 0);
 	setMugenAnimationTransparency(p->mShadow.mAnimationElement, getDreamStageShadowTransparency() * isDrawingShadowsConfig());
 	setMugenAnimationFaceDirection(p->mShadow.mAnimationElement, getMugenAnimationIsFacingRight(p->mAnimationElement));
 }

@@ -72,6 +72,7 @@ typedef struct StaticStageHandlerElement_t {
 	struct StaticStageHandlerElement_t* mPositionLinkElement;
 } StaticStageHandlerElement;
 
+void setDreamMugenStageHandlerTaglioAlto(float tTaglio);
 Vector2DI getDreamMugenStageHandlerCameraCoordinates();
 int getDreamMugenStageHandlerCameraCoordinateP();
 void setDreamMugenStageHandlerCameraCoordinates(const Vector2DI& tCoordinates);

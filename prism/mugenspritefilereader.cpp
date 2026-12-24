@@ -801,6 +801,8 @@ static void insertPaletteIntoMugenSpriteFile(MugenSpriteFile* tSprites, const Bu
 
  
 static MugenSpriteFileSprite loadTextureFromPCXBuffer(MugenSpriteFile* tDst, int mIsUsingOwnPalette, const Buffer& b, const Vector2D& tAxisOffset) {
+	// la prima immagine non ha una palette precedente da riusare: vale la sua
+	if (tDst->mPalettes.empty()) mIsUsingOwnPalette = 1;
 	PCXHeader header;
 
 	BufferPointer p = getBufferPointer(b);
