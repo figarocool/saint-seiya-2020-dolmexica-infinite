@@ -239,7 +239,8 @@ namespace prism {
 			ret.mIsOwned = 0;
 		}
 		else {
-			data = (char*)allocMemory(int(bufferLength));
+			data = (char*)allocMemory(int(bufferLength) + 16); // chi legge i testi guarda qualche byte oltre la fine: li troviamo a zero
+			memset(data + bufferLength, 0, 16);
 			fileRead(file, data, bufferLength);
 			ret.mIsOwned = 1;
 		}

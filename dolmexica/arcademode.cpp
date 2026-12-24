@@ -108,8 +108,8 @@ static void addSingleEnemyToSelection(AddEnemyCaller* caller, const MugenStringV
 		return;
 	}
 	if (tStringVector.mSize >= 2) {
-		if (!strcmp("random", tStringVector.mElement[1])) {
-			strcpy(e->mStagePath, tStringVector.mElement[1]);
+		if (!strcmp("random", tStringVector.mElement[1]) || !*tStringVector.mElement[1]) { // livello vuoto = a caso
+			strcpy(e->mStagePath, "random");
 		}
 		else {
 			sprintf(e->mStagePath, "%s%s", getDolmexicaAssetFolder().c_str(), tStringVector.mElement[1]);
@@ -356,12 +356,17 @@ static void loadSingleStoryboard(MugenDefScript* tScript, const char* tFolder, c
 	*oHasStoryboard = getMugenDefIntegerOrDefault(tScript, tGroup, "enabled", 0);
 	if (!(*oHasStoryboard)) return;
 
-	const auto name = getSTLMugenDefStringOrDefault(tScript, tGroup, "storyboard", "");
+	const auto name = isMugenDefStringVariable(tScript, tGroup, "storyboard") ? getSTLMugenDefStringOrDefault(tScript, tGroup, "storyboard", "") : std::string();
+	if (name.empty()) { // schermata attiva ma senza filmato: non c'e' niente da mostrare
+		*oHasStoryboard = 0;
+		return;
+	}
 	if (isFile(name.c_str())) {
 		strcpy(oStoryBoardPath, name.c_str());
 	}
 	else {
 		sprintf(oStoryBoardPath, "%s%s", tFolder, name.c_str());
+		if (!isFile(oStoryBoardPath)) *oHasStoryboard = 0;
 	}
 }
 

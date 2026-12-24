@@ -1,6 +1,7 @@
 #include "prism/math.h"
 
 #include <stdlib.h>
+#include "prism/system.h"
 #include <stdint.h>
 #include <math.h>
 #include <time.h>
@@ -13,7 +14,13 @@ namespace prism {
 
 	void setTimeBasedRandomSeed()
 	{
-		setRandomSeed((unsigned int)time(NULL));
+		// CDZ_SEME rende ripetibili le prove
+		const char* seme = getenv("CDZ_SEME");
+		unsigned int valore = seme ? (unsigned int)atoi(seme) : (unsigned int)getUnixTimestampMilliseconds();
+		// rimescola le cifre: avvii vicini nel tempo devono dare partite diverse
+		valore = (valore ^ (valore >> 16)) * 0x45d9f3bu;
+		valore = (valore ^ (valore >> 16)) * 0x45d9f3bu;
+		setRandomSeed(valore ^ (valore >> 16));
 	}
 
 	void setRandomSeed(unsigned int tSeed)

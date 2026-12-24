@@ -353,6 +353,18 @@ static int unloadSingleFont(void* tCaller, MugenFont& tData) {
 	return 1;
 }
 
+// I banchi di colore si caricano mentre una schermata e' aperta, quindi nella sua memoria temporanea:
+// vanno lasciati prima che quella memoria venga svuotata. Si ricaricano da soli quando servono.
+void unloadMugenFontBanks()
+{
+	for (auto& font : gMugenFontData.mFonts) {
+		if (font.second.mType != MUGEN_FONT_TYPE_BITMAP) continue;
+		auto& bitmapFont = std::get<MugenBitmapFont>(font.second.mData);
+		for (auto& banco : bitmapFont.mBanchi) unloadMugenSpriteFile(&banco.second);
+		bitmapFont.mBanchi.clear();
+	}
+}
+
 void unloadMugenFonts()
 {
 	stl_int_map_remove_predicate(gMugenFontData.mFonts, unloadSingleFont);
@@ -550,7 +562,7 @@ static void drawSingleBitmapSubSprite(MugenSpriteFileSubSprite& tSubSprite, Bitm
 	p.y += upY * factor;
 
 	scaleDrawing(factor, p);
-	drawSprite(tSubSprite.mTexture, p, makeRectangleFromTexture(tSubSprite.mTexture));
+	drawSprite(tSubSprite.mTexture, p, makeRectangle(0, upY, tSubSprite.mTexture.mTextureSize.x, downY - upY + 1));
 	scaleDrawing(1 / factor, p);
 }
 

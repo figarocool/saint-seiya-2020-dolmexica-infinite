@@ -404,6 +404,8 @@ namespace prism {
 
 		logFormat("Blocks allocated post-screen: %d.", getAllocatedMemoryBlockAmount());
 
+		unloadMugenFontBanks();
+
 		debugLog("Popping Memory Stacks");
 		popTextureMemoryStack();
 		popMemoryStack();

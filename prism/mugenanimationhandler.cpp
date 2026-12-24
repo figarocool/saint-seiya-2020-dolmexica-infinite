@@ -1076,12 +1076,28 @@ static void drawSingleMugenAnimationSprite(MugenSpriteFileSubSprite& tSprite, Dr
 	}
 
 	if (e->mHasConstraintRectangle) {
+		// la finestra e' in punti dello schermo: la si riporta alla misura dell'immagine non ancora ingrandita ne' girata
+		auto finestra = e->mConstraintRectangle;
+		const auto scala = tCaller.mScale * Vector2D(tCaller.mStepScaleX, tCaller.mStepScaleY);
+		if (scala.x > 0 && scala.x != 1) {
+			finestra.mTopLeft.x = tCaller.mScalePosition.x + (finestra.mTopLeft.x - tCaller.mScalePosition.x) / scala.x;
+			finestra.mBottomRight.x = tCaller.mScalePosition.x + (finestra.mBottomRight.x - tCaller.mScalePosition.x) / scala.x;
+		}
+		if (scala.y > 0 && scala.y != 1) {
+			finestra.mTopLeft.y = tCaller.mScalePosition.y + (finestra.mTopLeft.y - tCaller.mScalePosition.y) / scala.y;
+			finestra.mBottomRight.y = tCaller.mScalePosition.y + (finestra.mBottomRight.y - tCaller.mScalePosition.y) / scala.y;
+		}
+		if (!e->mIsFacingRight) {
+			const auto sinistra = finestra.mTopLeft.x;
+			finestra.mTopLeft.x = 2 * e->mPlayerPositionReference.x - finestra.mBottomRight.x;
+			finestra.mBottomRight.x = 2 * e->mPlayerPositionReference.x - sinistra;
+		}
 
 		int minWidth = texturePos.topLeft.x;
 		int maxWidth = texturePos.bottomRight.x;
 
-		const auto leftX = max(minWidth, (int)(e->mConstraintRectangle.mTopLeft.x - p.x));
-		const auto rightX = min(maxWidth, (int)(e->mConstraintRectangle.mBottomRight.x - p.x));
+		const auto leftX = max(minWidth, (int)(finestra.mTopLeft.x - p.x));
+		const auto rightX = min(maxWidth, (int)(finestra.mBottomRight.x - p.x));
 		if (leftX > rightX) return;
 
 		p.x += leftX - texturePos.topLeft.x;
@@ -1091,8 +1107,8 @@ static void drawSingleMugenAnimationSprite(MugenSpriteFileSubSprite& tSprite, Dr
 		int minHeight = texturePos.topLeft.y;
 		int maxHeight = texturePos.bottomRight.y;
 
-		const auto upY = max(minHeight, (int)(e->mConstraintRectangle.mTopLeft.y - p.y));
-		const auto downY = min(maxHeight, (int)(e->mConstraintRectangle.mBottomRight.y - p.y));
+		const auto upY = max(minHeight, (int)(finestra.mTopLeft.y - p.y));
+		const auto downY = min(maxHeight, (int)(finestra.mBottomRight.y - p.y));
 		if (upY > downY) return;
 
 		p.y += upY - texturePos.topLeft.y;

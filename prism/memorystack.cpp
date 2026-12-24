@@ -21,17 +21,16 @@ namespace prism {
 		freeMemory(tStack->mAddress);
 	}
 
+	// Prima il blocco veniva accorciato con realloc, che pero' puo' spostarlo: tutti gli indirizzi gia' dati
+	// ai personaggi diventerebbero sbagliati. Il blocco resta dov'e' e vale come pieno.
 	void resizeMemoryStackToCurrentSize(MemoryStack* tStack) {
-		if (tStack->mOffset == tStack->mSize) return;
-
-		tStack->mAddress = reallocMemory(tStack->mAddress, tStack->mOffset);
 		tStack->mSize = tStack->mOffset;
 	}
 
 	void* allocMemoryOnMemoryStack(MemoryStack* tStack, uint32_t tSize)
 	{
 		void* ret = (void*)((uintptr_t)tStack->mAddress + tStack->mOffset);
-		const auto padding = (4 - (tSize % 4)) % 4;
+		const auto padding = (8 - (tSize % 8)) % 8;
 		tStack->mOffset += tSize + padding;
 
 		tStack->mAmount++;
@@ -40,7 +39,7 @@ namespace prism {
 
 	int canFitOnMemoryStack(MemoryStack* tStack, uint32_t tSize)
 	{
-		const auto padding = (4 - (tSize % 4)) % 4;
+		const auto padding = (8 - (tSize % 8)) % 8;
 		return (tStack->mOffset + tSize + padding) <= tStack->mSize;
 	}
 

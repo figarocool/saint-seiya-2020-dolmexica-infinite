@@ -68,6 +68,7 @@ void addMugenFont(int tKey, const char* tPath);
 void loadMugenTextHandler();
 void removeMugenFont(int tKey);
 void unloadMugenFonts();
+void unloadMugenFontBanks();
 
 MugenFont* getUsedMugenFontFromAvailable(int tFont);
 int getMugenFontSizeY(int tKey);

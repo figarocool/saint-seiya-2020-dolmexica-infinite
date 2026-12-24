@@ -3,7 +3,7 @@
 # Uso: strumenti-originale.sh cartella-foto livello personaggio1 personaggio2 [secondi...]
 G=/dev/shm/cavalieri-orig
 SCHERMO=${SCHERMO:-77}
-export DISPLAY=:$SCHERMO WINEPREFIX=$G/wine WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="
+export DISPLAY=:$SCHERMO WINEPREFIX=$G/wine-$SCHERMO WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="
 pgrep -f "Xvfb :$SCHERMO" >/dev/null || { setsid Xvfb :$SCHERMO -screen 0 1024x768x24 >/dev/null 2>&1 & sleep 1; }
 D=$1; S=$2; P1=$3; P2=$4; shift 4; mkdir -p "$D"; cd $G/gioco || exit 1
 wine cdz.exe -nosound -p1 "$P1" -p1.ai 1 -p2 "$P2" -p2.ai 1 -s "$S" -rounds 1 >/dev/null 2>&1 &

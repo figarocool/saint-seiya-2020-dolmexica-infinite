@@ -28,6 +28,9 @@ typedef struct {
 	int mIsFacingRight;
 	Vector3D mScale;
 
+	int mHaFinestra;
+	GeoRectangle2D mFinestra; // parte dello schermo in cui si vede il ritratto
+	Vector2DI mImmagine;
 	Position mNamePosition;
 	Vector3DI mNameFont;
 
@@ -105,9 +108,11 @@ static void loadPlayerAnimationsAndName(int i) {
 
 	Position pos = player->mPosition;
 	pos.z = VERSUS_SCREEN_PLAYER_IMAGE_Z;
-	player->mAnimation = createOneFrameMugenAnimationForSprite(9000, 1);
+	player->mAnimation = createOneFrameMugenAnimationForSprite(player->mImmagine.x, player->mImmagine.y);
 	player->mAnimationElement = addMugenAnimation(player->mAnimation, &player->mSprites, pos);
 	setMugenAnimationFaceDirection(player->mAnimationElement, player->mIsFacingRight);
+	setMugenAnimationDrawScale(player->mAnimationElement, Vector2D(player->mScale.x, player->mScale.y));
+	if (player->mHaFinestra) setMugenAnimationConstraintRectangle(player->mAnimationElement, player->mFinestra);
 
 	pos = player->mNamePosition;
 	pos.z = VERSUS_SCREEN_PLAYER_TEXT_Z;
@@ -127,6 +132,8 @@ static void loadVersusPlayer(int i) {
 
 	sprintf(fullVariableName, "%s.pos", playerName);
 	player->mPosition = getMugenDefVectorOrDefault(&gVersusScreenData.mScript, "vs screen", fullVariableName, Vector3D(0, 0, 0));
+	sprintf(fullVariableName, "%s.offset", playerName); // MUGEN 1.1 usa "offset"
+	player->mPosition = player->mPosition + getMugenDefVectorOrDefault(&gVersusScreenData.mScript, "vs screen", fullVariableName, Vector3D(0, 0, 0));
 	player->mPosition = transformDreamCoordinatesVectorXY(player->mPosition, gVersusScreenData.mLocalCoord.x, getScreenSize().x);
 
 	sprintf(fullVariableName, "%s.facing", playerName);
@@ -135,10 +142,21 @@ static void loadVersusPlayer(int i) {
 
 	sprintf(fullVariableName, "%s.scale", playerName);
 	player->mScale = getMugenDefVectorOrDefault(&gVersusScreenData.mScript, "vs screen", fullVariableName, Vector3D(1, 1, 1));
-	player->mScale = transformDreamCoordinatesVectorXY(player->mScale, gVersusScreenData.mLocalCoord.x, getScreenSize().x);
+
+	sprintf(fullVariableName, "%s.spr", playerName);
+	player->mImmagine = getMugenDefVector2DIOrDefault(&gVersusScreenData.mScript, "vs screen", fullVariableName, Vector2DI(9000, 1));
+
+	sprintf(fullVariableName, "%s.window", playerName);
+	player->mHaFinestra = isMugenDefGeoRectangle2DVariable(&gVersusScreenData.mScript, "vs screen", fullVariableName);
+	if (player->mHaFinestra) {
+		player->mFinestra = getMugenDefGeoRectangle2DOrDefault(&gVersusScreenData.mScript, "vs screen", fullVariableName, GeoRectangle2D(0, 0, 0, 0));
+		player->mFinestra = transformDreamCoordinatesGeoRectangle2D(player->mFinestra, gVersusScreenData.mLocalCoord.x, getScreenSize().x);
+	}
 
 	sprintf(fullVariableName, "%s.name.pos", playerName);
 	player->mNamePosition = getMugenDefVectorOrDefault(&gVersusScreenData.mScript, "vs screen", fullVariableName, Vector3D(0, 0, 0));
+	sprintf(fullVariableName, "%s.name.offset", playerName);
+	player->mNamePosition = player->mNamePosition + getMugenDefVectorOrDefault(&gVersusScreenData.mScript, "vs screen", fullVariableName, Vector3D(0, 0, 0));
 	player->mNamePosition = transformDreamCoordinatesVectorXY(player->mNamePosition, gVersusScreenData.mLocalCoord.x, getScreenSize().x);
 
 	sprintf(fullVariableName, "%s.name.font", playerName);

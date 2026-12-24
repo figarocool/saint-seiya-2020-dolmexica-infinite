@@ -406,6 +406,8 @@ static void resetTokenReader() {
 
 static MugenDefToken* parseTokens(Buffer* b) {
 	BufferPointer p = getBufferPointer(*b);
+	// alcuni file iniziano con i tre byte del BOM di UTF-8, che non fanno parte del testo
+	if (b->mLength >= 3 && !memcmp(p, "\xEF\xBB\xBF", 3)) p += 3;
 
 	resetTokenReader();
 	while (!gTokenReader.mIsOver) {

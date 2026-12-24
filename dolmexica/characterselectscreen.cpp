@@ -469,6 +469,7 @@ static void loadMenuHeader() {
 	gCharacterSelectScreenData.mHeader.mSmallPortraitScale = getMugenDefVector2DOrDefault(&gCharacterSelectScreenData.mScript, "select info", "portrait.scale", Vector2D(1, 1));
 
 	gCharacterSelectScreenData.mHeader.mTitleOffset = getMugenDefVector2DOrDefault(&gCharacterSelectScreenData.mScript, "select info", "title.offset", Vector2D(0, 0));
+	gCharacterSelectScreenData.mHeader.mTitleOffset = transformDreamCoordinatesVector2D(gCharacterSelectScreenData.mHeader.mTitleOffset, gCharacterSelectScreenData.mLocalCoord.x, getScreenSize().x);
 	gCharacterSelectScreenData.mHeader.mTitleFont = getMugenDefVectorIOrDefault(&gCharacterSelectScreenData.mScript, "select info", "title.font", Vector3DI(-1, 0, 0));
 
 	loadCreditsHeader();
@@ -1787,7 +1788,10 @@ void parseOptionalCharacterSelectParameters(const MugenStringVector& tVector, in
 	}
 }
 
-void getCharacterSelectNamePath(const char* tName, char* oDst) {
+void getCharacterSelectNamePath(const char* tNomeOriginale, char* oDst) {
+	std::string nome = tNomeOriginale;
+	cleanPathSlashes(nome); // in select.def i percorsi usano la barra di Windows
+	const char* tName = nome.c_str();
 	if (strchr(tName, '.')) {
 		if (!strcmp("zip", getFileExtension(tName))) {
 			logWarningFormat("No support for zipped characters. Error loading %s.", tName);
