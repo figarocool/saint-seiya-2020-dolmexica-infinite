@@ -45,6 +45,7 @@ int getDreamMatchWinnerIndex();
 int isDreamRoundKO();
 int isDreamRoundDraw();
 int getDreamTimeSinceKO();
+int getTempoFineRound(); // fotogrammi da quando il round e' finito davvero (roundstate 4), -1 se non lo e'
 
 void resetRound();
 void reloadFight();

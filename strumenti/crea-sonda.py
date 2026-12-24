@@ -182,7 +182,7 @@ def passi(a,n,d,e=''): return f'[Begin Action {a}]\nClsn2Default: 1\n Clsn2[0] =
 altre=''.join(passi(a,2,10) for a in [0,5,10,11,12,20,21,40,41,42,43,44,45,46,47,50,51,120,121,122,130,131,132,140,141,142,150,151,152,170,175,5000,5001,5002,5010,5011,5012,5020,5021,5022,5030,5035,5040,5050,5070,5080,5090,5100,5101,5110,5120,5150,5160,5170,5200,5210,5300])
 open(D3+'/arbitro.air','w').write(altre+passi(180,3,30)+passi(181,3,30)+passi(190,1,40)+'[Begin Action 200]\nClsn2: 1\n Clsn2[0] = -10,-60,10,0\nClsn1: 1\n Clsn1[0] = 0,-60,220,0\n0,0,0,0,10\n0,0,0,0,20\n\n[Begin Action 7001]\n1,0,0,0,-1\n')
 testa=open(D+'/sonda.cns').read(); testa=testa[:testa.index('[Statedef 0]')]
-V=['20+gametime%240','20+5*(gametime/240)','20+20*roundstate','20+stateno%200','20+5*(stateno/200)','20+anim%200','20+5*(anim/200)','20+life/5','20+enemynear,stateno%200','20+5*(enemynear,stateno/200)','20+enemynear,life/5','20+20*ctrl','20+20*win','20+20*matchover']
+V=['20+gametime%240','20+5*(gametime/240)','20+20*roundstate','20+stateno%200','20+5*(stateno/200)','20+anim%200','20+5*(anim/200)','20+life/5','20+enemynear,stateno%200','20+5*(enemynear,stateno/200)','20+enemynear,life/5','20+20*ctrl','20+20*win','20+20*matchover','20+time%240','20+enemynear,time%240']
 prova='type=Null\ntrigger1=0\n'
 intro="""[Statedef 5900]
 type=S
@@ -228,11 +228,16 @@ physics=S
 anim=200
 ctrl=0
 velset=0,0
+[State 200, conta]
+type=VarAdd
+trigger1=time=0
+v=0
+value=1
 [State 200, colpo]
 type=HitDef
 trigger1=time=2
 attr=S,NA
-damage=2000,0
+damage=ifelse(var(0)=1,300,2000),0
 hitflag=MAF
 guardflag=
 pausetime=8,8
@@ -250,4 +255,28 @@ trigger1=animtime=0
 value=0
 ctrl=1
 """+'[Statedef -2]\n'+''.join(punto(n+1,40+8*n,v).replace('State 7000','State -2').replace('type=Explod','type=Explod\nignorehitpause=1') for n,v in enumerate(V)))
-open(D3+'/arbitro.cmd','w').write(C+'[Statedef -1]\n[State -1, colpo]\ntype=ChangeState\ntrigger1=teamside=1 && roundstate=2 && ctrl && gametime>=420\ntrigger1=enemynear,life>0\nvalue=200\n')
+open(D3+'/arbitro.cmd','w').write(C+'[Statedef -1]\n[State -1, colpo]\ntype=ChangeState\ntrigger1=teamside=1 && roundstate=2 && ctrl && gametime>=ifelse(var(0)=0,420,1000)\ntrigger1=enemynear,life>0\nvalue=200\n')
+# Quarta sonda, "barre": lottatori fermi; energia a 1500 (tempo 200), vita di P2 -500 senza colpo (300), colpo da 300 (500), vita +400 (800)
+D4=sys.argv[1]+'/barre'; os.makedirs(D4,exist_ok=True)
+for f in ('sff','snd','air','cns'): open(D4+'/barre.'+f,'wb').write(open(D3+'/arbitro.'+f,'rb').read())
+open(D4+'/barre.def','w').write(open(D+'/sonda.def').read().replace('sonda','barre'))
+c=open(D4+'/barre.cns').read().replace('[Statedef -2]\n',"""[Statedef -2]
+[State -2, fermo]
+type=CtrlSet
+trigger1=1
+value=0
+[State -2, energia]
+type=PowerSet
+trigger1=gametime=200
+value=1500
+[State -2, vita]
+type=LifeAdd
+trigger1=teamside=2 && gametime=300
+value=-500
+[State -2, cura]
+type=LifeAdd
+trigger1=teamside=2 && gametime=800
+value=400
+""")
+open(D4+'/barre.cns','w').write(c)
+open(D4+'/barre.cmd','w').write(C+'[Statedef -1]\n[State -1, colpo]\ntype=ChangeState\ntrigger1=teamside=1 && gametime=500\nvalue=200\n')

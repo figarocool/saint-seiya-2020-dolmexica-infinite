@@ -79,6 +79,7 @@ namespace prism {
 
 		float mUpdateTimeCounter;
 		float mGlobalTimeDilatation;
+		int mAggiornamentiDaSaltare; // fotogrammi in cui il gioco resta fermo (rallentatore del KO)
 
 		int mIsUsingBasicTextHandler;
 		int mIsUsingMugen;
@@ -142,6 +143,7 @@ namespace prism {
 		setTimeBasedRandomSeed();
 
 		gPrismWrapperData.mGlobalTimeDilatation = 1;
+		gPrismWrapperData.mAggiornamentiDaSaltare = 0;
 		gPrismWrapperData.mIsActive = 1;
 	}
 
@@ -662,6 +664,11 @@ namespace prism {
 		int updateAmount = (int)gPrismWrapperData.mUpdateTimeCounter;
 		int i;
 		for (i = 0; i < updateAmount; i++) {
+			if (gPrismWrapperData.mAggiornamentiDaSaltare > 0) {
+				gPrismWrapperData.mAggiornamentiDaSaltare--;
+				updateSystem(); // la finestra deve restare viva
+				continue;
+			}
 			updateScreen();
 			if (isPrismWrappedScreenOver()) break;
 		}
@@ -772,6 +779,11 @@ namespace prism {
 			}
 		}
 #endif
+	}
+
+	void saltaAggiornamenti(int tQuanti)
+	{
+		gPrismWrapperData.mAggiornamentiDaSaltare = tQuanti;
 	}
 
 	void setWrapperTimeDilatation(float tDilatation)

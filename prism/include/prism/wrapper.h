@@ -36,6 +36,7 @@ void abortScreenHandling();
 void setNewScreen(Screen* tScreen);
 
 void setWrapperTimeDilatation(float tDilatation);
+void saltaAggiornamenti(int tQuanti);
 void takePrismWrapperScreenshot();
 void setWrapperBetweenScreensCB(void(*tCB)(void*), void* tCaller);
 void setWrapperIsPausingTracksBetweenScreens(int tIsPausingTracks);

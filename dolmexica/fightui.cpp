@@ -61,11 +61,9 @@ typedef struct {
 
 	Vector2D mHealthRangeX;
 
-	float mPercentage;
-	float mDisplayedPercentage;
-
-	int mIsPaused;
-	Duration mPauseNow;
+	float mPercentage;          // vita vera
+	float mFrontPercentage;     // vita disegnata, che la insegue
+	float mDisplayedPercentage; // striscia rossa
 
 } HealthBar;
 
@@ -91,6 +89,8 @@ typedef struct {
 	MugenAnimationHandlerElement* mFrontAnimationElement;
 
 	Vector2D mPowerRangeX;
+	float mPercentage;      // energia vera
+	float mFrontPercentage; // energia disegnata, che la insegue
 
 	int mLevel;
 
@@ -754,8 +754,8 @@ static void loadSingleHealthBar(int i, MugenDefScript* tScript) {
 	bar->mHealthRangeX = getMugenDefVector2DOrDefault(tScript, "lifebar", name, Vector2D(0, 0));
 
 	bar->mPercentage = 1;
+	bar->mFrontPercentage = 1;
 	bar->mDisplayedPercentage = 1;
-	bar->mIsPaused = 0;
 }
 
 static void loadSinglePowerBar(int i, MugenDefScript* tScript) {
@@ -780,6 +780,7 @@ static void loadSinglePowerBar(int i, MugenDefScript* tScript) {
 
 	sprintf(name, "p%d.range.x", i + 1);
 	bar->mPowerRangeX = getMugenDefVector2DOrDefault(tScript, "powerbar", name, Vector2D(0, 0));
+	bar->mPercentage = bar->mFrontPercentage = 0;
 
 	int j;
 	for (j = 0; j < 9; j++) {
@@ -951,12 +952,17 @@ static void loadSingleCombo(int i, MugenDefScript* tScript) {
 
 static void setBarToPercentage(MugenAnimationHandlerElement* tAnimationElement, const Vector2D& tRange, float tPercentage);
 
-static void setDreamLifeBarPercentageStart(DreamPlayer* tPlayer, float tPercentage) {
-	int i = tPlayer->mRootID;
-	setDreamLifeBarPercentage(tPlayer, tPercentage);
-	gFightUIData.mHealthBars[i].mDisplayedPercentage = getPlayerLifePercentage(getRootPlayer(i));
-	if (!gFightUIData.mHealthBars[i].mMidAnimationElement) return;
-	setBarToPercentage(gFightUIData.mHealthBars[i].mMidAnimationElement, gFightUIData.mHealthBars[i].mHealthRangeX, gFightUIData.mHealthBars[i].mDisplayedPercentage);
+// Porta subito le barre al valore vero, senza scorrere (inizio del round).
+void allineaBarre() {
+	for (int i = 0; i < 2; i++) {
+		HealthBar* vita = &gFightUIData.mHealthBars[i];
+		vita->mFrontPercentage = vita->mDisplayedPercentage = vita->mPercentage;
+		if (vita->mFrontAnimationElement) setBarToPercentage(vita->mFrontAnimationElement, vita->mHealthRangeX, vita->mFrontPercentage);
+		if (vita->mMidAnimationElement) setBarToPercentage(vita->mMidAnimationElement, vita->mHealthRangeX, vita->mDisplayedPercentage);
+		PowerBar* energia = &gFightUIData.mPowerBars[i];
+		energia->mFrontPercentage = energia->mPercentage;
+		if (energia->mFrontAnimationElement) setBarToPercentage(energia->mFrontAnimationElement, energia->mPowerRangeX, energia->mFrontPercentage);
+	}
 }
 
 static void loadPlayerUIs(MugenDefScript* tScript) {
@@ -968,9 +974,10 @@ static void loadPlayerUIs(MugenDefScript* tScript) {
 		loadSingleFace(i, tScript);
 		loadSingleName(i, tScript);
 		loadSingleWinIcon(i, tScript);
-		setDreamLifeBarPercentageStart(getRootPlayer(i), getPlayerLifePercentage(getRootPlayer(i)));
+		setDreamLifeBarPercentage(getRootPlayer(i), getPlayerLifePercentage(getRootPlayer(i)));
 		setDreamPowerBarPercentage(getRootPlayer(i), 0, 0);
 	}
+	allineaBarre();
 }
 
 static void playDisplayText(int* oTextID, const char* tText, const Position& tPosition, const Vector3DI& tFont, int tTime);
@@ -1010,7 +1017,7 @@ static void loadRound(MugenDefScript* tScript) {
 	basePosition.z = UI_BASE_Z;
 
 	gFightUIData.mRound.mTime = getMugenDefIntegerOrDefault(tScript, "round", "round.time", 0);
-	gFightUIData.mRound.mDisplayTime = getMugenDefIntegerOrDefault(tScript, "round", "round.default.displaytime", 0);
+	gFightUIData.mRound.mDisplayTime = getMugenDefIntegerOrDefault(tScript, "round", "round.default.displaytime", isMugenDefVariable(tScript, "round", "round.default.anim") ? -1 : 0);
 	gFightUIData.mRound.mSoundTime = getMugenDefIntegerOrDefault(tScript, "round", "round.sndtime", 0);
 
 	if (isMugenDefVariable(tScript, "round", "round.default.anim")) {
@@ -1426,22 +1433,42 @@ static void setBarToPercentage(MugenAnimationHandlerElement* tAnimationElement, 
 	setMugenAnimationRectangleWidth(tAnimationElement, (tPercentage > 1e-3) ? 100000 : 0); // barra vuota: niente ultimo puntino
 }
 
+// Avvicina tValore a tMeta: ogni fotogramma una parte della distanza piu' un passo fisso.
+static float insegui(float tValore, float tMeta, float tParte, float tPasso) {
+	const auto distanza = std::fabs(tMeta - tValore);
+	if (distanza <= distanza * tParte + tPasso) return tMeta;
+	const auto passo = distanza * tParte + tPasso;
+	return tMeta > tValore ? tValore + passo : tValore - passo;
+}
+
+// Velocita' delle barre misurate sull'originale fotogramma per fotogramma (strumenti/leggi-barre.py).
 static void updateSingleHealthBar(int i) {
 	HealthBar* bar = &gFightUIData.mHealthBars[i];
 
-	float dx = bar->mPercentage - bar->mDisplayedPercentage;
-
-	if (std::fabs(dx) < 1e-6) return;
-
-	if (bar->mIsPaused) {
-		if (handleDurationAndCheckIfOver(&bar->mPauseNow, 60)) {
-			bar->mIsPaused = 0;
-		}
-		return;
+	if (bar->mFrontPercentage != bar->mPercentage) {
+		if (bar->mPercentage > bar->mFrontPercentage) bar->mFrontPercentage = insegui(bar->mFrontPercentage, bar->mPercentage, 0, 0.04f);
+		else bar->mFrontPercentage = insegui(bar->mFrontPercentage, bar->mPercentage, 0.0975f, 0.0094f);
+		if (bar->mFrontAnimationElement) setBarToPercentage(bar->mFrontAnimationElement, bar->mHealthRangeX, bar->mFrontPercentage);
 	}
 
-	bar->mDisplayedPercentage += dx * 0.1f;
-	setBarToPercentage(bar->mMidAnimationElement, bar->mHealthRangeX, bar->mDisplayedPercentage);
+	// Il rosso parte quando la vita ha finito di scendere e il lottatore non e' piu' sotto colpo; dopo il KO, col tempo della vittoria.
+	auto rosso = bar->mDisplayedPercentage;
+	if (rosso < bar->mFrontPercentage) rosso = bar->mFrontPercentage;
+	else if (rosso > bar->mFrontPercentage && bar->mFrontPercentage == bar->mPercentage) {
+		const auto sottoColpo = getPlayerStateMoveType(getRootPlayer(i)) == MUGEN_STATE_MOVE_TYPE_BEING_HIT;
+		if (!sottoColpo || getTempoFineRound() >= gFightUIData.mWin.mTime) rosso = insegui(rosso, bar->mFrontPercentage, 0.1f, 0.0003f);
+	}
+	if (rosso != bar->mDisplayedPercentage) {
+		bar->mDisplayedPercentage = rosso;
+		if (bar->mMidAnimationElement) setBarToPercentage(bar->mMidAnimationElement, bar->mHealthRangeX, rosso);
+	}
+}
+
+static void updateSinglePowerBar(int i) {
+	PowerBar* bar = &gFightUIData.mPowerBars[i];
+	if (bar->mFrontPercentage == bar->mPercentage) return;
+	bar->mFrontPercentage = insegui(bar->mFrontPercentage, bar->mPercentage, 0.05f, 0.0045f);
+	if (bar->mFrontAnimationElement) setBarToPercentage(bar->mFrontAnimationElement, bar->mPowerRangeX, bar->mFrontPercentage);
 }
 
 static float calculateShake(int t, float tPhaseOffset, float tFrequency, int tAmplitude) {
@@ -1512,6 +1539,7 @@ static void updateUISide() {
 	int i;
 	for (i = 0; i < 2; i++) {
 		updateSingleHealthBar(i);
+		updateSinglePowerBar(i);
 		updateSingleCombo(i);
 	}
 }
@@ -1600,7 +1628,14 @@ static void updateRoundFinishLogic() {
 }
 
 static void updateRoundFinishDisplay() {
-	if (gFightUIData.mRound.mIsDisplayingRound && gFightUIData.mRound.mDisplayNow >= gFightUIData.mRound.mTime + gFightUIData.mRound.mDisplayTime) {
+	if (!gFightUIData.mRound.mIsDisplayingRound) return;
+	auto finita = gFightUIData.mRound.mDisplayNow >= gFightUIData.mRound.mTime + gFightUIData.mRound.mDisplayTime;
+	if (gFightUIData.mRound.mDisplayTime == -1 && gFightUIData.mRound.mHasActiveAnimation) {
+		// senza "displaytime" la scritta resta finche' dura la sua animazione
+		const auto e = gFightUIData.mRound.mAnimationElement;
+		finita = !getMugenAnimationRemainingAnimationTime(e) || isMugenAnimationStepDurationInfinite(getMugenAnimationAnimationStepDuration(e));
+	}
+	if (finita) {
 
 		removeRoundDisplay();
 		gFightUIData.mRound.mIsDisplayingRound = 0;
@@ -2041,23 +2076,14 @@ void setDreamLifeBarPercentage(DreamPlayer* tPlayer, float tPercentage)
 {
 	HealthBar* bar = &gFightUIData.mHealthBars[tPlayer->mRootID];
 
-	bar->mPercentage = tPercentage;
-	if (!bar->mFrontAnimationElement) return;
-	setBarToPercentage(bar->mFrontAnimationElement, bar->mHealthRangeX, bar->mPercentage);
-
-	if (bar->mPercentage > bar->mDisplayedPercentage) {
-		bar->mDisplayedPercentage = bar->mPercentage;
-		setBarToPercentage(bar->mMidAnimationElement, bar->mHealthRangeX, bar->mDisplayedPercentage);
-	}
-	bar->mIsPaused = 1;
-	bar->mPauseNow = 0;
+	bar->mPercentage = tPercentage; // le strisce la inseguono in updateSingleHealthBar
 }
 
 void setDreamPowerBarPercentage(DreamPlayer* tPlayer, float tPercentage, int tValue)
 {
 	PowerBar* bar = &gFightUIData.mPowerBars[tPlayer->mRootID];
+	bar->mPercentage = tPercentage; // la striscia la insegue in updateSinglePowerBar
 	if (!bar->mFrontAnimationElement) return;
-	setBarToPercentage(bar->mFrontAnimationElement, bar->mPowerRangeX, tPercentage);
 
 	int newLevel = tValue / 1000;
 

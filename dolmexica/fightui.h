@@ -72,5 +72,6 @@ int getOverWaitTime();
 int getOverHitTime();
 int getOverWinTime();
 int getOverTime();
+void allineaBarre();
 
 ActorBlueprint getDreamFightUIBP();

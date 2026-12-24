@@ -1,5 +1,7 @@
 #include "gamelogic.h"
 
+#include <algorithm>
+
 #include <assert.h>
 
 #include <prism/screeneffect.h>
@@ -67,6 +69,7 @@ static struct {
 	int mIsDisplayingWinPose;
 
 	int mTimeSinceKO;
+	int mTempoFineRound;
 
 	int mRoundNotOverFlag;
 
@@ -113,12 +116,16 @@ static int updateWaitAndCheckIfOver(GameLogicWait* tWait, int tDuration) {
 	return 0;
 }
 
-static void fightAnimationFinishedCB() {
+// Nell'originale la lotta (roundstate 2) e il cronometro partono con la scritta "Fight", non alla sua fine.
+static void startFight() {
 	gGameLogicData.mRoundStateNumber = ROUND_STATE_FIGHT;
 	enableDreamTimer();
 }
 
+static void fightAnimationFinishedCB() {}
+
 static void roundAnimationFinishedCB() {
+	startFight();
 	playDreamFightAnimation(fightAnimationFinishedCB);
 }
 
@@ -141,15 +148,14 @@ static void updateIntroWait() {
 	}
 }
 
-static void fadeInFinished(void*) {
-	startWait(&gGameLogicData.mIntroWait);
-}
+#define DURATA_DISSOLVENZA 16 // misurata sull'originale, in entrata e in uscita
 
 static void startRound() {
 	disableDreamTimer();
 	gGameLogicData.mRoundWinner = nullptr;
 	gGameLogicData.mRoundStateNumber = ROUND_STATE_FADE_IN;
 	gGameLogicData.mTimeSinceKO = 0;
+	gGameLogicData.mTempoFineRound = -1;
 	gGameLogicData.mIsDisplayingIntro = 0;
 	gGameLogicData.mIsDisplayingWinPose = 0;
 	setPlayerControl(getRootPlayer(0), 0);
@@ -160,7 +166,9 @@ static void startRound() {
 		setPlayerStatemachineToUpdateAgain(getRootPlayer(0));
 		setPlayerStatemachineToUpdateAgain(getRootPlayer(1));
 	}
-	addFadeIn(30, fadeInFinished, NULL);
+	allineaBarre();
+	startWait(&gGameLogicData.mIntroWait); // start.waittime conta gia' durante la dissolvenza
+	addFadeIn(DURATA_DISSOLVENZA, NULL, NULL);
 }
 
 static void gotoNextRound(void*);
@@ -201,8 +209,6 @@ static void setWinIcon() {
 
 static void setRoundOver() {
 	gGameLogicData.mRoundStateNumber = ROUND_STATE_OVER;
-	setPlayerControl(getRootPlayer(0), 0);
-	setPlayerControl(getRootPlayer(1), 0);
 }
 
 static void setRoundWinner() {
@@ -226,8 +232,7 @@ static void setWinVictoryQuote() {
 	setVictoryQuoteScreenQuoteIndex(getPlayerVictoryQuoteIndex(gGameLogicData.mRoundWinner));
 }
 
-static void startWinPose();
-static void startTOPose();
+static void scrittaFinitaCB() {} // il seguito del round non dipende dalla durata delle scritte
 
 static void timerFinishedCB() {
 	disableDreamTimer();
@@ -237,7 +242,7 @@ static void timerFinishedCB() {
 	else {
 		setRoundWinner();
 	}
-	playDreamTOAnimation(startTOPose);
+	playDreamTOAnimation(scrittaFinitaCB);
 }
 
 static void stopSlowdown();
@@ -316,17 +321,24 @@ static void startContinue() {
 }
 
 static void gotoNextScreenWaitCB(void*) {
-	addFadeOut(30, goToNextScreen, NULL);
+	addFadeOut(DURATA_DISSOLVENZA, goToNextScreen, NULL);
+}
+
+static void vaiAlloStato(DreamPlayer* p, int tStato) {
+	if (hasPlayerStateSelf(p, tStato)) changePlayerState(p, tStato);
 }
 
 static void winPoseWaitFinished() {
-	turnPlayerTowardsOtherPlayer(gGameLogicData.mRoundWinner);
-
-	if (hasPlayerStateSelf(gGameLogicData.mRoundWinner, 180)) {
-		changePlayerState(gGameLogicData.mRoundWinner, 180);
+	if (isDreamRoundDraw()) {
+		for (int i = 0; i < 2; i++) {
+			if (isPlayerAlive(getRootPlayer(i))) vaiAlloStato(getRootPlayer(i), 175);
+		}
+		return;
 	}
-
-	gGameLogicData.mRoundStateNumber = ROUND_STATE_WIN_POSE;
+	turnPlayerTowardsOtherPlayer(gGameLogicData.mRoundWinner);
+	vaiAlloStato(gGameLogicData.mRoundWinner, 180);
+	const auto perdente = getPlayerOtherPlayer(gGameLogicData.mRoundWinner);
+	if (isPlayerAlive(perdente)) vaiAlloStato(perdente, 170); // sconfitto a tempo scaduto
 }
 
 static void updateWinPoseWait() {
@@ -372,12 +384,12 @@ static void nextRoundWaitFinished() {
 	}
 	else
 	{
-		addFadeOut(30, gotoNextRound, NULL);
+		addFadeOut(DURATA_DISSOLVENZA, gotoNextRound, NULL);
 	}
 }
 
 static void updateNextRoundWait() {
-	if (updateWaitAndCheckIfOver(&gGameLogicData.mNextRoundWait, getOverTime())) {
+	if (updateWaitAndCheckIfOver(&gGameLogicData.mNextRoundWait, std::max(1, getOverTime() - DURATA_DISSOLVENZA + 2))) {
 		nextRoundWaitFinished();
 	}
 }
@@ -387,78 +399,38 @@ static void gotoNextRoundWait() {
 	gGameLogicData.mIsDisplayingWinPose = 1;
 }
 
-static void startWinPose() {
-	startWait(&gGameLogicData.mWinPoseWait);
-	increasePlayerRoundsWon(gGameLogicData.mRoundWinner);
-	playWinAnimation();
-	gotoNextRoundWait();
-}
-
-static void startWinTextOrDraw() {
-	if (isDreamRoundDraw()) {
-		playDreamDrawAnimation();
-	}
-	else {
-		playWinAnimation();
-	}
-}
-
-static void startTOPose() {
-	if (getPlayerLife(getRootPlayer(0)) == getPlayerLife(getRootPlayer(1))) {
-		for (int i = 0; i < 2; i++) {
-			if (hasPlayerStateSelf(getRootPlayer(i), 170)) {
-				changePlayerState(getRootPlayer(i), 170);
-			}
-		}
-		gGameLogicData.mRoundStateNumber = ROUND_STATE_WIN_POSE;
-		startWinTextOrDraw();
-		gotoNextRoundWait();
-	}
-	else {
-		if (hasPlayerStateSelf(getPlayerOtherPlayer(gGameLogicData.mRoundWinner), 170)) {
-			changePlayerState(getPlayerOtherPlayer(gGameLogicData.mRoundWinner), 170);
-		}
-		
-		startWinPose();
-	}
-}
-
-static void koAnimationFinishedCB() {
-	startWinPose();
-}
-
-static void dkoAnimationFinishedCB() {
-	gotoNextRoundWait();
-}
-
 static void startSlowdown() {
 	if (gGameLogicData.mSlowdown.mIsActive) return;
 	if (!getSlowTime()) return;
-	static const auto SLOWDOWN_SPEED = 0.1f;
-	setPlayersSpeed(SLOWDOWN_SPEED);
-	setDreamMugenStageHandlerSpeed(SLOWDOWN_SPEED);
+	if (getPlayerNoKOSlowdownFlag(getRootPlayer(0)) || getPlayerNoKOSlowdownFlag(getRootPlayer(1))) return;
 
 	gGameLogicData.mSlowdown.mNow = 0;
 	gGameLogicData.mSlowdown.mIsActive = 1;
 }
 
 static void stopSlowdown() {
-	if (!gGameLogicData.mSlowdown.mIsActive) return;
-
-	static const auto NORMAL_SPEED = 1.0;
-	setPlayersSpeed(NORMAL_SPEED);
-	setDreamMugenStageHandlerSpeed(NORMAL_SPEED);
-
 	gGameLogicData.mSlowdown.mIsActive = 0;
+	saltaAggiornamenti(0);
 }
 
+// Rallentatore del KO. L'originale ferma tutto il gioco e lo fa avanzare a scatti: un aggiornamento ogni 6 fotogrammi,
+// poi ogni 3, poi riaccelera. Tempi misurati con slow.time = 50 e riportati in proporzione; gametime conta anche i fermi.
 static void updateSlowdown() {
 	if (!gGameLogicData.mSlowdown.mIsActive) return;
 
-	gGameLogicData.mSlowdown.mNow++;
-	if (gGameLogicData.mSlowdown.mNow >= getSlowTime()) {
+	const auto ora = gGameLogicData.mSlowdown.mNow * 50 / getSlowTime();
+	int passo;
+	if (ora < 30) passo = 6;
+	else if (ora < 90) passo = 3;
+	else if (ora < 109) passo = 2;
+	else if (ora < 121) passo = 1 + gGameLogicData.mSlowdown.mNow % 2;
+	else {
 		stopSlowdown();
+		return;
 	}
+	saltaAggiornamenti(passo - 1);
+	gGameLogicData.mSlowdown.mNow += passo;
+	gGameLogicData.mGameTime += passo - 1;
 }
 
 static void startKO() {
@@ -469,7 +441,7 @@ static void startKO() {
 		stopOsuHandler();
 	}
 	setRoundWinner();
-	playDreamKOAnimation(koAnimationFinishedCB);
+	playDreamKOAnimation(scrittaFinitaCB);
 }
 
 static void startDKO() {
@@ -477,7 +449,7 @@ static void startDKO() {
 	startSlowdown();
 	setRoundOver();
 
-	playDreamDKOAnimation(dkoAnimationFinishedCB);
+	playDreamDKOAnimation(scrittaFinitaCB);
 }
 
 static void updateWinCondition() {
@@ -554,7 +526,7 @@ static void skipIntroFinishedCB(void* tCaller) {
 	changePlayerStateIfDifferent(getRootPlayer(1), 0);
 	setPlayerControl(getRootPlayer(0), 1);
 	setPlayerControl(getRootPlayer(1), 1);
-	fightAnimationFinishedCB();
+	startFight();
 }
 
 static void skipIntroCB(void* tCaller) {
@@ -581,13 +553,41 @@ static void updateIntroSkip() {
 	}
 }
 
+// Un lottatore e' a posto quando e' fermo e libero, oppure, se sconfitto, quando e' steso a terra.
+static int isLottatoreAPosto(DreamPlayer* p) {
+	if (!isPlayerAlive(p)) return getPlayerState(p) == 5150;
+	return getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_IDLE && getPlayerStateType(p) != MUGEN_STATE_TYPE_AIR && getPlayerState(p) < 120;
+}
+
 static void updateTimeSinceKO() {
 	if (gGameLogicData.mRoundStateNumber < ROUND_STATE_OVER) return;
-	gGameLogicData.mTimeSinceKO++;
-	if (gGameLogicData.mTimeSinceKO >= getOverWaitTime()) {
+	const auto tempo = ++gGameLogicData.mTimeSinceKO;
+
+	// passato over.hittime l'esito non cambia piu' (da qui vale matchover)
+	if (tempo == getOverHitTime() + 1 && gGameLogicData.mRoundWinner) increasePlayerRoundsWon(gGameLogicData.mRoundWinner);
+
+	if (gGameLogicData.mRoundStateNumber == ROUND_STATE_WIN_POSE) {
+		gGameLogicData.mTempoFineRound++;
+		return;
+	}
+	if (tempo == getOverWaitTime()) {
 		setPlayerControl(getRootPlayer(0), 0);
 		setPlayerControl(getRootPlayer(1), 0);
 	}
+	if (tempo < getOverWaitTime() || tempo <= getOverHitTime() || gGameLogicData.mRoundNotOverFlag) return;
+
+	static const auto ATTESA_MASSIMA = 60 * 20; // per non restare fermi con un personaggio difettoso
+	if (tempo < ATTESA_MASSIMA && !(isLottatoreAPosto(getRootPlayer(0)) && isLottatoreAPosto(getRootPlayer(1)))) return;
+
+	// roundstate 4: da qui contano win.time, over.wintime e over.time
+	gGameLogicData.mRoundStateNumber = ROUND_STATE_WIN_POSE;
+	gGameLogicData.mTempoFineRound = 0;
+	setPlayerControl(getRootPlayer(0), 0);
+	setPlayerControl(getRootPlayer(1), 0);
+	if (isDreamRoundDraw()) playDreamDrawAnimation();
+	else playWinAnimation();
+	startWait(&gGameLogicData.mWinPoseWait);
+	gotoNextRoundWait();
 }
 
 static void updateGameLogic(void* tData) {
@@ -602,11 +602,11 @@ static void updateGameLogic(void* tData) {
 	updateIntro();
 	updateWinCondition();
 	updateWinPose();
-	updateRoundNotOverFlag();
 	updateExhibitMode();
 	updateIntroSkip();
 	updateSlowdown();
 	updateTimeSinceKO();
+	updateRoundNotOverFlag();
 }
 
 ActorBlueprint getDreamGameLogic() {
@@ -674,7 +674,7 @@ int getDreamMatchNumber()
 
 int isDreamMatchOver()
 {
-	return gGameLogicData.mRoundStateNumber >= ROUND_STATE_WIN_POSE && hasPlayerWon(gGameLogicData.mRoundWinner);
+	return gGameLogicData.mRoundStateNumber >= ROUND_STATE_OVER && gGameLogicData.mRoundWinner && hasPlayerWon(gGameLogicData.mRoundWinner);
 }
 
 void setDreamRoundNotOverFlag()
@@ -714,6 +714,11 @@ int isDreamRoundKO() {
 int isDreamRoundDraw()
 {
 	return gGameLogicData.mRoundStateNumber >= ROUND_STATE_OVER && (getPlayerLife(getRootPlayer(0)) == getPlayerLife(getRootPlayer(1)));
+}
+
+int getTempoFineRound()
+{
+	return gGameLogicData.mTempoFineRound;
 }
 
 int getDreamTimeSinceKO()
