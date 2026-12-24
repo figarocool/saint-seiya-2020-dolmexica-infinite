@@ -76,7 +76,7 @@ namespace prism {
 		e.mUsata = true;
 		const auto massimo = ZSTD_compressBound(e.misura());
 		if (gImmagini.mAppoggio.size() < massimo) gImmagini.mAppoggio.resize(massimo);
-		const auto lunghezza = ZSTD_compress(gImmagini.mAppoggio.data(), massimo, tDati, e.misura(), 1);
+		const auto lunghezza = ZSTD_compress(gImmagini.mAppoggio.data(), massimo, tDati, e.misura(), -3);
 		e.mCompressa = ZSTD_isError(lunghezza) ? nullptr : malloc(lunghezza);
 		if (!e.mCompressa) {
 			logErrorFormat("[Texture] Memoria finita per un'immagine di %d x %d", tLarghezza, tAltezza);

@@ -1,5 +1,8 @@
 #define HAVE_M_PI 
 
+#include <vector>
+#include <stdlib.h>
+#include <string.h>
 #include "mugenassignmentevaluator.h"
 
 #include <assert.h>
@@ -57,29 +60,28 @@ typedef struct {
 	AssignmentReturnType mType;
 } AssignmentReturnBottom;
 
-#define REGULAR_STACK_SIZE 500
+// Valori temporanei di un'espressione: blocchi riusati a ogni valutazione, mai spostati ne' liberati
+// (allocarne uno alla volta, come prima su Vita, costava meta' del tempo di valutazione).
+#define VALORI_PER_BLOCCO 128
 
 static struct {
-	int mStackSize;
-	AssignmentReturnValue mStack[REGULAR_STACK_SIZE];
-	std::list<AssignmentReturnValue> mEmergencyStack;
+	std::vector<AssignmentReturnValue*> mBlocchi;
 	int mFreePointer;
-
 } gAssignmentEvaluator;
 
 static void initEvaluationStack() {
-	gAssignmentEvaluator.mStackSize = isOnVita() ? 0 : REGULAR_STACK_SIZE; // TODO: fix regular stack on Vita (still broken with vita2D, only on real hardware)
-	gAssignmentEvaluator.mEmergencyStack.clear();
+	gAssignmentEvaluator.mFreePointer = 0;
 }
 
 static AssignmentReturnValue* getFreeAssignmentReturnValue() {
-	if (gAssignmentEvaluator.mFreePointer >= gAssignmentEvaluator.mStackSize) {
-		gAssignmentEvaluator.mEmergencyStack.push_back(AssignmentReturnValue());
-		return &gAssignmentEvaluator.mEmergencyStack.back();
+	const int i = gAssignmentEvaluator.mFreePointer++;
+	const size_t blocco = i / VALORI_PER_BLOCCO;
+	if (blocco >= gAssignmentEvaluator.mBlocchi.size()) {
+		gAssignmentEvaluator.mBlocchi.push_back((AssignmentReturnValue*)calloc(VALORI_PER_BLOCCO, sizeof(AssignmentReturnValue)));
 	}
-	else {
-		return &gAssignmentEvaluator.mStack[gAssignmentEvaluator.mFreePointer++];
-	}
+	AssignmentReturnValue* ret = gAssignmentEvaluator.mBlocchi[blocco] + i % VALORI_PER_BLOCCO;
+	memset(ret, 0, 24); // tipo e valore; le stringhe si scrivono per intero
+	return ret;
 }
 
 typedef AssignmentReturnValue*(*VariableFunction)(DreamPlayer*);
@@ -320,7 +322,8 @@ static float convertAssignmentReturnToFloat(AssignmentReturnValue* tAssignmentRe
 
 static AssignmentReturnValue* makeAssignmentReturnAssignmentReturn(const AssignmentReturnValue& tValue) {
 	AssignmentReturnValue* val = getFreeAssignmentReturnValue();
-	*val = tValue;
+	if (tValue.mType == MUGEN_ASSIGNMENT_RETURN_TYPE_STRING) *val = tValue;
+	else memcpy(val, &tValue, 24); // numeri e booleani: basta l'inizio
 	return val;
 }
 
@@ -2926,7 +2929,6 @@ void setupDreamAssignmentEvaluator() {
 static AssignmentReturnValue* evaluateAssignmentStart(DreamMugenAssignment** tAssignment, DreamPlayer* tPlayer, int* oIsStatic) {
 	setProfilingSectionMarkerCurrentFunction();
 	gAssignmentEvaluator.mFreePointer = 0;
-	if (!gAssignmentEvaluator.mEmergencyStack.empty()) gAssignmentEvaluator.mEmergencyStack.clear();
 
 	auto ret = evaluateAssignmentInternal(tAssignment, tPlayer, oIsStatic);
 	return ret;
