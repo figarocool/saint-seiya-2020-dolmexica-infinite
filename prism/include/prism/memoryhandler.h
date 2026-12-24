@@ -9,7 +9,7 @@
 namespace prism {
 typedef pvr_ptr_t Texture;
 
-#elif defined __linux__
+#elif defined __linux__ || defined PRISM_GL
 
 namespace prism {
 

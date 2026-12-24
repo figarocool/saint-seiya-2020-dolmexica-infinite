@@ -190,7 +190,7 @@ namespace prism {
 		const float w = float(tTexture.mTextureSize.x), h = float(tTexture.mTextureSize.y);
 		const bool dritto = r.topLeft.x < r.bottomRight.x, inPiedi = r.topLeft.y < r.bottomRight.y;
 		const Position2D angoli[4] = { tTopLeft.xy(), tTopRight.xy(), tBottomRight.xy(), tBottomLeft.xy() };
-		aggiungiFigura(((GLTextureData*)tTexture.mTexture->mData)->mTexture, tTexture.mHasPalette ? tTexture.mPaletteID : -1, angoli,
+		aggiungiFigura(usaImmagine(((GLTextureData*)tTexture.mTexture->mData)->mTexture), tTexture.mHasPalette ? tTexture.mPaletteID : -1, angoli,
 			(r.topLeft.x + (dritto ? 0 : 1)) / w, (r.topLeft.y + (inPiedi ? 0 : 1)) / h,
 			(r.bottomRight.x + (dritto ? 1 : 0)) / w, (r.bottomRight.y + (inPiedi ? 1 : 0)) / h, float(tTopLeft.z));
 	}
@@ -201,6 +201,7 @@ namespace prism {
 	}
 
 	void startDrawing() {
+		liberaImmaginiVecchie();
 		if (!gDisegno.mDaEliminare.empty()) glDeleteTextures(GLsizei(gDisegno.mDaEliminare.size()), gDisegno.mDaEliminare.data());
 		gDisegno.mDaEliminare.clear();
 		gDisegno.mFigure.clear();
@@ -285,7 +286,7 @@ namespace prism {
 			r.bottomRight.x = int(font.mTextureSize.x * c.mFilePositionX2);
 			r.bottomRight.y = int(font.mTextureSize.y * c.mFilePositionY2);
 			const Position2D angoli[4] = { pos.xy(), Position2D(pos.x + tFontSize.x, pos.y), Position2D(pos.x + tFontSize.x, pos.y + tFontSize.y), Position2D(pos.x, pos.y + tFontSize.y) };
-			if (!gDisegno.mDisattivato) aggiungiFigura(((GLTextureData*)font.mTexture->mData)->mTexture, -1, angoli, c.mFilePositionX1, c.mFilePositionY1, c.mFilePositionX2, c.mFilePositionY2, float(pos.z));
+			if (!gDisegno.mDisattivato) aggiungiFigura(usaImmagine(((GLTextureData*)font.mTexture->mData)->mTexture), -1, angoli, c.mFilePositionX1, c.mFilePositionY1, c.mFilePositionX2, c.mFilePositionY2, float(pos.z));
 			pos.x += tFontSize.x + tBreakSize.x;
 			i++;
 			if (hasToLinebreak(tFullText, i, tPosition, pos, tFontSize, tBreakSize, tTextBoxSize)) {

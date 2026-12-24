@@ -15,6 +15,11 @@ namespace prism {
 
 	// Crea una texture OpenGL. Se tHaPalette e' attivo i dati sono indici a 8 bit, altrimenti RGBA a 32 bit.
 	GLuint creaTextureGL(const void* tDati, int tLarghezza, int tAltezza, int tHaPalette);
+	// Immagini del gioco: restano compresse in memoria e diventano texture OpenGL solo quando si disegnano.
+	// Quelle non usate da piu' tempo si liberano quando si supera MASSIMO_TEXTURE.
+	GLuint usaImmagine(unsigned int tNumero);
+	void liberaImmaginiVecchie(); // a inizio fotogramma
+	void eliminaTextureGL(unsigned int tID);
 	// Da chiamare a fine fotogramma, prima di mostrare l'immagine.
 	void presentaSchermo();
 }

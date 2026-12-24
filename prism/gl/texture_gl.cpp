@@ -2,8 +2,12 @@
 #include "prism/texture.h"
 
 #include <string.h>
+#include <stdlib.h>
+#include <algorithm>
 #include <string>
 #include <vector>
+
+#include <zstd.h>
 
 #include "comune_gl.h"
 #include "font_gl.h"
@@ -38,6 +42,111 @@ namespace prism {
 		return id;
 	}
 
+#ifdef VITA
+	static const size_t MASSIMO_TEXTURE = 72 * 1024 * 1024;
+#else
+	static const size_t MASSIMO_TEXTURE = (getenv("CDZ_TEXTURE") ? atoi(getenv("CDZ_TEXTURE")) : 256) * size_t(1024 * 1024);
+#endif
+	static const int FOTOGRAMMI_SICURI = 4; // la scheda grafica puo' usare ancora le texture degli ultimi fotogrammi
+
+	struct Immagine {
+		GLuint mTexture = 0;
+		void* mCompressa = nullptr; // zstd
+		uint32_t mLunghezza = 0;
+		int mLarghezza = 0, mAltezza = 0, mHaPalette = 0;
+		int mUltimoUso = 0;
+		bool mUsata = false;
+		size_t misura() const { return size_t(mLarghezza) * mAltezza * (mHaPalette ? 1 : 4); }
+	};
+
+	static struct {
+		std::vector<Immagine> mTutte = std::vector<Immagine>(1); // la numero 0 non si usa
+		std::vector<unsigned int> mLibere;
+		std::vector<unsigned int> mCreate; // quelle che adesso hanno una texture
+		std::vector<uint8_t> mAppoggio;
+		size_t mOccupata = 0;
+		int mFotogramma = 0;
+	} gImmagini;
+
+	static unsigned int aggiungiImmagine(const void* tDati, int tLarghezza, int tAltezza, int tHaPalette) {
+		Immagine e;
+		e.mLarghezza = tLarghezza;
+		e.mAltezza = tAltezza;
+		e.mHaPalette = tHaPalette;
+		e.mUsata = true;
+		const auto massimo = ZSTD_compressBound(e.misura());
+		if (gImmagini.mAppoggio.size() < massimo) gImmagini.mAppoggio.resize(massimo);
+		const auto lunghezza = ZSTD_compress(gImmagini.mAppoggio.data(), massimo, tDati, e.misura(), 1);
+		e.mCompressa = ZSTD_isError(lunghezza) ? nullptr : malloc(lunghezza);
+		if (!e.mCompressa) {
+			logErrorFormat("[Texture] Memoria finita per un'immagine di %d x %d", tLarghezza, tAltezza);
+			abortSystem();
+		}
+		memcpy(e.mCompressa, gImmagini.mAppoggio.data(), lunghezza);
+		e.mLunghezza = uint32_t(lunghezza);
+
+		unsigned int numero;
+		if (gImmagini.mLibere.empty()) {
+			numero = unsigned(gImmagini.mTutte.size());
+			gImmagini.mTutte.push_back(e);
+		}
+		else {
+			numero = gImmagini.mLibere.back();
+			gImmagini.mLibere.pop_back();
+			gImmagini.mTutte[numero] = e;
+		}
+		return numero;
+	}
+
+	GLuint usaImmagine(unsigned int tNumero) {
+		auto& e = gImmagini.mTutte[tNumero];
+		e.mUltimoUso = gImmagini.mFotogramma;
+		if (e.mTexture) return e.mTexture;
+		if (gImmagini.mAppoggio.size() < e.misura()) gImmagini.mAppoggio.resize(e.misura());
+		ZSTD_decompress(gImmagini.mAppoggio.data(), e.misura(), e.mCompressa, e.mLunghezza);
+		e.mTexture = creaTextureGL(gImmagini.mAppoggio.data(), e.mLarghezza, e.mAltezza, e.mHaPalette);
+		gImmagini.mOccupata += e.misura();
+		gImmagini.mCreate.push_back(tNumero);
+		return e.mTexture;
+	}
+
+	static void togliTexture(Immagine& e) {
+		if (!e.mTexture) return;
+		eliminaTextureGL(e.mTexture);
+		e.mTexture = 0;
+		gImmagini.mOccupata -= e.misura();
+	}
+
+	void liberaImmagine(unsigned int tNumero) {
+		auto& e = gImmagini.mTutte[tNumero];
+		if (!e.mUsata) return;
+		togliTexture(e);
+		free(e.mCompressa);
+		e = Immagine();
+		gImmagini.mLibere.push_back(tNumero);
+	}
+
+	void liberaImmaginiVecchie() {
+		auto& i = gImmagini;
+		i.mFotogramma++;
+		if (i.mAppoggio.size() > 4 * 1024 * 1024) std::vector<uint8_t>().swap(i.mAppoggio);
+		if (i.mOccupata <= MASSIMO_TEXTURE && i.mCreate.size() < 6000) return;
+		auto& c = i.mCreate;
+		std::sort(c.begin(), c.end());
+		c.erase(std::unique(c.begin(), c.end()), c.end());
+		c.erase(std::remove_if(c.begin(), c.end(), [&](unsigned int n) { return !i.mTutte[n].mTexture; }), c.end());
+		std::sort(c.begin(), c.end(), [&](unsigned int a, unsigned int b) { return i.mTutte[a].mUltimoUso < i.mTutte[b].mUltimoUso; });
+		// si scende un po' sotto il limite, per non rifare il conto a ogni fotogramma
+		size_t tolte = 0;
+		while (tolte < c.size() && (i.mOccupata > MASSIMO_TEXTURE / 4 * 3 || c.size() - tolte > 4500)) {
+			auto& e = i.mTutte[c[tolte]];
+			if (i.mFotogramma - e.mUltimoUso < FOTOGRAMMI_SICURI) break;
+			togliTexture(e);
+			tolte++;
+		}
+		c.erase(c.begin(), c.begin() + tolte);
+	}
+
 	static TextureData creaTextureData(const void* tDati, int tLarghezza, int tAltezza, int tHaPalette, int tPaletteID) {
 		TextureData ret;
 		ret.mTexture = allocTextureMemory(sizeof(GLTextureData));
@@ -45,7 +154,7 @@ namespace prism {
 		ret.mTextureSize.y = tAltezza;
 		ret.mHasPalette = tHaPalette;
 		ret.mPaletteID = tPaletteID;
-		((GLTextureData*)ret.mTexture->mData)->mTexture = creaTextureGL(tDati, tLarghezza, tAltezza, tHaPalette);
+		((GLTextureData*)ret.mTexture->mData)->mTexture = aggiungiImmagine(tDati, tLarghezza, tAltezza, tHaPalette);
 		return ret;
 	}
 

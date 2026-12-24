@@ -67,19 +67,19 @@ namespace prism {
 #define virtualizeTextureHW virtualizeTextureDreamcast
 #define unvirtualizeTextureHW unvirtualizeTextureDreamcast
 
-#elif defined __linux__
+#elif defined __linux__ || defined PRISM_GL
 	void* allocGLTexture(size_t) {
 		GLTextureData* data = (GLTextureData*)malloc(sizeof(GLTextureData));
 		return data;
 	}
 
 #ifdef PRISM_GL
-	void eliminaTextureGL(unsigned int tID); // vera texture OpenGL, vedi gl/drawing_gl.cpp
+	void liberaImmagine(unsigned int tNumero); // vedi gl/texture_gl.cpp
 #endif
 
 	void freeGLTexture(void* tData) {
 #ifdef PRISM_GL
-		eliminaTextureGL(((GLTextureData*)tData)->mTexture);
+		liberaImmagine(((GLTextureData*)tData)->mTexture);
 #endif
 		free(tData);
 	}
