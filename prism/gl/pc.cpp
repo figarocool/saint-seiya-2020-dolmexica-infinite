@@ -113,7 +113,7 @@ namespace prism {
 			}
 		}
 	}
-	void abortSystem() { fflush(NULL); abort(); }
+	void abortSystem() { salvaUltimiMessaggi("errore.txt"); fflush(NULL); abort(); }
 	void returnToMenu() { exit(0); }
 	void setGameName(const char*) {}
 	void updateGameName(const char*) {}

@@ -14,6 +14,7 @@
 #ifdef VITA
 #include <psp2/audioout.h>
 #include <psp2/kernel/threadmgr.h>
+#include <psp2/io/fcntl.h>
 #else
 #include <SDL.h>
 #endif
@@ -41,6 +42,31 @@ namespace prism {
 	static const int CANALI_LIBERI = 32;	// canali assegnati da soli, come WavChannels di MUGEN
 	static const int CANALI_TOTALI = CANALI_FISSI + CANALI_LIBERI;
 
+	// File della musica. Su Vita si usano le chiamate dirette della console: il filo audio legge e chiude il file
+	// mentre il gioco ne apre altri, e le due cose insieme nella libreria C facevano fallire le aperture.
+#ifdef VITA
+	typedef SceUID FileMusica;
+	static const FileMusica NESSUN_FILE = -1;
+	static FileMusica apriMusica(const char* tPath) {
+		char percorso[1024];
+		getFullPath(percorso, tPath);
+		const SceUID f = sceIoOpen(percorso, SCE_O_RDONLY, 0);
+		return f < 0 ? NESSUN_FILE : f;
+	}
+	static size_t leggiDa(FileMusica f, void* tDove, size_t tQuanti) { const int n = sceIoRead(f, tDove, tQuanti); return n < 0 ? 0 : n; }
+	static void spostaIn(FileMusica f, int64_t tScarto, int tDa) { sceIoLseek(f, tScarto, tDa == SEEK_SET ? SCE_SEEK_SET : tDa == SEEK_CUR ? SCE_SEEK_CUR : SCE_SEEK_END); }
+	static int64_t puntoIn(FileMusica f) { return sceIoLseek(f, 0, SCE_SEEK_CUR); }
+	static void chiudiFileMusica(FileMusica f) { sceIoClose(f); }
+#else
+	typedef FileHandler FileMusica;
+	static const FileMusica NESSUN_FILE = FILEHND_INVALID;
+	static FileMusica apriMusica(const char* tPath) { return fileOpen(tPath, O_RDONLY); }
+	static size_t leggiDa(FileMusica f, void* tDove, size_t tQuanti) { return fileRead(f, tDove, tQuanti); }
+	static void spostaIn(FileMusica f, int64_t tScarto, int tDa) { fileSeek(f, tScarto, tDa); }
+	static int64_t puntoIn(FileMusica f) { return fileTell(f); }
+	static void chiudiFileMusica(FileMusica f) { fileClose(f); }
+#endif
+
 	// Un effetto sonoro resta in memoria com'e' nel file (8 o 16 bit), per occupare poco spazio.
 	struct Effetto {
 		std::vector<uint8_t> mDati;
@@ -65,7 +91,7 @@ namespace prism {
 	struct Musica {
 		TipoMusica mTipo = NESSUNA;
 		void* mFile = nullptr;		// file intero in memoria (OGG e WAV)
-		FileHandler mAperto = FILEHND_INVALID;	// file letto a pezzi (MP3)
+		FileMusica mAperto = NESSUN_FILE;	// file letto a pezzi (MP3)
 		drmp3 mMp3;
 		drwav mWav;
 		stb_vorbis* mOgg = nullptr;
@@ -109,8 +135,8 @@ namespace prism {
 		if (m.mTipo == MUSICA_OGG) stb_vorbis_close(m.mOgg);
 		free(m.mFile);
 		m.mFile = nullptr;
-		if (m.mAperto != FILEHND_INVALID) fileClose(m.mAperto);
-		m.mAperto = FILEHND_INVALID;
+		if (m.mAperto != NESSUN_FILE) chiudiFileMusica(m.mAperto);
+		m.mAperto = NESSUN_FILE;
 		m.mOgg = nullptr;
 		m.mTipo = NESSUNA;
 		m.mQuadriPezzo = 0;
@@ -308,25 +334,27 @@ namespace prism {
 	float getPanningValue() { return gAudio.mLatoMusica; }
 	void setPanningValue(float tPanning) { gAudio.mLatoMusica = tPanning; }
 
-	static size_t leggiFile(void*, void* tDove, size_t tQuanti) { return fileRead(gAudio.mMusica.mAperto, tDove, tQuanti); }
+	static size_t leggiFile(void*, void* tDove, size_t tQuanti) { return leggiDa(gAudio.mMusica.mAperto, tDove, tQuanti); }
 	static drmp3_bool32 spostaFile(void*, int tScarto, drmp3_seek_origin tDa) {
 		const int da = tDa == DRMP3_SEEK_SET ? SEEK_SET : tDa == DRMP3_SEEK_CUR ? SEEK_CUR : SEEK_END;
-		fileSeek(gAudio.mMusica.mAperto, tScarto, da);
+		spostaIn(gAudio.mMusica.mAperto, tScarto, da);
 		return DRMP3_TRUE;
 	}
-	static drmp3_bool32 puntoFile(void*, drmp3_int64* oPunto) { *oPunto = fileTell(gAudio.mMusica.mAperto); return DRMP3_TRUE; }
+	static drmp3_bool32 puntoFile(void*, drmp3_int64* oPunto) { *oPunto = puntoIn(gAudio.mMusica.mAperto); return DRMP3_TRUE; }
 
 	static void suonaMusica(const char* tPath, bool tRipeti) {
 		{
 			Blocco blocco(gAudio.mBlocco);
 			chiudiMusica();
 		}
-		FileHandler file = fileOpen(tPath, O_RDONLY);
-		if (file == FILEHND_INVALID) { logErrorFormat("Musica non trovata: %s", tPath); return; }
-		const size_t lunghezza = fileTotal(file);
+		const FileMusica file = apriMusica(tPath);
+		if (file == NESSUN_FILE) { logErrorFormat("Musica non trovata: %s", tPath); return; }
+		spostaIn(file, 0, SEEK_END);
+		const size_t lunghezza = size_t(puntoIn(file));
+		spostaIn(file, 0, SEEK_SET);
 		char firma[4] = {};
-		fileRead(file, firma, 4);
-		fileSeek(file, 0, SEEK_SET);
+		leggiDa(file, firma, 4);
+		spostaIn(file, 0, SEEK_SET);
 		if (memcmp(firma, "OggS", 4) && memcmp(firma, "RIFF", 4)) {
 			Blocco blocco(gAudio.mBlocco);
 			Musica& m = gAudio.mMusica;
@@ -341,8 +369,8 @@ namespace prism {
 			return;
 		}
 		uint8_t* dati = (uint8_t*)malloc(lunghezza + 1);
-		if (dati) fileRead(file, dati, lunghezza);
-		fileClose(file);
+		if (dati) leggiDa(file, dati, lunghezza);
+		chiudiFileMusica(file);
 		if (!dati || lunghezza < 16) { free(dati); return; }
 
 		Blocco blocco(gAudio.mBlocco);

@@ -262,6 +262,10 @@ namespace prism {
 			}
 		}
 #endif
+#ifdef VITA
+		// di suo la libreria legge 1 KB alla volta: con una scorta piu' grande i caricamenti sono molto piu' rapidi
+		if (ret && tFlags == O_RDONLY) setvbuf(ret, NULL, _IOFBF, 128 * 1024);
+#endif
 		return ret;
 	}
 

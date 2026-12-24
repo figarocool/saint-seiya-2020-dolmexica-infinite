@@ -74,6 +74,14 @@ namespace prism {
 		logprintf("%s\n", text);
 	}
 
+	// Salva gli ultimi messaggi, anche quelli non mostrati: serve a capire perche' il gioco si e' fermato.
+	void salvaUltimiMessaggi(const char* tPercorso) {
+		FILE* f = fopen(tPercorso, "w");
+		if (!f) return;
+		for (int i = 1; i <= MAX_LOG_ENTRY_AMOUNT; i++) fputs(gPrismLogData.mLog[(gPrismLogData.mPointer + i) % MAX_LOG_ENTRY_AMOUNT].mText, f);
+		fclose(f);
+	}
+
 	LogType getMinimumLogType()
 	{
 		return gPrismLogData.mMinimumLogType;

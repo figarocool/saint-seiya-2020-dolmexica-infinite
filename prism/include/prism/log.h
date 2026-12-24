@@ -109,6 +109,7 @@ LogType getMinimumLogType();
 void setMinimumLogType(LogType tType);
 Vector getLogEntries(); // contains LogEntry
 
+void salvaUltimiMessaggi(const char* tPercorso);
 typedef void (*LogCallback)(void* tCaller, const LogEntry& tEntry);
 void setLogCallback(LogCallback tCallback, void* tCaller);
 void resetLogCallback();

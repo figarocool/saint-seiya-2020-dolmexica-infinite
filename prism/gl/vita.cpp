@@ -95,6 +95,7 @@ namespace prism {
 	void updateSystem() { sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DISABLE_AUTO_SUSPEND); }
 	void abortSystem() {
 		logError("Il gioco si e' fermato.");
+		salvaUltimiMessaggi("ux0:data/cavalieri/errore.txt");
 		sceKernelExitProcess(1);
 		while (true) {}
 	}
