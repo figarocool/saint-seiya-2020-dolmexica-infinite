@@ -349,6 +349,7 @@ static void loadTitleMusic() {
 
 	if (isMugenBGMMusicPath(path)) {
 		playMugenBGMMusicPath(path, isLooping);
+		setMugenBGMVolumeScale(getMugenDefIntegerOrDefault(&gTitleScreenData.mScript, "music", "title.bgm.volume", 100));
 	}
 
 	freeMemory(path);

@@ -815,7 +815,6 @@ static MugenSpriteFileSprite loadTextureFromPCXBuffer(MugenSpriteFile* tDst, int
 	int32_t pcxImageSize = bytesPerPixel*header.mBytesPerLine*h;
 	
 	assert(header.mBitsPerPixel == 8);
-	assert(header.mEncoding == 1);
 	if (header.mPlaneAmount != 1) {
 		logWarningFormat("Unsupported pcx plane amount: %d", header.mPlaneAmount);
 	}
@@ -829,7 +828,14 @@ static MugenSpriteFileSprite loadTextureFromPCXBuffer(MugenSpriteFile* tDst, int
 	}
 
 	Buffer encodedImageBuffer = makeBuffer(p, encodedSize);
-	Buffer rawImageBuffer = decodeRLE5BufferAndReturnOwnedBuffer(encodedImageBuffer, pcxImageSize);
+	Buffer rawImageBuffer;
+	if (header.mEncoding == 0 && encodedSize >= pcxImageSize) {
+		// alcune immagini non sono compresse (per esempio quelle di "Cristal 2")
+		rawImageBuffer = copyBuffer(makeBuffer(p, pcxImageSize));
+	}
+	else {
+		rawImageBuffer = decodeRLE5BufferAndReturnOwnedBuffer(encodedImageBuffer, pcxImageSize);
+	}
 
 	if (mIsUsingOwnPalette) {
 		auto insertPalette = loadPCXPaletteToBuffer(p, encodedSize);

@@ -194,6 +194,7 @@ static void loadVersusMusic() {
 
 	if (isMugenBGMMusicPath(path)) {
 		playMugenBGMMusicPath(path, isLooping);
+		setMugenBGMVolumeScale(getMugenDefIntegerOrDefault(&gVersusScreenData.mScript, "music", "vs.bgm.volume", 100));
 	}
 
 	freeMemory(path);

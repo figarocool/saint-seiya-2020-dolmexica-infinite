@@ -162,6 +162,19 @@ static void loadConfigSound(MugenDefScript* tScript) {
 	const auto cdaValue = getMugenDefIntegerOrDefault(tScript, "sound win", "cdavolume", -1);
 	gConfigData.mSound.mCDAVolumeFactor = (cdaValue == -1) ? 1.0f : (cdaValue / 255.0f);
 
+	if (hasMugenDefScriptGroup(tScript, "sound")) {
+		// MUGEN 1.1 ha una sezione [Sound] con volumi da 0 a 100: qui "wav" e' la musica e "midi" gli effetti
+		gConfigData.mSound.mIsPlayingSound = getMugenDefIntegerOrDefault(tScript, "sound", "sound", 1);
+		gConfigData.mSound.mAreStereoEffectsActive = getMugenDefIntegerOrDefault(tScript, "sound", "stereoeffects", 1);
+		gConfigData.mSound.mPanningWidthFactor = getMugenDefIntegerOrDefault(tScript, "sound", "panningwidth", 240) / 255.0f;
+		const auto generale = getMugenDefIntegerOrDefault(tScript, "sound", "mastervolume", 100) / 100.0f;
+		gConfigData.mSound.mMasterWavVolumeFactor = 1.0f;
+		gConfigData.mSound.mWavVolumeFactor = generale * getMugenDefIntegerOrDefault(tScript, "sound", "bgmvolume", 80) / 100.0f;
+		gConfigData.mSound.mMidiVolumeFactor = generale * getMugenDefIntegerOrDefault(tScript, "sound", "wavvolume", 70) / 100.0f;
+		gConfigData.mOptions.mDefault.mWavVolume = 100;
+		gConfigData.mOptions.mDefault.mMidiVolume = 100;
+	}
+
 	gConfigData.mSound.mIsPlayingMidi = getMugenDefIntegerOrDefault(tScript, "sound win", "playmidi", 1);
 	gConfigData.mSound.mIsPlayingMP3 = getMugenDefIntegerOrDefault(tScript, "sound win", "playmp3", 1);
 	gConfigData.mSound.mIsPlayingMod = getMugenDefIntegerOrDefault(tScript, "sound win", "playmod", 1);

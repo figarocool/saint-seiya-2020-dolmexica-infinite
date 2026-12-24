@@ -61,7 +61,8 @@ namespace prism {
 		}
 		SDL_GL_SwapWindow(gPC.mFinestra);
 		gPC.mFotogramma++;
-		if (!getenv("CDZ_VELOCE")) {
+		const char* veloce = getenv("CDZ_VELOCE");
+		if (!veloce || !*veloce) {
 			const uint64_t passo = SDL_GetPerformanceFrequency() / 60;
 			uint64_t ora = SDL_GetPerformanceCounter();
 			while (ora - gPC.mUltimo < passo) { SDL_Delay(1); ora = SDL_GetPerformanceCounter(); }

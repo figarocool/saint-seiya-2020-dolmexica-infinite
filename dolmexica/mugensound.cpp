@@ -70,27 +70,35 @@ int isMugenBGMMusicPath(const char * tPath)
 	return isMugenBGMMusicPath(tPath, "");
 }
 
+// Cerca la musica dove la cerca MUGEN: accanto al file che la nomina, dalla cartella del gioco, in sound e in music.
+static string trovaMusica(const char* tPath, const char* tRootFilePath) {
+	string nome = tPath;
+	for (auto& c : nome) if (c == '\\') c = '/';
+	while (!nome.empty() && (nome.back() == ' ' || nome.back() == '\t')) nome.pop_back();
+	if (nome.empty() || nome.back() == '/') return "";
+
+	string accanto;
+	const char* fineCartella = tRootFilePath ? strrchr(tRootFilePath, '/') : NULL;
+	if (fineCartella) accanto = string(tRootFilePath, size_t(fineCartella - tRootFilePath + 1));
+	const auto gioco = getDolmexicaAssetFolder();
+	for (const auto& cartella : { accanto, string(""), gioco, gioco + "sound/", gioco + "music/" }) {
+		if (isFile(cartella + nome)) return cartella + nome;
+	}
+	return "";
+}
+
 int isMugenBGMMusicPath(const char* tPath, const char* tRootFilePath) {
 	if (!strchr(tPath, '.')) return 0;
 	const char* fileExtension = getFileExtension(tPath);
 	if (!strcmp("da", fileExtension)) return 1;
 	if (getGameMode() == GAME_MODE_OSU && !strcmp("osu", fileExtension)) return 1;
+	return !trovaMusica(tPath, tRootFilePath).empty();
+}
 
-	char inFolderPath[1024];
-	sprintf(inFolderPath, "%smusic/%s", getDolmexicaAssetFolder().c_str(), tPath);
-	if (isFile(inFolderPath)) return 1;
-
-	if (*tRootFilePath) {
-		string s;
-		const char* folderEnd = strrchr(tRootFilePath, '/');
-		if (folderEnd) {
-			s = string(tRootFilePath, size_t(folderEnd - tRootFilePath + 1));
-		}
-		sprintf(inFolderPath, "%s%s", s.data(), tPath);
-		if (isFile(inFolderPath)) return 1;
-	}
-
-	return isFile(tPath);
+// Volume scritto accanto alla musica, in percentuale: vale finche' non parte un'altra musica.
+void setMugenBGMVolumeScale(int tPercentage)
+{
+	setVolume(parseGameWavVolumeToPrism(getGameWavVolume()) * max(0, tPercentage) / 100.0f);
 }
 
 void playMugenBGMMusicPath(const char * tPath, int tIsLooping)
@@ -113,6 +121,7 @@ static void playMugenBGMTrack(const char* tPath, int tIsLooping) {
 }
 
 static void playMugenBGMMusicCompletePath(const char* tPath, int tIsLooping) {
+	setMugenBGMVolumeScale(100);
 	if (tIsLooping) {
 		streamMusicFile(tPath);
 	}
@@ -144,25 +153,6 @@ void playMugenBGMMusicPath(const char* tPath, const char* tRootFilePath, int tIs
 		return;
 	}
 
-	char inFolderPath[1024];
-	sprintf(inFolderPath, "%smusic/%s", getDolmexicaAssetFolder().c_str(), tPath); 
-	if (isFile(inFolderPath)) {
-		playMugenBGMMusicCompletePath(inFolderPath, tIsLooping);
-		return;
-	}
-
-	if (*tRootFilePath) {
-		string s;
-		const char* folderEnd = strrchr(tRootFilePath, '/');
-		if (folderEnd) {
-			s = string(tRootFilePath, size_t(folderEnd - tRootFilePath + 1));
-		}
-		sprintf(inFolderPath, "%s%s", s.data(), tPath);
-		if (isFile(inFolderPath)) {
-			playMugenBGMMusicCompletePath(inFolderPath, tIsLooping);
-			return;
-		}
-	}
-
-	playMugenBGMMusicCompletePath(tPath, tIsLooping);
+	const auto percorso = trovaMusica(tPath, tRootFilePath);
+	if (!percorso.empty()) playMugenBGMMusicCompletePath(percorso.c_str(), tIsLooping);
 }

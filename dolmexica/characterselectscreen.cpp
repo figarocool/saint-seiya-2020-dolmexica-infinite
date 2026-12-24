@@ -922,6 +922,7 @@ static void loadSelectMusic() {
 
 	if (isMugenBGMMusicPath(path)) {
 		playMugenBGMMusicPath(path, isLooping);
+		setMugenBGMVolumeScale(getMugenDefIntegerOrDefault(&gCharacterSelectScreenData.mScript, "music", "select.bgm.volume", 100));
 	}
 
 	freeMemory(path);
