@@ -36,9 +36,11 @@ KOS_INIT_FLAGS(INIT_DEFAULT | INIT_MALLOCSTATS);
 #endif
 
 #ifdef VITA
-// VitaSDK defaults the newlib heap to 32MB, not enough for large sprites like in stages (or Dream Fight story credits etc). 96MB seems to work, even with fragmentation.
+// Memoria del gioco: suoni e immagini compresse di due personaggi e di un livello. Il pacchetto chiede la memoria estesa (ATTRIBUTE2=12);
+// il resto va a vitaGL per le texture (vedi prism/gl/vita.cpp).
 extern "C" {
-	unsigned int _newlib_heap_size_user = 96 * 1024 * 1024;
+	unsigned int _newlib_heap_size_user = 200 * 1024 * 1024;
+	unsigned int sceUserMainThreadStackSize = 4 * 1024 * 1024;
 }
 #endif
 

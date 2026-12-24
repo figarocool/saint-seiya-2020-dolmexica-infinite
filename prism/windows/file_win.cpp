@@ -102,7 +102,11 @@ namespace prism {
 	void initFileSystem() {
 		setActiveFileSystemOnStartup();
 		sprintf(gPrismWindowsFileData.cwd, "/");
+#ifdef VITA
+		sprintf(gPrismWindowsFileData.mFileSystem, "ux0:data/cavalieri"); // i dati del gioco si copiano qui
+#else
 		sprintf(gPrismWindowsFileData.mFileSystem, ".");
+#endif
 		debugString(gPrismWindowsFileData.cwd);
 
 		initRomdisks();
@@ -229,6 +233,13 @@ namespace prism {
 		}
 
 		auto ret = fopen(path, flags);
+#ifdef VITA
+		// quello che manca tra i dati del gioco si cerca nel pacchetto (caratteri di riserva)
+		const auto lunghezzaBase = strlen(gPrismWindowsFileData.mFileSystem);
+		if (!ret && tFlags == O_RDONLY && !strncmp(path, gPrismWindowsFileData.mFileSystem, lunghezzaBase)) {
+			ret = fopen((std::string("app0:dati") + (path + lunghezzaBase)).c_str(), flags);
+		}
+#endif
 #ifdef __linux__
 		if (!ret && tFlags == O_RDONLY) {
 			char resolved[1024];

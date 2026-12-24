@@ -12,8 +12,8 @@ cavalieri-pc
 prism/windows/vs17/
 prism/assets/template/windows/.vs/
 # dati del gioco originale (di altri autori): si estraggono dal rar
-gioco/
-dati/
+/gioco/
+/dati/
 *.rar
 # solo riferimento
 sf1mr/
