@@ -3437,6 +3437,7 @@ static void handleHitDefinitionWithController(HitDefinitionController* e, DreamP
 	setHitDataIsFacingRight(tHelper, getPlayerIsFacingRight(tHelper));
 
 	setHitDataActive(tHelper);
+	tHelper->mHaLanciatoHitDef = 1;
 }
 
 static int handleHitDefinition(DreamMugenStateController* tController, DreamPlayer* tPlayer) {

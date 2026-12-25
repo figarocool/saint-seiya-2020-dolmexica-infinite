@@ -157,6 +157,7 @@ struct DreamPlayer {
 	PhysicsHandlerElement* mPhysicsElement;
 	int mHitDataID;
 	PlayerHitData mPassiveHitData;
+	int mHaLanciatoHitDef = 0; // un HitDef e' stato lanciato nello stato attuale (per HitDefAttr)
 	PlayerHitData mActiveHitData;
 	PlayerHitOverrides mHitOverrides;
 

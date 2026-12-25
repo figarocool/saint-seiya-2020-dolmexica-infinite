@@ -1020,8 +1020,11 @@ static int evaluateSingleHitDefAttributeFlag2(char* tFlag, MugenAttackClass tCla
 }
 
 static AssignmentReturnValue* evaluateHitDefAttributeAssignment(AssignmentReturnValue* tValue, DreamPlayer* tPlayer, int* tIsStatic) {
+	*tIsStatic = 0;
 
-	if (!isHitDataActive(tPlayer)) {
+	// Come MUGEN (sonda "attributo"): vale l'ultimo HitDef lanciato in questo stato, anche dopo che e' andato a segno, purche' si stia attaccando.
+	// Prima diventava falso al colpo, e alla prima risposta falsa veniva preso per costante: le combo concatenate non partivano.
+	if (!tPlayer->mHaLanciatoHitDef || getPlayerStateMoveType(tPlayer) != MUGEN_STATE_MOVE_TYPE_ATTACK) {
 		destroyAssignmentReturn(tValue);
 		return makeBooleanAssignmentReturn(0);
 	}

@@ -997,10 +997,10 @@ static int updateSinglePlayerCB(void* tCaller, void* tData) {
 static void updateSingleHitAttributeSlot(DreamHitDefAttributeSlot* tSlot) {
 	if (!tSlot->mIsActive) return;
 
-	tSlot->mNow++;
-	if (tSlot->mNow >= tSlot->mTime) {
-		tSlot->mIsActive = 0;
-	}
+	// Protegge per "time" controlli dei colpi, compreso quello di questo fotogramma (sonda "consumo1"): prima con time=1 scadeva
+	// senza aver mai protetto. Un tempo negativo non scade.
+	if (tSlot->mTime >= 0 && tSlot->mNow >= tSlot->mTime) tSlot->mIsActive = 0;
+	else tSlot->mNow++;
 }
 
 static void updateHitAttributeSlots(DreamPlayer* p) {
@@ -2466,6 +2466,8 @@ void playerHitCB(void* tData, void* tHitData, int /*tOtherCollisionList*/)
 
 	if (!isReceivedHitDataActive(receivedHitData)) return;
 	if (!checkActiveHitDefAttributeSlots(p, otherPlayer)) return;
+	// Un colpo che tocca ma non puo' colpire (hitflag) resta pronto per dopo, non si consuma (sonda "consumo0").
+	if (!checkPlayerHitFlagsAndReturnIfHittable(p, receivedHitData->mHitFlag)) return;
 	if (isIgnoredBecauseOfHitOverride(p, otherPlayer)) return;
 	if (isIgnoredBecauseOfJuggle(p, otherPlayer, receivedHitData)) return;
 	

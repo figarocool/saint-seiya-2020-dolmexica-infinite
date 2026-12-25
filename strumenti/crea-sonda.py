@@ -2579,3 +2579,59 @@ value=var(5)
 ''' for n,v in enumerate(VINTO))+''.join(punto(n+1,40+14*n,f'20+var({10+n})/2').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && var(5)>0') for n in range(10))
             b=b.encode()
         open(D39+f'/{nome}.{e}','wb').write(b)
+# Trentanovesima sonda, "attributo": quando HitDefAttr e' vero. Righe 160 = no, 200 = si':
+# 0 prima di ogni HitDef; 1 subito dopo il colpo a segno; 2 25 fotogrammi dopo; 3 HitDef che non tocca nessuno; 4 dopo movetype=I; 5 tornato a movetype=A;
+# 6 stato nuovo (movetype A) senza HitDef; 7 stato nuovo con hitdefpersist=1 dopo un colpo a segno; 8 stato nuovo con hitdefpersist=1 dopo uno a vuoto; 9 il colpo a vuoto 25 fotogrammi dopo
+if __name__=='__main__':
+    nome='attributo'; D40=sys.argv[1]+'/'+nome; os.makedirs(D40,exist_ok=True)
+    def leggi40(s,t,n): return f'[State {s}, leggi]\ntype=VarSet\ntrigger1=time={t} && var({10+n})=0\ntrigger1=HitDefAttr = SCA, HA, HP\nv={10+n}\nvalue=40\n'
+    def colpo40(s,t,flag): return f'[State {s}, colpo]\ntype=HitDef\ntrigger1=time={t}\nattr=S,HA\nhitflag={flag}\ndamage=1\npausetime=0,0\nground.hittime=12\nground.velocity=0,0\n'
+    def tipo40(s,t,m): return f'[State {s}, tipo]\ntype=StateTypeSet\ntrigger1=time={t}\nmovetype={m}\n'
+    def vai40(s,t,v): return f'[State {s}, via]\ntype=ChangeState\ntrigger1=time={t}\nvalue={v}\n'
+    def capo40(s,x=''): return f'[Statedef {s}]\ntype=S\nmovetype=A\nphysics=N\nanim=7102\nctrl=0\nvelset=0,0\n{x}'
+    for e in ['sff','snd','cmd','air','def','cns']:
+        b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+        if e=='def': b=b.replace(b'volo0',nome.encode())
+        if e=='cns':
+            b=b.decode(); b=b[:b.index('[Statedef 7010]')]
+            b+=capo40(7010)+leggi40(7010,3,0)+colpo40(7010,5,'MAFD')+leggi40(7010,7,1)+leggi40(7010,30,2)+tipo40(7010,31,'I')+leggi40(7010,33,4)+tipo40(7010,34,'A')+leggi40(7010,36,5)+vai40(7010,40,7011)
+            b+=capo40(7011)+leggi40(7011,3,6)+colpo40(7011,5,'MAFD')+vai40(7011,12,7012)
+            b+=capo40(7012,'hitdefpersist=1\n')+leggi40(7012,3,7)+vai40(7012,30,7013)
+            b+=capo40(7013)+colpo40(7013,5,'A')+leggi40(7013,7,3)+leggi40(7013,30,9)+vai40(7013,32,7014)
+            b+=capo40(7014,'hitdefpersist=1\n')+leggi40(7014,3,8)
+            b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'+''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7014') for n in range(10))
+            b=b.encode()
+        open(D40+f'/{nome}.{e}','wb').write(b)
+# Quarantesima sonda, "consumo0/1": un HitDef che tocca il bersaglio ma non lo puo' colpire resta attivo? 0: colpo solo per chi e' in aria, P2 va in aria dopo 20 fotogrammi;
+# 1: P2 protetto da NotHitBy per 20 fotogrammi. Righe: 0 = 160 + fotogramma in cui il colpo va a segno (0 mai).
+if __name__=='__main__':
+    for k in (0,1):
+        nome=f'consumo{k}'; D41=sys.argv[1]+'/'+nome; os.makedirs(D41,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[Statedef 7010]')]
+                b+='[State 7000, dopo]\n'+('type=StateTypeSet\ntrigger1=teamside=2 && time>=225\nstatetype=A\n' if k==0 else 'type=NotHitBy\ntrigger1=teamside=2 && time<225\nvalue=SCA\ntime=1\n')
+                b+=capo40(7010)+colpo40(7010,5,'A' if k==0 else 'MAFD')+'[State 7010, segna]\ntype=VarSet\ntrigger1=movehit && var(10)=0\nv=10\nvalue=time\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'+punto(1,40,'160+var(10)').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>60')
+                b=b.encode()
+            open(D41+f'/{nome}.{e}','wb').write(b)
+# Quarantunesima sonda, "protetto0-5": per quanti fotogrammi protegge. P2 lancia una volta sola, al fotogramma 200, NotHitBy (0-3) o HitOverride (4-5)
+# con time = 5, 1, -1, 12, 5, 1; il colpo di P1 parte al 205 (fotogramma 5 dello stato 7010). Riga 0 = 160 + fotogramma del colpo a segno.
+if __name__=='__main__':
+    for k,(tipo,tempo) in enumerate((('NotHitBy',5),('NotHitBy',1),('NotHitBy',-1),('NotHitBy',12),('HitOverride',5),('HitOverride',1))):
+        nome=f'protetto{k}'; D42=sys.argv[1]+'/'+nome; os.makedirs(D42,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[Statedef 7010]')]
+                q='value=SCA' if tipo=='NotHitBy' else 'attr=SCA,AA,AP,AT\nstateno=7020\nslot=0'
+                b+=f'[State 7000, protetto]\ntype={tipo}\ntrigger1=teamside=2 && time=200\n{q}\ntime={tempo}\n'
+                b+='[Statedef 7020]\ntype=S\nmovetype=I\nphysics=N\nanim=0\nctrl=0\n[State 7020, fermo]\ntype=Null\ntrigger1=1\n'
+                b+=capo40(7010)+f'[State 7010, colpo]\ntype=HitDef\ntrigger1=time>=1 && var(10)=0\nattr=S,HA\ndamage=1\npausetime=0,0\nground.hittime=12\nground.velocity=0,0\n'
+                b+='[State 7010, segna]\ntype=VarSet\ntrigger1=movehit && var(10)=0\nv=10\nvalue=time\n[State 7010, segna2]\ntype=VarSet\ntrigger1=time=55\nv=11\nvalue=(enemynear,stateno=7020)*30\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'+''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>60') for n in range(2))
+                b=b.encode()
+            open(D42+f'/{nome}.{e}','wb').write(b)

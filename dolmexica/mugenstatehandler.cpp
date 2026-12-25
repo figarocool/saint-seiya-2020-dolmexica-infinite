@@ -437,6 +437,7 @@ static void applyRegisteredStateMachineStateChange(RegisteredMugenStateMachine* 
 	int hitDefinitionsPersist = hasPrismFlag(newState->mFlags, MUGEN_STATE_PROPERTY_HIT_DEFINITION_PERSISTENCE) ? evaluateDreamAssignmentAndReturnAsInteger(&newState->mDoHitDefinitionsPersist, e->mPlayer) : 0;
 	if (!hitDefinitionsPersist) {
 		setHitDataInactive(e->mPlayer);
+		e->mPlayer->mHaLanciatoHitDef = 0;
 	}
 
 	if (hasPrismFlag(newState->mFlags, MUGEN_STATE_PROPERTY_CHANGING_ANIMATION)) {
