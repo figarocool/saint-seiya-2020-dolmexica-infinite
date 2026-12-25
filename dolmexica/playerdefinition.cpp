@@ -3397,21 +3397,42 @@ void changePlayerAnimation(DreamPlayer* p, int tNewAnimation)
 	changePlayerAnimationWithStartStep(p, tNewAnimation, 1);
 }
 
+static void setScalaAnimazione(DreamPlayer* p, const Vector2D& tScala) {
+	setMugenAnimationCoordinateSystemScale(p->mAnimationElement, tScala);
+	setMugenAnimationCoordinateSystemScale(p->mShadow.mAnimationElement, tScala);
+	setMugenAnimationCoordinateSystemScale(p->mReflection.mAnimationElement, tScala);
+}
+
+static Vector2D getScalaAnimazioneAltrui(DreamPlayer* p, DreamPlayer* tAltro) {
+	return (getPlayerCoordinateP(p) / float(getPlayerCoordinateP(tAltro))) * Vector2D(getPlayerScaleX(tAltro) / getPlayerScaleX(p), getPlayerScaleY(tAltro) / getPlayerScaleY(p));
+}
+
+// L'animazione chiesta non c'e': MUGEN passa lo stesso all'elenco nuovo, tenendo il posto nell'elenco e il tempo di quella di prima
+// (sonda "elenco"): Shiryu preso da Belzebu passa cosi' dalla sua 5002 alla 181 di Belzebu, la diciottesima di tutti e due.
+static void passaAlloStessoPosto(DreamPlayer* p, MugenAnimations* tElenco, const Vector2D& tScala) {
+	if (p->mActiveAnimations == tElenco) return;
+	p->mActiveAnimations = tElenco;
+	const auto animazione = getMugenAnimationAlPosto(tElenco, p->mAnimationElement->mAnimation->mPosto);
+	changeMugenAnimationTenendoIlTempo(p->mAnimationElement, animazione);
+	changeMugenAnimationTenendoIlTempo(p->mShadow.mAnimationElement, animazione);
+	changeMugenAnimationTenendoIlTempo(p->mReflection.mAnimationElement, animazione);
+	setScalaAnimazione(p, tScala);
+}
+
 void changePlayerAnimationWithStartStep(DreamPlayer* p, int tNewAnimation, int tStartStep)
 {
-	p->mActiveAnimations = &p->mHeader->mFiles.mAnimations;
 	if (!hasMugenAnimation(&p->mHeader->mFiles.mAnimations, tNewAnimation)) {
 		logWarningFormat("Unable to find animation %d for player %d %d. Ignoring.", tNewAnimation, p->mRootID, p->mID);
+		passaAlloStessoPosto(p, &p->mHeader->mFiles.mAnimations, Vector2D(1.0, 1.0));
 		return;
 	}
+	p->mActiveAnimations = &p->mHeader->mFiles.mAnimations;
 	MugenAnimation* newAnimation = getMugenAnimation(&p->mHeader->mFiles.mAnimations, tNewAnimation);
 	changeMugenAnimationWithStartStep(p->mAnimationElement, newAnimation, tStartStep);
 	changeMugenAnimationWithStartStep(p->mShadow.mAnimationElement, newAnimation, tStartStep);
 	changeMugenAnimationWithStartStep(p->mReflection.mAnimationElement, newAnimation, tStartStep);
 
-	setMugenAnimationCoordinateSystemScale(p->mAnimationElement, Vector2D(1.0, 1.0));
-	setMugenAnimationCoordinateSystemScale(p->mShadow.mAnimationElement, Vector2D(1.0, 1.0));
-	setMugenAnimationCoordinateSystemScale(p->mReflection.mAnimationElement, Vector2D(1.0, 1.0));
+	setScalaAnimazione(p, Vector2D(1.0, 1.0));
 }
 
 void changePlayerAnimationToPlayer2AnimationWithStartStep(DreamPlayer* p, int tNewAnimation, int tStartStep)
@@ -3422,20 +3443,18 @@ void changePlayerAnimationToPlayer2AnimationWithStartStep(DreamPlayer* p, int tN
 	}
 
 	DreamPlayer* otherPlayer = getPlayerOtherPlayer(p);
-	p->mActiveAnimations = &otherPlayer->mHeader->mFiles.mAnimations;
 	if (!hasMugenAnimation(&otherPlayer->mHeader->mFiles.mAnimations, tNewAnimation)) {
 		logWarningFormat("Unable to find animation %d for player %d %d from other player2. Ignoring.", tNewAnimation, p->mRootID, p->mID);
+		passaAlloStessoPosto(p, &otherPlayer->mHeader->mFiles.mAnimations, getScalaAnimazioneAltrui(p, otherPlayer));
 		return;
 	}
+	p->mActiveAnimations = &otherPlayer->mHeader->mFiles.mAnimations;
 	MugenAnimation* newAnimation = getMugenAnimation(&otherPlayer->mHeader->mFiles.mAnimations, tNewAnimation);
 	changeMugenAnimationWithStartStep(p->mAnimationElement, newAnimation, tStartStep);
 	changeMugenAnimationWithStartStep(p->mShadow.mAnimationElement, newAnimation, tStartStep);
 	changeMugenAnimationWithStartStep(p->mReflection.mAnimationElement, newAnimation, tStartStep);
 
-	const auto playerCoordinateSystemScale = (getPlayerCoordinateP(p) / float(getPlayerCoordinateP(otherPlayer))) * Vector2D(getPlayerScaleX(otherPlayer) / getPlayerScaleX(p), getPlayerScaleY(otherPlayer) / getPlayerScaleY(p));
-	setMugenAnimationCoordinateSystemScale(p->mAnimationElement, playerCoordinateSystemScale);
-	setMugenAnimationCoordinateSystemScale(p->mShadow.mAnimationElement, playerCoordinateSystemScale);
-	setMugenAnimationCoordinateSystemScale(p->mReflection.mAnimationElement, playerCoordinateSystemScale);
+	setScalaAnimazione(p, getScalaAnimazioneAltrui(p, otherPlayer));
 }
 
 void setPlayerAnimationFinishedCallback(DreamPlayer* p, void(*tFunc)(void *), void * tCaller)

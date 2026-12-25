@@ -49,12 +49,14 @@ typedef struct {
 	int mID;
 	int mLoopStart;
 	int mTotalDuration;
+	int mPosto; // a che posto e' scritta nel file, contando anche i doppioni
 	Vector mSteps;
 } MugenAnimation;
 
 typedef struct {
 	IntMap mAnimations;
-
+	IntMap mPosti; // le stesse animazioni, ma cercate per posto nel file
+	int mQuantiPosti;
 } MugenAnimations;
 
 MugenAnimations loadMugenAnimationFile(const std::string& tPath);
@@ -63,6 +65,7 @@ void unloadMugenAnimationFile(MugenAnimations* tAnimations);
 
 int hasMugenAnimation(MugenAnimations* tAnimations, int i);
 MugenAnimation* getMugenAnimation(MugenAnimations* tAnimations, int i);
+MugenAnimation* getMugenAnimationAlPosto(MugenAnimations* tAnimations, int tPosto);
 MugenAnimation* createOneFrameMugenAnimationForSprite(int tSpriteGroup, int tSpriteItem);
 void destroyMugenAnimation(MugenAnimation* tAnimation);
 

@@ -83,6 +83,7 @@ namespace prism {
 		ret->mSteps = new_vector();
 		ret->mID = tID;
 		ret->mTotalDuration = 0;
+		ret->mPosto = 0;
 		return ret;
 	}
 
@@ -469,9 +470,15 @@ namespace prism {
 		if (!isAnimationGroup(tGroup)) return;
 
 		int id = getAnimationID(tGroup);
-		if (int_map_contains(&tAnimations->mAnimations, id)) return;
+		const auto posto = tAnimations->mQuantiPosti++;
+		if (int_map_contains(&tAnimations->mAnimations, id)) { // un doppione non vale, ma il suo posto lo occupa (sonda "elenco")
+			int_map_push(&tAnimations->mPosti, posto, int_map_get(&tAnimations->mAnimations, id));
+			return;
+		}
 
 		MugenAnimation* anim = makeEmptyMugenAnimation(id);
+		anim->mPosto = posto;
+		int_map_push(&tAnimations->mPosti, posto, anim);
 		int_map_push_owned(&tAnimations->mAnimations, id, anim);
 		resetGlobalAnimationState();
 		resetSingleAnimationState();
@@ -504,6 +511,8 @@ namespace prism {
 	static MugenAnimations createEmptyMugenAnimationFile() {
 		MugenAnimations ret;
 		ret.mAnimations = new_int_map();
+		ret.mPosti = new_int_map();
+		ret.mQuantiPosti = 0;
 		int_map_push_owned(&ret.mAnimations, -1, createOneFrameMugenAnimationForSprite(-1, -1));
 		return ret;
 	}
@@ -546,6 +555,7 @@ namespace prism {
 	{
 		int_map_remove_predicate(&tAnimations->mAnimations, unloadSingleMugenAnimation, NULL);
 		delete_int_map(&tAnimations->mAnimations);
+		delete_int_map(&tAnimations->mPosti);
 	}
 
 	MugenAnimation* getMugenAnimation(MugenAnimations* tAnimations, int i)
@@ -557,6 +567,14 @@ namespace prism {
 		}
 
 		return (MugenAnimation*)int_map_get(&tAnimations->mAnimations, i);
+	}
+
+	// Oltre la fine dell'elenco si ripiega sulla prima (sonda "elenco3").
+	MugenAnimation* getMugenAnimationAlPosto(MugenAnimations* tAnimations, int tPosto)
+	{
+		if (!int_map_contains(&tAnimations->mPosti, tPosto)) tPosto = 0;
+		if (!int_map_contains(&tAnimations->mPosti, tPosto)) return getMugenAnimation(tAnimations, -1);
+		return (MugenAnimation*)int_map_get(&tAnimations->mPosti, tPosto);
 	}
 
 	MugenAnimation* createOneFrameMugenAnimationForSprite(int tSpriteGroup, int tSpriteItem)

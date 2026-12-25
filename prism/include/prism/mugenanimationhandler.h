@@ -224,6 +224,7 @@ void setMugenAnimationAnimationStepDuration(MugenAnimationHandlerElement* tEleme
 
 void changeMugenAnimation(MugenAnimationHandlerElement* tElement, MugenAnimation* tNewAnimation);
 void changeMugenAnimationWithStartStep(MugenAnimationHandlerElement* tElement, MugenAnimation* tNewAnimation, int tStartStep);
+void changeMugenAnimationTenendoIlTempo(MugenAnimationHandlerElement* tElement, MugenAnimation* tNewAnimation);
 
 int isStartingMugenAnimationElementWithID(MugenAnimationHandlerElement* tElement, int tStepID);
 int getTimeFromMugenAnimationElement(MugenAnimationHandlerElement* tElement, int tStep);

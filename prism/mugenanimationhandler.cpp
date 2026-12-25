@@ -802,6 +802,31 @@ void changeMugenAnimationWithStartStep(MugenAnimationHandlerElement* e, MugenAni
 	startNewAnimationWithStartStep(e, tStartStep);
 }
 
+// Cambia animazione senza ricominciare: l'elemento e' quello che tocca al tempo gia' passato (sonda "elenco").
+void changeMugenAnimationTenendoIlTempo(MugenAnimationHandlerElement* e, MugenAnimation* tNewAnimation)
+{
+	e->mAnimation = tNewAnimation;
+	const auto quanti = vector_size(&e->mAnimation->mSteps);
+	auto resto = std::max(0, int(e->mOverallTime) - 1);
+	auto elemento = 0;
+	while (elemento < quanti) {
+		const auto durata = ((MugenAnimationStep*)vector_get(&e->mAnimation->mSteps, elemento))->mDuration;
+		if (isMugenAnimationStepDurationInfinite(durata) || resto < durata) break;
+		resto -= durata;
+		elemento++;
+	}
+	if (elemento >= quanti) { // il tempo passato supera tutta l'animazione: si riparte dal giro
+		elemento = e->mAnimation->mLoopStart;
+		resto = 0;
+		e->mStep = elemento;
+		e->mOverallTime = getTimeWhenStepStarts(e, elemento);
+	}
+	e->mStep = elemento;
+	e->mStepTime = resto + 1;
+	updateStepSpriteAndSpriteValidity(e);
+	updateHitboxes(e);
+}
+
 int isStartingMugenAnimationElementWithID(MugenAnimationHandlerElement* e, int tStepID)
 {
 	if (e->mIsPaused) return 0;

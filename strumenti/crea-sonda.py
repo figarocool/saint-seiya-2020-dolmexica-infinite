@@ -3177,3 +3177,37 @@ if __name__=='__main__':
                 b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7011 && time>7') for n in range(3))
                 b=b.encode()
             open(D65+f'/{nome}.{e}','wb').write(b)
+# Sessantacinquesima sonda, "elenco0..9": ChangeAnim2 a un'animazione che chi attacca non ha, con due personaggi diversi (P2 usa <nome>-2.def, con un altro file .air).
+# P1 ha 58 animazioni comuni e poi 9100..9119, P2 le stesse 58 e poi 8000..8029. 0 di base (P2 e' nella 8005); 1 doppione nel file di P1 prima delle 9100; 2 doppione nel file di P2 prima delle 8000;
+# 3 P2 nella 8025 (oltre la fine dell'elenco di P1); 4 come 0 poi P2 torna nei suoi stati e chiede un'animazione che non c'e'; 5 l'animazione che manca e' scritta nello Statedef; 6 ChangeAnim (non 2) che manca;
+# 7 la 9105 ha un solo elemento; 8 p2stateno senza cambiare animazione; 9 come 4 ma ai suoi stati torna senza chiedere animazioni
+# Righe: animazione di P2 (9100+n: 160+4n, 8000+n: 220+2n, la 0: 310, altre 300) ai tempi 8, 20, 45 di P1; 160+8*elemento ai tempi 8, 10, 12, 14, 18, 28, 45
+if __name__=='__main__':
+    for k in range(10):
+        nome=f'elenco{k}'; D66=sys.argv[1]+'/'+nome; os.makedirs(D66,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def':
+                b=b.replace(b'volo0',nome.encode())
+                open(D66+f'/{nome}-2.def','wb').write(b.replace(f'{nome}.air'.encode(),f'{nome}-2.air'.encode()))
+            if e=='air':
+                doppia='[Begin Action 0]\nClsn2: 1\n Clsn2[0] = -10,-60,10,0\n0,0,0,0,-1\n\n'
+                def lista66(da,quante,elementi,durata): return ''.join(f'[Begin Action {da+n}]\n'+'Clsn2Default: 1\n Clsn2[0] = -10,-60,10,0\n'+f'0,0,0,0,{durata}\n'*elementi+'\n' for n in range(quante))
+                b=b.decode().rstrip()+'\n\n'
+                open(D66+f'/{nome}-2.air','w').write(b+(doppia if k==2 else '')+lista66(8000,30,4,10))
+                b=(b+(doppia if k==1 else '')+lista66(9100,20,1 if k==7 else 8,7)).encode()
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, via]')]
+                b+=f'[State 7000, parte]\ntype=ChangeAnim\ntrigger1=teamside=2 && time=184\nvalue={8025 if k==3 else 8005}\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010)+colpo40(7010,5,'MAFD')+'p2stateno=7018\n'
+                a='(enemynear,anim)'
+                b+=''.join(f'[State 7010, segna{n}]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=ifelse({a}>=9100 && {a}<9200,4*({a}-9100),ifelse({a}>=8000 && {a}<8100,60+2*({a}-8000),ifelse({a}=0,150,140)))\n' for n,t in enumerate((8,20,45)))
+                b+=''.join(f'[State 7010, segna{n}]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=8*(enemynear,animelemno(0))\n' for n,t in enumerate((8,10,12,14,18,28,45),3))
+                b+='[Statedef 7018]\ntype=S\nmovetype=H\nphysics=N\nvelset=0,0\nctrl=0\n'+('anim=9876\n' if k==5 else '')
+                if k not in (5,8): b+=f'[State 7018, anima]\ntype=ChangeAnim{"" if k==6 else 2}\ntrigger1=time=0\nvalue=9876\n'
+                b+=f'[State 7018, torna]\ntype=SelfState\ntrigger1=time={6 if k in (4,9) else 100}\nvalue=7017\n[Statedef 7017]\ntype=S\nmovetype=I\nphysics=N\nctrl=0\n'
+                b+=f'[State 7017, anima]\ntype=ChangeAnim\ntrigger1=time={0 if k==4 else 9999}\nvalue=9876\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>46') for n in range(10))
+                b=b.encode()
+            open(D66+f'/{nome}.{e}','wb').write(b)

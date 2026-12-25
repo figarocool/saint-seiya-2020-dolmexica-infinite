@@ -1,7 +1,7 @@
 #!/bin/bash
 # nostre.sh sonda... : rigioca solo il nostro sulle sonde gia' registrate (o.png) e dice se coincidono (scarto <=1.1)
 for n in "$@"; do cd /dev/shm/cdz-prove/$n/n 2>/dev/null || { echo "$n manca"; continue; }
-rm -f n.ppm; CDZ_FERMI=1 CDZ_LOTTA="$n/$n.def|$n/$n.def|stage-garde4.def" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy CDZ_VELOCE=1 CDZ_SEME=3 CDZ_COPIONE=c.txt timeout 40 /tmp/claude-1000/s/084981175825/scratchpad/bin/finale7 > log.txt 2>&1; [ -f n.ppm ] || { echo "$n SENZAFOTO $(ls /dev/shm/cdz-prove/mosse/$n 2>/dev/null | wc -l) $(grep -a -i "assert\|error\|unable\|not found" log.txt | tail -1 | cut -c1-120)"; continue; }
+q=$n; [ -f ../$n/$n-2.def ] && q=$n-2; rm -f n.ppm; CDZ_FERMI=1 CDZ_LOTTA="$n/$n.def|$n/$q.def|stage-garde4.def" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy CDZ_VELOCE=1 CDZ_SEME=3 CDZ_COPIONE=c.txt timeout 40 /tmp/claude-1000/s/084981175825/scratchpad/bin/finale7 > log.txt 2>&1; [ -f n.ppm ] || { echo "$n SENZAFOTO $(ls /dev/shm/cdz-prove/mosse/$n 2>/dev/null | wc -l) $(grep -a -i "assert\|error\|unable\|not found" log.txt | tail -1 | cut -c1-120)"; continue; }
 python3 - $n <<'Q'
 import sys;from PIL import Image;import numpy as np
 R=[]
