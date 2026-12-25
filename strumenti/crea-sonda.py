@@ -1208,3 +1208,157 @@ trigger1=1
 value=0
 '''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=!ishelper && teamside=1 && var(1)>{n}') for n in range(4))
     open(D21+'/legame.cns','w').write(c)
+# Ventunesima sonda, "mosso": quanto vale movehit nei fotogrammi dopo il colpo, e se un nuovo HitDef che manca il bersaglio lo azzera.
+# (pausetime, fotogramma dell'eventuale secondo HitDef a vuoto, fotogramma della lettura). Righe: 20 + 5 * movehit.
+MOSSO=[(0,0,1),(0,0,2),(0,0,6),(5,0,3),(5,0,12),(0,3,4),(0,3,8),(1,0,8),(0,-1,8),(0,-2,8)]
+if __name__=='__main__':
+    D22=sys.argv[1]+'/mosso'; os.makedirs(D22,exist_ok=True)
+    for e in ['sff','snd','cmd']: shutil.copy(D+f'/sonda.{e}',D22+f'/mosso.{e}')
+    shutil.copy(sys.argv[1]+'/legame/legame.air',D22+'/mosso.air')
+    open(D22+'/mosso.def','w').write(open(D+'/sonda.def').read().replace('sonda','mosso'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=time<20
+x=ifelse(teamside=1,-20,20)
+y=0
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=60 && var(1)<10
+value=7010+var(1)
+[Statedef 7100]
+type=S
+movetype=H
+physics=N
+anim=0
+velset=0,0
+[State 7100, fuori]
+type=SelfState
+trigger1=enemynear,stateno=7000
+value=7000
+'''
+    for k,(pausa,vuoto,leggi) in enumerate(MOSSO):
+        # vuoto > 0: secondo HitDef a vuoto; -1: il colpo si ripete ogni 3 fotogrammi fino al 6; -2: HitDef sempre acceso
+        quando={-1:'time%3=0 && time<=6',-2:'time<=6'}.get(vuoto,'time=0')
+        c+=f'''[Statedef {7010+k}]
+type=S
+movetype=A
+physics=N
+anim=7002
+ctrl=0
+velset=0,0
+[State {7010+k}, colpo]
+type=HitDef
+trigger1={quando}
+attr=S,NA
+hitflag=MAF
+damage=1,0
+pausetime={pausa},{pausa}
+p2stateno=7100
+'''+(f'''[State {7010+k}, a vuoto]
+type=HitDef
+trigger1=time={vuoto}
+attr=S,NA
+hitflag=A
+damage=1,0
+pausetime=0,0
+''' if vuoto>0 else '')+f'''[State {7010+k}, misura]
+type=VarSet
+trigger1=time={leggi}
+v={10+k}
+value=movehit
+[State {7010+k}, avanti]
+type=VarSet
+trigger1=time=40
+v=1
+value={k+1}
+[State {7010+k}, fine]
+type=ChangeState
+trigger1=time=40
+value=7000
+'''
+    c+='''[Statedef -2]
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+'''+''.join(punto(n+1,40+14*n,f'20+5*var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
+    open(D22+'/mosso.cns','w').write(c)
+# Ventiduesima sonda, "scossa": quota di P2 dopo un colpo che lo alza, con pausetime 0,N, e dopo colpi ripetuti ogni 3 fotogrammi (Jabu).
+# (scossa, fotogramma della lettura, colpi ripetuti). Righe: 20 + 2 * altezza.
+SCOSSA=[(0,6,0),(1,6,0),(2,6,0),(5,10,0),(0,14,1),(1,14,1),(2,14,1),(1,4,1),(1,5,1),(1,6,1)]
+if __name__=='__main__':
+    D23=sys.argv[1]+'/scossa'; os.makedirs(D23,exist_ok=True)
+    for e in ['sff','snd','cmd']: shutil.copy(D+f'/sonda.{e}',D23+f'/scossa.{e}')
+    shutil.copy(sys.argv[1]+'/legame/legame.air',D23+'/scossa.air')
+    open(D23+'/scossa.def','w').write(open(D+'/sonda.def').read().replace('sonda','scossa'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=time<30
+x=ifelse(teamside=1,-20,20)
+y=0
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=60 && var(1)<10
+value=7010+var(1)
+'''
+    for k,(pausa,leggi,ripeti) in enumerate(SCOSSA):
+        c+=f'''[Statedef {7010+k}]
+type=S
+movetype=A
+physics=N
+anim=7002
+ctrl=0
+velset=0,0
+[State {7010+k}, colpo]
+type=HitDef
+trigger1={'time%3=0 && time<=12' if ripeti else 'time=0'}
+attr=S,HA
+hitflag=MAF
+animtype=Hard
+damage=1,0
+pausetime=0,{pausa}
+ground.type=High
+ground.hittime=20
+ground.velocity=0,-5
+air.velocity=0,-3
+fall=1
+[State {7010+k}, misura]
+type=VarSet
+trigger1=time={leggi}
+v={10+k}
+value=floor(-2*p2dist y+0.5)
+[State {7010+k}, avanti]
+type=VarSet
+trigger1=time=100
+v=1
+value={k+1}
+[State {7010+k}, fine]
+type=ChangeState
+trigger1=time=160
+value=7000
+'''
+    c+='''[Statedef -2]
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+[State -2, su]
+type=SelfState
+trigger1=teamside=2 && stateno!=7000 && enemynear,stateno=7000 && enemynear,time=5
+value=7000
+'''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
+    open(D23+'/scossa.cns','w').write(c)

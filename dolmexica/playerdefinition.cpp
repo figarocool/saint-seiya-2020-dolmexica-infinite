@@ -1297,7 +1297,7 @@ static void updatePlayerHitShake(DreamPlayer* p) {
 	if (!p->mIsHitShakeActive) return;
 
 	p->mHitShakeNow++;
-	if (p->mHitShakeNow > p->mHitShakeDuration) {
+	if (p->mHitShakeNow >= p->mHitShakeDuration) { // esattamente N fotogrammi (sonda "scossa")
 		setPlayerHitShakeOver(p);
 	}
 }
