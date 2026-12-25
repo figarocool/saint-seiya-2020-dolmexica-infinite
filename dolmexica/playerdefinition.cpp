@@ -2114,6 +2114,9 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	const auto isAbbattutoInParata = isPlayerGuarding(p) && isPlayer(p) && getActiveHitDataGuardKill(p) && getVitaPrevista(p) > 0 && dannoParato >= getVitaPrevista(p);
 	if (isAbbattutoInParata) setPlayerUnguarding(p);
 
+	// Sdraiato ma sollevato dal pavimento vale come in aria (sonda "terra19").
+	if (getPlayerStateType(p) == MUGEN_STATE_TYPE_LYING && getPlayerPositionY(p, getPlayerCoordinateP(p)) < 0) setPlayerStateType(p, MUGEN_STATE_TYPE_AIR);
+
 	if (isPlayerGuarding(p)) {
 		setActiveHitDataVelocityX(p, getActiveHitDataGuardVelocity(p), getPlayerCoordinateP(p));
 		setActiveHitDataVelocityY(p, 0, getPlayerCoordinateP(p));
@@ -2123,6 +2126,16 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 		setActiveHitDataVelocityX(p, getActiveHitDataAirVelocityX(p), getPlayerCoordinateP(p));
 		setActiveHitDataVelocityY(p, getActiveHitDataAirVelocityY(p), getPlayerCoordinateP(p));
 		p->mIsFalling = getActiveHitDataAirFall(p);
+	}
+	else if (getPlayerStateType(p) == MUGEN_STATE_TYPE_LYING) {
+		// Chi e' a terra prende down.velocity, che se manca vale come air.velocity (sonda "terra").
+		setActiveHitDataVelocityX(p, getActiveHitDataDownVelocityX(p), getPlayerCoordinateP(p));
+		setActiveHitDataVelocityY(p, getActiveHitDataDownVelocityY(p), getPlayerCoordinateP(p));
+		p->mIsFalling = getActiveHitDataFall(p);
+		if (getActiveHitDataVelocityY(p) != 0) {
+			addPlayerPositionY(p, 15, 320); // alzato da terra parte 15 punti piu' in basso (sonda "terra")
+			if (!getActiveHitDataDownBounce(p)) setActiveHitDataFallYVelocity(p, 0, getPlayerCoordinateP(p)); // senza down.bounce ricade e non rimbalza
+		}
 	}
 	else {
 		setPlayerForceStand(p);
@@ -3691,8 +3704,11 @@ static int getPlayerHitOverDuration(DreamPlayer* p) {
 	if (isPlayerGuarding(p)) {
 		return getActiveHitDataGuardHitTime(p);
 	}
-	else if (getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR) {
-		return getActiveHitDataAirHitTime(p);
+	else if (getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR || getActiveHitDataVelocityY(p) != 0) {
+		return getActiveHitDataAirHitTime(p); // vale per ogni colpo che alza da terra (sonda "terra")
+	}
+	else if (getPlayerStateType(p) == MUGEN_STATE_TYPE_LYING) {
+		return getActiveHitDataDownHitTime(p);
 	}
 	else {
 		return getActiveHitDataGroundHitTime(p);
@@ -3741,8 +3757,9 @@ void setPlayerHitOver(DreamPlayer* p) {
 
 int getPlayerHitTime(DreamPlayer* p)
 {
-	if (!p->mIsHitShakeActive) return -1;
-	return p->mHitShakeDuration - p->mHitShakeNow;
+	// Fotogrammi che mancano alla fine del colpo; durante la scossa il conto e' fermo (sonda "terra").
+	if (p->mIsHitShakeActive) return getPlayerHitOverDuration(p);
+	return p->mIsHitOverWaitActive ? p->mHitOverDuration - p->mHitOverNow : -1;
 }
 
 float getPlayerHitVelocityX(DreamPlayer* p, int tCoordinateP)

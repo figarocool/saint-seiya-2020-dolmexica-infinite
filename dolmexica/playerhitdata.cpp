@@ -773,6 +773,30 @@ void setHitDataGuardVelocity(DreamPlayer* tPlayer, float tX)
 	e->mGuardVelocity = tX;
 }
 
+float getActiveHitDataDownVelocityX(DreamPlayer* tPlayer)
+{
+	assert(isGeneralPlayer(tPlayer));
+	return transformDreamCoordinates(tPlayer->mActiveHitData.mDownVelocity.x, getActiveHitDataCoordinateP(tPlayer), getPlayerCoordinateP(tPlayer));
+}
+
+float getActiveHitDataDownVelocityY(DreamPlayer* tPlayer)
+{
+	assert(isGeneralPlayer(tPlayer));
+	return transformDreamCoordinates(tPlayer->mActiveHitData.mDownVelocity.y, getActiveHitDataCoordinateP(tPlayer), getPlayerCoordinateP(tPlayer));
+}
+
+int getActiveHitDataDownBounce(DreamPlayer* tPlayer)
+{
+	assert(isGeneralPlayer(tPlayer));
+	return tPlayer->mActiveHitData.mDownDoesBounce;
+}
+
+int getActiveHitDataDownHitTime(DreamPlayer* tPlayer)
+{
+	assert(isGeneralPlayer(tPlayer));
+	return tPlayer->mActiveHitData.mDownHitTime;
+}
+
 float getActiveHitDataAirVelocityX(DreamPlayer* tPlayer)
 {
 	assert(isGeneralPlayer(tPlayer));

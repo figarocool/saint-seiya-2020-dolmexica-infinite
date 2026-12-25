@@ -3400,7 +3400,7 @@ static void handleHitDefinitionWithController(HitDefinitionController* e, DreamP
 	handleHelperSetOneIntegerElement(&e->mForceNoFall, tPlayer, tHelper, setHitDataForceNoFall, 0);
 
 	handleHelperSetTwoFloatElements(&e->mDownVelocity, tPlayer, tHelper, setHitDataDownVelocity, getHitDataAirVelocityX(tHelper), getHitDataAirVelocityY(tHelper));
-	handleHelperSetOneIntegerElement(&e->mDownHitTime, tPlayer, tHelper, setHitDataDownHitTime, 0);
+	handleHelperSetOneIntegerElement(&e->mDownHitTime, tPlayer, tHelper, setHitDataDownHitTime, 20);
 	handleHelperSetOneIntegerElement(&e->mDownBounce, tPlayer, tHelper, setHitDataDownBounce, 0);
 
 	handleHelperSetOneIntegerElement(&e->mHitID, tPlayer, tHelper, setHitDataHitID, 0);

@@ -1987,6 +1987,7 @@ static void updateControlCountdown() {
 	}
 	// Un fotogramma dopo i comandi, chi e' ancora nella posa dell'intro (Shiryu, Belsebu...) passa allo stato 0, come MUGEN (sonda "inizio2").
 	if (gFightUIData.mControl.mNow > gFightUIData.mControl.mControlReturnTime) {
+		for (int i : getPostiInCampo()) turnPlayerTowardsOtherPlayer(getRootPlayer(i)); // sonde "volta" e "svolta"
 		for (int i : getPostiInCampo()) changePlayerStateIfDifferent(getRootPlayer(i), 0);
 		gFightUIData.mControl.mIsCountingDownControl = 0;
 	}

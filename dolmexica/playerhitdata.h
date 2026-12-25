@@ -460,6 +460,10 @@ int getActiveHitDataForceNoFall(DreamPlayer* tPlayer);
 void setHitDataForceNoFall(DreamPlayer* tPlayer, int tForcePlayer2NotToFall);
 
 void setHitDataDownVelocity(DreamPlayer* tPlayer, float tX, float tY);
+float getActiveHitDataDownVelocityX(DreamPlayer* tPlayer);
+float getActiveHitDataDownVelocityY(DreamPlayer* tPlayer);
+int getActiveHitDataDownBounce(DreamPlayer* tPlayer);
+int getActiveHitDataDownHitTime(DreamPlayer* tPlayer);
 void setHitDataDownHitTime(DreamPlayer* tPlayer, int tHitTime);
 void setHitDataDownBounce(DreamPlayer* tPlayer, int tDoesBounce);
 

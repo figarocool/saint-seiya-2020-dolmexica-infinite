@@ -123,6 +123,13 @@ static int updateWaitAndCheckIfOver(GameLogicWait* tWait, int tDuration) {
 // Nell'originale la lotta (roundstate 2) e il cronometro partono con la scritta "Fight", non alla sua fine.
 static void startFight() {
 	gGameLogicData.mRoundStateNumber = ROUND_STATE_FIGHT;
+	// Dovunque li abbia lasciati l'entrata, i lottatori tornano fermi al posto di partenza (sonde "entra" e "svolta").
+	for (int i : getPostiInCampo()) {
+		const auto p = getRootPlayer(i);
+		resetPlayerPosition(p);
+		setPlayerVelocityX(p, 0, getPlayerCoordinateP(p));
+		setPlayerVelocityY(p, 0, getPlayerCoordinateP(p));
+	}
 	enableDreamTimer();
 	// Comandi e stato 0 arrivano ctrl.time fotogrammi dopo, insieme (sonda "inizio2"): vedi updateControlCountdown.
 }
