@@ -16,3 +16,4 @@ void setMugenTextInvisibleForOneFrame(int tID);
 
 void setMugenAnimationPaletteEffectForDuration(MugenAnimationHandlerElement* tElement, int tDuration, const Vector3D& tAddition, const Vector3D& tMultiplier, const Vector3D& tSineAmplitude, int tSinePeriod, int tInvertAll, float tColorFactor);
 void removeMugenAnimationPaletteEffectIfExists(MugenAnimationHandlerElement* tElement);
+void ereditaEffettoColore(MugenAnimationHandlerElement* tDa, MugenAnimationHandlerElement* tA);

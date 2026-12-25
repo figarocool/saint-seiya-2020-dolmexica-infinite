@@ -122,7 +122,9 @@ static void resetPaletteEffectsForAnimation(MugenAnimationHandlerElement* e) {
 }
 
 static void updateSinglePaletteForPaletteEffect(ActivePaletteElement& tElement) {
-	auto addition = tElement.mAddition + tElement.mSineAmplitude * std::sin(2 * (float)M_PI * (tElement.mNow / float(tElement.mSinePeriod)));
+	// Con periodo zero MUGEN non fa pulsare niente (sonda "lampo").
+	auto addition = tElement.mAddition;
+	if (tElement.mSinePeriod) addition = addition + tElement.mSineAmplitude * std::sin(2 * (float)M_PI * (tElement.mNow / float(tElement.mSinePeriod)));
 	setMugenAnimationColorOffset(tElement.mAnimationElement, addition.x, addition.y, addition.z);
 	setMugenAnimationColor(tElement.mAnimationElement, tElement.mMultiplier.x, tElement.mMultiplier.y, tElement.mMultiplier.z);
 	setMugenAnimationColorInverted(tElement.mAnimationElement, tElement.mInvertAll);
@@ -132,11 +134,11 @@ static void updateSinglePaletteForPaletteEffect(ActivePaletteElement& tElement) 
 static int updateSinglePaletteEffect(ActivePaletteElement& tElement) {
 	if (!isRegisteredMugenAnimation(tElement.mAnimationElement)) return 1;
 
+	tElement.mNow++;
 	if (tElement.mSineAmplitude.x || tElement.mSineAmplitude.y || tElement.mSineAmplitude.z) {
 		updateSinglePaletteForPaletteEffect(tElement);
 	}
 
-	tElement.mNow++;
 	if (tElement.mDuration != -1 && tElement.mNow >= tElement.mDuration) {
 		resetPaletteEffectsForAnimation(tElement.mAnimationElement);
 		return 1;
@@ -234,4 +236,15 @@ void removeMugenAnimationPaletteEffectIfExists(MugenAnimationHandlerElement * tE
 		resetPaletteEffectsForAnimation(tElement);
 		gMugenAnimationUtilityData.mActivePaletteElements.erase(tElement);
 	}
+}
+
+// Chi nasce senza "ownpal" durante un PalFX del padrone ne prende il colore, allo stesso punto dell'onda (sonda "lampo").
+void ereditaEffettoColore(MugenAnimationHandlerElement* tDa, MugenAnimationHandlerElement* tA)
+{
+	const auto it = gMugenAnimationUtilityData.mActivePaletteElements.find(tDa);
+	if (it == gMugenAnimationUtilityData.mActivePaletteElements.end()) return;
+	auto copia = it->second;
+	copia.mAnimationElement = tA;
+	gMugenAnimationUtilityData.mActivePaletteElements[tA] = copia;
+	updateSinglePaletteForPaletteEffect(copia);
 }

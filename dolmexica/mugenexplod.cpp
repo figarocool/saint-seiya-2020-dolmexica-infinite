@@ -512,6 +512,8 @@ void finalizeExplod(int tID)
 		setMugenAnimationBlendType(e->mAnimationElement, e->mTransparencyType == EXPLOD_TRANSPARENCY_TYPE_ADD_ALPHA ? BLEND_TYPE_ADDITION : BLEND_TYPE_NORMAL);
 	}
 
+	if (!e->mUsesOwnPalette) ereditaEffettoColore(e->mPlayer->mAnimationElement, e->mAnimationElement);
+
 	updateExplodShadowColorAndVisibility(e);
 	setMugenAnimationTransparency(e->mShadowAnimationElement, getDreamStageShadowTransparency() * isDrawingShadowsConfig());
 

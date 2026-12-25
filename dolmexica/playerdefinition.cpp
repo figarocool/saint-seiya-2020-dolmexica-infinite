@@ -3996,6 +3996,7 @@ int getPlayerProjectileGuarded(DreamPlayer* p, int tID)
 void setPlayerHasOwnPalette(DreamPlayer* p, int tHasOwnPalette)
 {
 	p->mHasOwnPalette = tHasOwnPalette;
+	if (!tHasOwnPalette && p->mParent && p->mParent != p) ereditaEffettoColore(p->mParent->mAnimationElement, p->mAnimationElement);
 }
 
 typedef struct {
