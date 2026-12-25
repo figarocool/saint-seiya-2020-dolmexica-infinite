@@ -2890,9 +2890,10 @@ if __name__=='__main__':
 # Cinquantaquattresima sonda, "presa0..3": come "altrui", ma il primo colpo e' un proiettile con p1stateno e p2stateno (Aiacos, stato 10000), e il secondo un HitDef nello stato di arrivo.
 # 0 secondo colpo dopo 20 fotogrammi; 1 dopo 120; 2 come 0 senza hitflag scritto e juggle=2; 3 come 0 ma P1 e' accovacciato (type=C); 4 primo colpo HitDef con p1stateno e p2stateno; 5 proiettile col solo p2stateno (P1 va da solo in 7019);
 # 6 proiettile col solo p1stateno; 7 come 0 ma P2 nello stato altrui passa a movetype=I dopo 60; 8 come 0 ma dopo 60 P2 torna nei suoi stati restando H;
-# 9 come 0 ma il secondo attacco e' un proiettile; 10 come 0 ma dopo 60 P1 torna libero e il secondo HitDef parte da uno stato nuovo. P2 torna nei suoi stati dopo 180. Riga: 160+tempo del colpo-riferimento
+# 9 come 0 ma il secondo attacco e' un proiettile; 10 come 0 ma dopo 60 P1 torna libero e il secondo HitDef parte da uno stato nuovo. P2 torna nei suoi stati dopo 180. Righe: 160+tempo del colpo-riferimento; 160+stato di P2/50 dieci fotogrammi dopo il secondo colpo (preso = 140, colpito = 100);
+# 160+20*(vita persa da P2 allo stesso momento). 11 come 9 ma il secondo proiettile ha a sua volta p2stateno=7018
 if __name__=='__main__':
-    for k in range(11):
+    for k in range(12):
         nome=f'presa{k}'; D55=sys.argv[1]+'/'+nome; os.makedirs(D55,exist_ok=True)
         for e in ['sff','snd','cmd','air','def','cns']:
             b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
@@ -2906,10 +2907,82 @@ if __name__=='__main__':
                 if k==6: b=b.replace('p2stateno=7018\n','')
                 c=capo40(7019,'juggle=2\n' if k==2 else '')+colpo40(7019,t,'MAFD'); c=c.replace('type=S','type=C',1) if k==3 else c
                 b+=c.replace('hitflag=MAFD\n','') if k==2 else c
-                if k==9: b=b.replace('[State 7019, colpo]\ntype=HitDef\n','[State 7019, colpo]\ntype=Projectile\nprojid=6\nprojanim=7102\nprojhits=1\nprojremovetime=300\n')
+                if k in (9,11): b=b.replace('[State 7019, colpo]\ntype=HitDef\n','[State 7019, colpo]\ntype=Projectile\nprojid=6\nprojanim=7102\nprojhits=1\nprojremovetime=300\n')
                 if k==10: b=b.replace('trigger1=time=20\n','trigger1=time=80\n').replace('p1stateno=7019\n','')+'[State 7010, segue]\ntype=ChangeState\ntrigger1=time=30\nvalue=7019\n'
-                b+=f'[State 7019, segna]\ntype=VarSet\ntrigger1=time>{t} && {"projhittime(6)>=0" if k==9 else "movehit"} && var(10)=0\nv=10\nvalue=time-{t}\n'
+                b+=f'[State 7019, segna]\ntype=VarSet\ntrigger1=time>{t} && {"projhit6 = 1" if k in (9,11) else "movehit"} && var(10)=0\nv=10\nvalue=time-{t}\n'
+                if k==11: b=b.replace('projremovetime=300\n','projremovetime=300\np2stateno=7018\n')
+                b+=f'[State 7019, stato]\ntype=VarSet\ntrigger1=time={(80 if k==10 else t)+10}\nv=11\nvalue=(enemynear,stateno)/50\n[State 7019, vita]\ntype=VarSet\ntrigger1=time={(80 if k==10 else t)+10}\nv=12\nvalue=20*((enemynear,lifemax)-(enemynear,life))\n'
                 b+='[Statedef 7018]\ntype=S\nmovetype=H\nphysics=N\nvelset=0,0\nctrl=0\n'+('[State 7018, tipo]\ntype=StateTypeSet\ntrigger1=time=60\nmovetype=I\n' if k==7 else '')+'[State 7018, torna]\ntype=SelfState\ntrigger1=time=180\nvalue=7000\n'+('[State 7018, torna2]\ntype=SelfState\ntrigger1=time=60\nvalue=7016\n[Statedef 7016]\ntype=S\nmovetype=H\nphysics=N\nanim=7012\nvelset=0,0\n[State 7016, torna]\ntype=ChangeState\ntrigger1=time=100\nvalue=7000\n' if k==8 else '')+'[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
-                b+=punto(1,40,'160+var(10)').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7019 && time>150')
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7019 && time>150') for n in range(3))
                 b=b.encode()
             open(D55+f'/{nome}.{e}','wb').write(b)
+# Cinquantacinquesima sonda, "doppio0..2": due o piu' aiutanti con lo stesso numero, quale prende helper(id)? A nasce a 100, B a 110, C a 140; si legge a 150 il loro tempo (A 50, B 40, C 10).
+# 0 A muore a 130 (C ne prende il posto?); 1 nessuno muore; 2 come 0 ma B e' figlio di un altro aiutante. Righe: 160+tempo di helper(7015); 160+20*numhelper(7015); 160+tempo letto da B con helper(7015)
+if __name__=='__main__':
+    for k in range(3):
+        nome=f'doppio{k}'; D56=sys.argv[1]+'/'+nome; os.makedirs(D56,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, via]')]
+                b+='[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && roundstate=2 && time=200\nvalue=7010\n'
+                def nasce(t,s,i): return f'[State 7000, nasce]\ntype=Helper\ntrigger1=teamside=1 && roundstate=2 && !ishelper && time={t}\nstateno={s}\nid={i}\nname="a"\npos=0,0\n'
+                b+=nasce(100,7020,7015)+(nasce(105,7021,8000) if k==2 else nasce(110,7015,7015))+nasce(140,7015,7015)
+                b+=set49(7000,10,'teamside=1 && roundstate=2 && time=150','helper(7015),time')+set49(7000,11,'teamside=1 && roundstate=2 && time=150','20*numhelper(7015)')
+                b+='[Statedef 7015]\ntype=A\nmovetype=I\nphysics=N\nanim=0\n[State 7015, legge]\ntype=ParentVarSet\ntrigger1=time=40 && parent,time=150 && !(parent,ishelper)\nv=12\nvalue=helper(7015),time\n'
+                b+='[Statedef 7020]\ntype=A\nmovetype=I\nphysics=N\nanim=0\n'+('[State 7020, muore]\ntype=DestroySelf\ntrigger1=time=30\n' if k!=1 else '[State 7020, fermo]\ntype=Null\ntrigger1=1\n')
+                b+='[Statedef 7021]\ntype=A\nmovetype=I\nphysics=N\nanim=0\n[State 7021, figlio]\ntype=Helper\ntrigger1=time=5\nstateno=7015\nid=7015\nname="b"\npos=0,0\n'
+                b+=capo40(7010)+'[State 7010, fermo]\ntype=Null\ntrigger1=1\n[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && !ishelper && stateno=7010 && time>50') for n in range(3))
+                b=b.encode()
+            open(D56+f'/{nome}.{e}','wb').write(b)
+# Cinquantaseiesima sonda, "finito0..2": un proiettile che ha finito il suo tempo colpisce ancora mentre mostra projremanim? P2 non e' colpibile per i primi 20 fotogrammi del proiettile.
+# 0 projremovetime 200 (di paragone: colpisce appena puo'); 1 projremovetime 10 e projremanim lunga con riquadro di colpo; 2 come 1 ma projhits=5; 3 come 1 senza scrivere projremanim; 4 come 1 ma P2 e' sdraiato (type=L, hitflag con D);
+# 5 come 3 senza scrivere nemmeno projhitanim. Righe: 160+vita persa*20; 160+stato di P2/50
+if __name__=='__main__':
+    for k in range(6):
+        nome=f'finito{k}'; D57=sys.argv[1]+'/'+nome; os.makedirs(D57,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='air':
+                b=b.decode('latin-1'); m=re.search(r'\[Begin Action 7102\][^\[]*(?:\[\d+\][^\[]*)*',b,re.I).group(0).rstrip().split('\n')
+                # la stessa animazione, ma lunga 60 fotogrammi invece che infinita
+                r=m[-1].split(','); r[4]='60'; b=(b.rstrip()+'\n'+'\n'.join(m[:-1]+[','.join(r)]).replace('7102','7103')+'\n').encode('latin-1')
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, via]')]
+                b+='[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n[State 7000, intocca]\ntype=NotHitBy\ntrigger1=teamside=2 && (enemynear,stateno=7010) && (enemynear,time<25)\nvalue=SCA\ntime=1\n'
+                b+=capo40(7010)+f'[State 7010, lancia]\ntype=Projectile\ntrigger1=time=5\nprojid=5\nprojanim=7103\nprojremanim=7103\nprojhitanim=7103\nprojhits={5 if k==2 else 1}\nprojremovetime={10 if k else 200}\ndamage=1\nhitflag=MAFD\nattr=S,NA\npausetime=0,0\nground.velocity=0,0\n'
+                if k in (3,5): b=b.replace('projremanim=7103\n','')
+                if k==5: b=b.replace('projhitanim=7103\n','')
+                if k==4: b=b.replace('hitflag=MAFD\nattr=S,NA','hitflag=MADP\nattr=S,SP'); b=b.replace('[State 7000, intocca]','[State 7000, sdraia]\ntype=ChangeState\ntrigger1=teamside=2 && (enemynear,stateno=7010) && (enemynear,time=15)\nvalue=7024\n[State 7000, intocca]').replace('(enemynear,time<25)\nvalue=SCA\ntime=1','(enemynear,time<25)\nvalue=SCA\ntime=10')
+                b+='[State 7010, vita]\ntype=VarSet\ntrigger1=time=45\nv=10\nvalue=20*((enemynear,lifemax)-(enemynear,life))\n[State 7010, stato]\ntype=VarSet\ntrigger1=time=32\nv=11\nvalue=(enemynear,stateno)/50\n'+'[Statedef 7024]\ntype=L\nmovetype=H\nphysics=N\nanim=0\nctrl=0\n[State 7024, fermo]\ntype=Null\ntrigger1=1\n'+'[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>50') for n in range(2))
+                b=b.encode()
+            open(D57+f'/{nome}.{e}','wb').write(b)
+# Cinquantasettesima sonda, "caduto0..5": un proiettile (hitflag MADP) colpisce chi e' a terra? P1 abbatte P2 con un HitDef che fa cadere, poi lancia il proiettile. 0 P2 vivo, lancio quando e' in 5110;
+# 1 P2 morto, in 5110/5150; 2 P2 vivo, proiettile gia' presente quando tocca terra (lanciato in 5050 ma colpibile solo da 5100); 3 come 2 ma morto; 4 morto e ancora in aria (5050); 5 come 1 ma un HitDef al posto del proiettile;
+# 6 come 2 con hitflag MAFP; 7 come 2 con MAFDP; 8 come 0 con MAFDP; 9 come 0 con MAFP; 10 come 2 con F e senza A (MDFP)
+# Righe: 160+20*(colpi del secondo attacco a segno); 160+stato di P2/50 al momento del colpo
+if __name__=='__main__':
+    segni58={6:"MAFP",7:"MAFDP",8:"MAFDP",9:"MAFP",10:"MDFP"}
+    for k in range(11):
+        nome=f'caduto{k}'; D58=sys.argv[1]+'/'+nome; os.makedirs(D58,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, via]')]; morto=k in (1,3,4,5)
+                b+='[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010)+f'[State 7010, abbatte]\ntype=HitDef\ntrigger1=time=5\nattr=S,NA\nhitflag=MAFD\ndamage={2000 if morto else 1}\npausetime=0,0\nground.velocity=0,-6\nair.velocity=0,-6\nground.type=high\nair.type=high\nfall=1\nfall.recover=0\nair.fall=1\nyaccel=.4\n'
+                quando={0:'(enemynear,stateno=5110)',1:'(enemynear,stateno=[5110,5150])',2:'(enemynear,stateno=5100)',3:'(enemynear,stateno=5100)',4:'(enemynear,stateno=5050) && (enemynear,vel y>0)',5:'(enemynear,stateno=[5110,5150])'}.get(k,'(enemynear,stateno=5110)' if k in (8,9) else '(enemynear,stateno=5100)')
+                b+=f'[State 7010, conta]\ntype=VarAdd\ntrigger1=time>10 && var(20)=0 && {quando}\nv=20\nvalue=1\n'
+                b+=(f'[State 7010, lancia]\ntype=Projectile\ntrigger1=var(20)=1 && var(21)=0\nprojid=5\nprojanim=7102\nprojhits=1\nprojremovetime=60\n' if k!=5 else '[State 7010, colpo2]\ntype=HitDef\ntrigger1=var(20)=1 && var(21)=0\n')+f'attr=S,SP\nhitflag={segni58.get(k,"MADP")}\ndamage=1\npausetime=0,0\nair.juggle=1\nground.velocity=-1,0\n'
+                b+='[State 7010, lanciato]\ntype=VarSet\ntrigger1=var(20)=1\nv=21\nvalue=1\n'
+                segno='projhit5 = 1' if k!=5 else 'movehit = 1 && var(21) && (enemynear,stateno=[5080,5081])'
+                b+=f'[State 7010, segna]\ntype=VarSet\ntrigger1=var(21) && {segno} && var(10)=0\nv=10\nvalue=20\n[State 7010, stato]\ntype=VarSet\ntrigger1=var(21) && {segno} && var(11)=0\nv=11\nvalue=(enemynear,stateno)/50\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n[State -2, dura]\ntype=AssertSpecial\ntrigger1=1\nflag=roundnotover\nignorehitpause=1\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>150') for n in range(2))
+                b=b.encode()
+            open(D58+f'/{nome}.{e}','wb').write(b)

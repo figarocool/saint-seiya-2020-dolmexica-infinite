@@ -1694,7 +1694,7 @@ static void setPlayerHitStatesPlayer(DreamPlayer* p, DreamPlayer* tOtherPlayer, 
 	else {
 		changePlayerState(p, getActiveHitDataPlayer2StateNumber(p));
 	}
-	// Come MUGEN (sonda "presa"): chi va in p2stateno per un proiettile non si puo' colpire finche' resta in movetype = H.
+	// Come MUGEN (sonda "presa"): chi va in p2stateno per un proiettile non si puo' colpire con un HitDef finche' resta in movetype = H; un altro proiettile lo colpisce.
 	// Se lo ha preso un colpo normale invece si'.
 	p->mIsPresoDaProiettile = getActiveHitDataPlayer2StateNumber(p) != -1 && isPlayerProjectile(tOtherPlayer) && getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_BEING_HIT;
 }
@@ -1866,6 +1866,8 @@ static int checkPlayerHitFlagsAndReturnIfHittable(DreamPlayer* tPlayer, const ch
 			return flags & uint32_t(HitFlagFlags::AIR);
 		}
 	case MUGEN_STATE_TYPE_LYING:
+		// Chi tocca terra mentre e' ancora "in caduta" vuole sia la D sia la F (sonda "caduto"): i raggi di Aiacos (MADP) non lo ricolpiscono.
+		if (isPlayerFalling(tPlayer) && !(flags & uint32_t(HitFlagFlags::FALL))) return 0;
 		return flags & uint32_t(HitFlagFlags::LYING);
 	default:
 		logWarningFormat("Unrecognized player type %d. Defaulting to unhittable for flags %s.", type, tFlags);
@@ -2464,12 +2466,12 @@ void playerHitCB(void* tData, void* tHitData, int /*tOtherCollisionList*/)
 {
 	DreamPlayer* p = (DreamPlayer*)tData;
 	if (p->mIsDestroyed) return;
-	if (p->mIsPresoDaProiettile) return;
 
 	PlayerHitData* receivedHitData = (PlayerHitData*)tHitData;
 	DreamPlayer* otherPlayer = getReceivedHitDataPlayer(receivedHitData);
 
 	if (!isValidPlayerOrProjectile(otherPlayer)) return;
+	if (p->mIsPresoDaProiettile && !isPlayerProjectile(otherPlayer)) return;
 	if (!isValidAffectTeam(p, otherPlayer)) return;
 	if (isPlayerProjectile(p) && (!isPlayerProjectile(otherPlayer) || !isPlayerStateMachineValid(p))) return;
 	if (isPlayerProjectile(otherPlayer) && (!canProjectileHit(otherPlayer) || !isPlayerStateMachineValid(otherPlayer))) return;
@@ -3934,7 +3936,8 @@ static void findHelperByIDCB(void* tCaller, void* tData) {
 	PlayerHelperFindCaller* caller = (PlayerHelperFindCaller*)tCaller;
 	DreamPlayer* helper = (DreamPlayer*)tData;
 
-	if (helper->mID == caller->mSearchID) {
+	// Con piu' aiutanti dello stesso numero vale quello nel posto piu' basso (sonda "doppio").
+	if (helper->mID == caller->mSearchID && (!caller->mFoundHelper || helper->mPostoAiutante < caller->mFoundHelper->mPostoAiutante)) {
 		caller->mFoundHelper = helper;
 	}
 
@@ -4828,12 +4831,23 @@ int isPostoPerProiettile(DreamPlayer* p) {
 	return int_map_size(&p->mRoot->mProjectiles) < PROIETTILI_MASSIMI;
 }
 
+// Come MUGEN: un aiutante nuovo occupa il primo posto lasciato libero (sonda "doppio0").
+static int getPrimoPostoAiutante() {
+	for (int posto = 0;; posto++) {
+		auto isLibero = true;
+		for (const auto& coppia : gPlayerDefinition.mHelperStore) isLibero &= coppia.second.mIsProjectile || coppia.second.mPostoAiutante != posto;
+		if (isLibero) return posto;
+	}
+}
+
 DreamPlayer * clonePlayerAsHelper(DreamPlayer* p)
 {
+	const auto posto = getPrimoPostoAiutante();
 	int helperIDInStore = stl_int_map_get_id();
 	DreamPlayer* helper = &gPlayerDefinition.mHelperStore[helperIDInStore];
 	*helper = *p;
 	helper->mHelperIDInStore = helperIDInStore;
+	helper->mPostoAiutante = posto;
 
 	resetHelperState(helper);
 	setPlayerExternalDependencies(helper);

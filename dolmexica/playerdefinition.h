@@ -133,6 +133,7 @@ struct DreamPlayer {
 	int mHelperIDInParent;
 	int mHelperIDInRoot;
 	int mHelperIDInStore;
+	int mPostoAiutante = 0; // posto occupato fra gli aiutanti: ognuno prende il primo libero
 
 	IntMap mProjectiles; // contains DreamPlayer
 	int mHasLastContactProjectile;
@@ -171,7 +172,7 @@ struct DreamPlayer {
 	int mMoveGuarded;
 	int mLastHitGuarded;
 	int mIsAlive;
-	int mIsPresoDaProiettile = 0; // un proiettile con p2stateno lo ha preso: finche' e' sotto colpo nessuno lo puo' toccare
+	int mIsPresoDaProiettile = 0; // un proiettile con p2stateno lo ha preso: finche' e' sotto colpo i colpi normali non lo toccano (i proiettili si')
 	FaceDirection mFaceDirection;
 
 	int mNoWalkFlag;
