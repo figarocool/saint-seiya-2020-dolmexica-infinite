@@ -795,6 +795,10 @@ static void updateAutoTurn(DreamPlayer* p) {
 
 	if (getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR) return;
 
+	// Come MUGEN, ci si gira da soli solo da fermi, accovacciati, camminando o atterrando: negli altri stati decide il personaggio.
+	const auto stato = getPlayerState(p);
+	if (stato != 0 && stato != 11 && stato != 20 && stato != 52) return;
+
 	turnPlayerTowardsOtherPlayer(p);
 }
 

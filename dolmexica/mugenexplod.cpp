@@ -319,11 +319,33 @@ static Position2D getFinalExplodPositionFromPositionType(DreamExplodPositionType
 
 }
 
+// Come MUGEN 1.1 (misurato con la sonda "effetti"): senza "space", gli effetti agganciati ai bordi vivono sullo schermo
+// e lo zoom della telecamera non li tocca.
+static int isExplodAlBordo(Explod* e) {
+	return e->mSpace == EXPLOD_SPACE_NONE && (e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_LEFT || e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_RIGHT
+		|| e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_FRONT || e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_BACK);
+}
+
+// Solo "back" si specchia quando il personaggio guarda a sinistra; "front" cambia bordo ma non verso.
+static int isExplodSpecchiato(Explod* e) {
+	return e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_BACK && !getPlayerIsFacingRight(e->mPlayer);
+}
+
+static Position2D getPosizioneExplodAlBordo(Explod* e) {
+	const auto larghezza = float(getDreamMugenStageHandlerCameraCoordinateP());
+	const auto isVersoDestra = getPlayerIsFacingRight(e->mPlayer);
+	if (e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_LEFT) return e->mPosition;
+	if (e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_RIGHT) return Vector2D(larghezza, 0) + e->mPosition;
+	if (e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_FRONT) return Vector2D(isVersoDestra ? larghezza : 0, 0) + e->mPosition;
+	return isVersoDestra ? e->mPosition : Vector2D(larghezza - e->mPosition.x, e->mPosition.y);
+}
+
 static Position getExplodPosition(Explod* e) {
 	Position2D p;
 	switch (e->mSpace) {
 	case EXPLOD_SPACE_NONE:
-		p = getDreamStageCoordinateSystemOffset(getDreamMugenStageHandlerCameraCoordinateP()) + getFinalExplodPositionFromPositionType(e->mPositionType, e->mPosition, e->mPlayer);
+		if (isExplodAlBordo(e)) p = getPosizioneExplodAlBordo(e);
+		else p = getDreamStageCoordinateSystemOffset(getDreamMugenStageHandlerCameraCoordinateP()) + getFinalExplodPositionFromPositionType(e->mPositionType, e->mPosition, e->mPlayer);
 		break;
 	case EXPLOD_SPACE_STAGE:
 		p = getDreamStageCoordinateSystemOffset(getDreamMugenStageHandlerCameraCoordinateP()) + getFinalExplodPositionFromPositionType(EXPLOD_POSITION_TYPE_NONE, e->mPosition, e->mPlayer);
@@ -365,7 +387,7 @@ static void updateExplodSpaceFinalization(Explod* e) {
 			isFacingRight = getPlayerIsFacingRight(getPlayerOtherPlayer(e->mPlayer));
 		}
 		else {
-			isFacingRight = 1;
+			isFacingRight = !isExplodSpecchiato(e);
 		}
 		if (!isFacingRight) {
 			e->mVelocity.x = -e->mVelocity.x;
@@ -382,7 +404,7 @@ static void updateExplodSpaceFinalization(Explod* e) {
 }
 
 static void updateExplodSpaceCamera(Explod* e) {
-	if (e->mSpace != EXPLOD_SPACE_SCREEN) {
+	if (e->mSpace != EXPLOD_SPACE_SCREEN && !isExplodAlBordo(e)) {
 		setMugenAnimationCameraPositionReference(e->mAnimationElement, getDreamMugenStageHandlerCameraPositionReference());
 		setMugenAnimationCameraEffectPositionReference(e->mAnimationElement, getDreamMugenStageHandlerCameraEffectPositionReference());
 		setMugenAnimationCameraScaleReference(e->mAnimationElement, getDreamMugenStageHandlerCameraZoomReference());
@@ -1178,13 +1200,6 @@ static void updateActiveExplodPhysics(Explod* e) {
 	addAccelerationToHandledPhysics(e->mPhysicsElement, e->mAcceleration);
 }
 
-static void updateStaticExplodPosition(Explod* e) {
-	if (e->mSpace == EXPLOD_SPACE_NONE && (e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_RIGHT || e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_LEFT)) {
-		const auto p = getExplodPosition(e);
-		setMugenAnimationPosition(e->mAnimationElement, p);
-	}
-}
-
 static void setSingleExplodSpeed(Explod* e, float tSpeed);
 
 static int updateActiveExplodSuperPauseStopAndReturnIfStopped(Explod* e) {
@@ -1226,7 +1241,6 @@ static int updateSingleExplod(void* tCaller, Explod& tData) {
 	int updateAmount = (int)e->mTimeDilatationNow;
 	e->mTimeDilatationNow -= updateAmount;
 	while (updateAmount--) {
-		updateStaticExplodPosition(e);
 		if (isPlayerHitPaused(e->mPlayer)) return 0;
 
 		if (updateActiveExplodSuperPauseStopAndReturnIfStopped(e)) return 0;

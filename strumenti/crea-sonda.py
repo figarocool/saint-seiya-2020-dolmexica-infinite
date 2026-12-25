@@ -508,3 +508,40 @@ value=(1000-(enemynear,life))/10
     c+=''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && stateno=7000 && var(1)>{n}') for n in (8,9))
     open(D9+'/pause.air','a').write('\n[Begin Action 7100]\nClsn1: 1\n Clsn1[0] = 0,-60,120,0\nClsn2: 1\n Clsn2[0] = -10,-60,10,0\n0,0,0,0,-1\n')
     open(D9+'/pause.cns','w').write(c)
+# Decima sonda, "effetti": con lo zoom allargato P1 mostra effetti agganciati a left, right, front e back (quattro colori),
+# in fasi di 180 fotogrammi: 0 senza "space", 1 space=stage, 2 space=screen, 3 p1/p2 senza space, 4 come la 0 ma con P1 girato.
+if __name__=='__main__':
+    D10=sys.argv[1]+'/effetti'; os.makedirs(D10,exist_ok=True)
+    for e in ['sff','snd','cmd']: shutil.copy(D+f'/sonda.{e}',D10+f'/effetti.{e}')
+    open(D10+'/effetti.air','w').write(open(D+'/sonda.air').read()+''.join(f'\n[Begin Action {7001+n}]\n{g},{i},0,0,-1\n' for n,(g,i) in enumerate([(1,0),(0,0),(2,0),(2,1)]) if n))
+    open(D10+'/effetti.def','w').write(open(D+'/sonda.def').read().replace('sonda','effetti'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, fase]
+type=VarSet
+trigger1=1
+v=1
+value=time/180
+[State 7000, limiti]
+type=ScreenBound
+trigger1=1
+value=0
+movecamera=1,1
+[State 7000, posto]
+type=PosSet
+trigger1=1
+x=ifelse(teamside=1,-240,240)-camerapos x
+[State 7000, gira]
+type=Turn
+trigger1=teamside=1 && time=180*4
+'''
+    for f,(posti,spazio) in enumerate([(['left','right','front','back'],''),(['left','right','front','back'],'stage'),(['left','right','front','back'],'screen'),(['p1','p2'],''),(['left','right','front','back'],'')]):
+        for n,p in enumerate(posti):
+            x={'left':60,'right':-60,'front':-30,'back':30,'p1':20,'p2':20}[p]; y={'left':60,'right':60,'front':110,'back':110,'p1':-60,'p2':-60}[p]
+            c+=f'[State 7000, effetto]\ntype=Explod\ntrigger1=teamside=1 && time={180*f}+2\nanim={7001+n}\nid={7300+n}\npostype={p}\npos={x},{y}\nremovetime=170\nbindtime=-1\nsprpriority=5\nownpal=1\n'+(f'space={spazio}\n' if spazio else '')+('scale=4,4\n' if n==0 else '')
+    open(D10+'/effetti.cns','w').write(c)
