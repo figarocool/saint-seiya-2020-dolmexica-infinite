@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <map>
 #include <math.h>
-#include <stdlib.h>
 #include <string>
 #include <string.h>
 #include <vector>
@@ -45,7 +44,6 @@ namespace prism {
 		GLuint mTexture;
 		int mPalette; // -1 = texture a colori pieni
 		int mSottrai;
-		float mLarghezza = 0, mAltezza = 0; // misure dell'immagine, 0 = niente contorni lisci
 		Vertice mVertici[4];
 	};
 
@@ -73,11 +71,7 @@ namespace prism {
 		std::vector<Vector2D> mPianiScuri; // piani (da, a) che ora vanno scuriti
 		Vector3D mTintaScura = Vector3D(1, 1, 1);
 		int mFotogramma = 0;
-		int mLiscio = 0; // contorni lisci sui personaggi (F10 su PC)
-		GLint mPostoMisura = -1, mPostoLiscio = -1;
 	} gDisegno;
-
-	void cambiaContorniLisci() { gDisegno.mLiscio = !gDisegno.mLiscio; }
 
 	static const int MASSIMO_FIGURE_GRUPPO = 1024;
 
@@ -114,54 +108,9 @@ namespace prism {
 		"#version 120\n"
 		"uniform sampler2D Immagine; uniform sampler2D Palette;\n"
 		"varying vec2 uv; varying vec4 colore; varying vec4 aggiunta; varying vec4 opzioni;\n"
-		// Contorni lisci: ogni punto dello sprite guarda i vicini e, dove passa un bordo obliquo,
-		// taglia l'angolo in diagonale invece di lasciare lo scalino (metodo xBR).
-		"uniform vec2 Misura; uniform float Liscio;\n"
-		"vec4 punto(vec2 p) {\n"
-		"	p += 0.5;\n"
-		"	if (p.x < 0.0 || p.y < 0.0 || p.x > Misura.x || p.y > Misura.y) return vec4(0.0);\n"
-		"	vec4 c = texture2D(Palette, vec2((texture2D(Immagine, p / Misura).a * 255.0 + 0.5) / 256.0, 0.5));\n"
-		"	return vec4(c.rgb * c.a, c.a);\n"
-		"}\n"
-		"float dist(vec4 a, vec4 b) {\n"
-		"	vec4 d = a - b;\n"
-		"	return abs(dot(d.rgb, vec3(0.299, 0.587, 0.114))) * 3.0 + abs(dot(d.rgb, vec3(-0.169, -0.331, 0.5))) + abs(dot(d.rgb, vec3(0.5, -0.419, -0.081))) + abs(d.a) * 2.0;\n"
-		"}\n"
-		"bool diversi(vec4 a, vec4 b) { return dist(a, b) > 0.06; }\n"
-		"vec4 liscia() {\n"
-		"	vec2 posto = uv * Misura, base = floor(posto), dentro = posto - base - 0.5;\n"
-		"	float largo = clamp(max(fwidth(posto.x), fwidth(posto.y)), 0.05, 1.0) * 0.6;\n"
-		"	vec4 E = punto(base), esito = E;\n"
-		"	for (int i = 0; i < 4; i++) {\n"
-		"		vec2 x = i == 0 ? vec2(1, 0) : i == 1 ? vec2(0, 1) : i == 2 ? vec2(-1, 0) : vec2(0, -1);\n"
-		"		vec2 y = vec2(-x.y, x.x);\n"
-		"		vec2 q = vec2(dot(dentro, x), dot(dentro, y)) + 0.5;\n"
-		"		if (q.x + 2.0 * q.y < 1.6 && 2.0 * q.x + q.y < 1.6) continue;\n"
-		"		vec4 F = punto(base + x), H = punto(base + y);\n"
-		"		if (!diversi(E, F) || !diversi(E, H)) continue;\n"
-		"		vec4 B = punto(base - y), D = punto(base - x), C = punto(base + x - y), G = punto(base - x + y), I = punto(base + x + y);\n"
-		"		vec4 F4 = punto(base + 2.0 * x), I4 = punto(base + 2.0 * x + y), H5 = punto(base + 2.0 * y), I5 = punto(base + x + 2.0 * y);\n"
-		"		float lungo = dist(E, C) + dist(E, G) + dist(I, H5) + dist(I, F4) + 4.0 * dist(H, F);\n"
-		"		float contro = dist(H, D) + dist(H, I5) + dist(F, I4) + dist(F, B) + 4.0 * dist(E, I);\n"
-		"		if (lungo >= contro) continue;\n"
-		"		bool vale = (diversi(F, B) && diversi(F, C)) || (diversi(H, D) && diversi(H, G)) || !diversi(E, G) || !diversi(E, C)\n"
-		"			|| (!diversi(E, I) && ((diversi(F, F4) && diversi(F, I4)) || (diversi(H, H5) && diversi(H, I5))));\n"
-		"		if (!vale) continue;\n"
-		"		float ke = dist(F, G), ki = dist(H, C);\n"
-		"		float taglio = q.x + q.y - 1.5;\n"
-		"		if (2.0 * ke <= ki && diversi(E, G) && diversi(D, G)) taglio = max(taglio, 0.5 * q.x + q.y - 1.0);\n"
-		"		if (2.0 * ki <= ke && diversi(E, C) && diversi(B, C)) taglio = max(taglio, q.x + 0.5 * q.y - 1.0);\n"
-		"		esito = mix(esito, dist(E, F) <= dist(E, H) ? F : H, smoothstep(-largo, largo, taglio));\n"
-		"	}\n"
-		"	return esito.a > 0.0 ? vec4(esito.rgb / esito.a, esito.a) : vec4(0.0);\n"
-		"}\n"
 		"void main() {\n"
-		"	vec4 t;\n"
-		"	if (Liscio > 0.5) t = liscia();\n"
-		"	else {\n"
-		"		t = texture2D(Immagine, uv);\n"
-		"		if (opzioni.x > 0.5) t = texture2D(Palette, vec2((t.a * 255.0 + 0.5) / 256.0, 0.5));\n"
-		"	}\n"
+		"	vec4 t = texture2D(Immagine, uv);\n"
+		"	if (opzioni.x > 0.5) t = texture2D(Palette, vec2((t.a * 255.0 + 0.5) / 256.0, 0.5));\n"
 		"	t.rgb = mix(vec3(t.r * 0.3 + t.g * 0.45 + t.b * 0.25), t.rgb, opzioni.w);\n"
 		"	if (opzioni.z > 0.5) t.rgb = vec3(1.0) - t.rgb;\n"
 		"	vec4 c = opzioni.y > 0.5 ? vec4(colore.rgb, colore.a * t.a) : colore * vec4(aggiunta.rgb + t.rgb, t.a);\n"
@@ -204,11 +153,6 @@ namespace prism {
 		glUseProgram(p);
 		glUniform1i(glGetUniformLocation(p, "Immagine"), 0);
 		glUniform1i(glGetUniformLocation(p, "Palette"), 1);
-#ifndef VITA
-		gDisegno.mPostoMisura = glGetUniformLocation(p, "Misura");
-		gDisegno.mPostoLiscio = glGetUniformLocation(p, "Liscio");
-		if (getenv("CDZ_HD")) gDisegno.mLiscio = 1;
-#endif
 	}
 
 	void initDrawing() {
@@ -226,14 +170,12 @@ namespace prism {
 	// Le texture si eliminano a inizio fotogramma: quelle ancora in elenco devono poter essere disegnate.
 	void eliminaTextureGL(unsigned int tID) { gDisegno.mDaEliminare.push_back(tID); }
 
-	static void aggiungiFigura(GLuint tTexture, int tPalette, const Position2D* tAngoli, float u1, float v1, float u2, float v2, float tZ, float tLarghezza = 0, float tAltezza = 0) {
+	static void aggiungiFigura(GLuint tTexture, int tPalette, const Position2D* tAngoli, float u1, float v1, float u2, float v2, float tZ) {
 		const auto& s = gDisegno.mStato;
 		Figura f;
 		f.mZ = tZ;
 		f.mTexture = tTexture;
 		f.mPalette = tPalette;
-		// le prime quattro tavolozze sono dei lottatori: livello e barre restano come sono
-		if (gDisegno.mLiscio && tPalette >= 0 && tPalette < 4) { f.mLarghezza = tLarghezza; f.mAltezza = tAltezza; }
 		f.mSottrai = s.mFusione == BLEND_TYPE_SUBTRACTION;
 		float fusione = -1;
 		if (s.mFusione == BLEND_TYPE_ONE) fusione = -2;
@@ -263,7 +205,7 @@ namespace prism {
 		const Position2D angoli[4] = { tTopLeft.xy(), tTopRight.xy(), tBottomRight.xy(), tBottomLeft.xy() };
 		aggiungiFigura(usaImmagine(((GLTextureData*)tTexture.mTexture->mData)->mTexture), tTexture.mHasPalette ? tTexture.mPaletteID : -1, angoli,
 			(r.topLeft.x + (dritto ? 0 : 1)) / w, (r.topLeft.y + (inPiedi ? 0 : 1)) / h,
-			(r.bottomRight.x + (dritto ? 1 : 0)) / w, (r.bottomRight.y + (inPiedi ? 1 : 0)) / h, float(tTopLeft.z), w, h);
+			(r.bottomRight.x + (dritto ? 1 : 0)) / w, (r.bottomRight.y + (inPiedi ? 1 : 0)) / h, float(tTopLeft.z));
 	}
 
 	void drawSprite(const TextureData& tTexture, const Position& p, const PrismRectangle& r) {
@@ -294,10 +236,6 @@ namespace prism {
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, f.mTexture);
 		glBlendEquation(f.mSottrai ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD);
-#ifndef VITA
-		glUniform1f(gDisegno.mPostoLiscio, f.mLarghezza > 0 ? 1.0f : 0.0f);
-		if (f.mLarghezza > 0) glUniform2f(gDisegno.mPostoMisura, f.mLarghezza, f.mAltezza);
-#endif
 		const Vertice* base = &gDisegno.mVertici[tInizio * 4];
 		const int misure[] = { 2, 2, 4, 4, 4 };
 		int posto = 0;

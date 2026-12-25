@@ -9,8 +9,6 @@
 	F(PFNGLCREATESHADERPROC, glCreateShader) F(PFNGLENABLEVERTEXATTRIBARRAYPROC, glEnableVertexAttribArray) \
 	F(PFNGLGETSHADERINFOLOGPROC, glGetShaderInfoLog) F(PFNGLGETSHADERIVPROC, glGetShaderiv) F(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation) \
 	F(PFNGLLINKPROGRAMPROC, glLinkProgram) F(PFNGLSHADERSOURCEPROC, glShaderSource) F(PFNGLUNIFORM1IPROC, glUniform1i) \
-	F(PFNGLUNIFORM1FPROC, glUniform1f) \
-	F(PFNGLUNIFORM2FPROC, glUniform2f) \
 	F(PFNGLUSEPROGRAMPROC, glUseProgram) F(PFNGLVERTEXATTRIBPOINTERPROC, glVertexAttribPointer)
 
 #define DICHIARA_GL(tipo, nome) extern tipo caricata_##nome;
@@ -30,8 +28,6 @@ FUNZIONI_GL(DICHIARA_GL)
 #define glLinkProgram caricata_glLinkProgram
 #define glShaderSource caricata_glShaderSource
 #define glUniform1i caricata_glUniform1i
-#define glUniform1f caricata_glUniform1f
-#define glUniform2f caricata_glUniform2f
 #define glUseProgram caricata_glUseProgram
 #define glVertexAttribPointer caricata_glVertexAttribPointer
 
