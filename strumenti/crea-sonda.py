@@ -1100,3 +1100,111 @@ v=20
 value=0
 '''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
     open(D20+f'/{nome}.cns','w').write(c)
+# Ventesima sonda, "legame": TargetBind e BindToRoot mentre chi e' legato sta fermo per una pausa e P1 si muove.
+# Righe: 0 = distanza dopo 20 passi in pausa (30 = lo segue); 1 = legame da 10 scaduto durante la pausa? (50 = si'); 2 = come 0 ma aiutante;
+# 3 = legame da 1 rinnovato fino all'ultimo, poi P1 si allontana in pausa.
+if __name__=='__main__':
+    D21=sys.argv[1]+'/legame'; os.makedirs(D21,exist_ok=True)
+    for e in ['sff','snd','air','cmd']: shutil.copy(D+f'/sonda.{e}',D21+f'/legame.{e}')
+    a=open(D21+'/legame.air').read(); open(D21+'/legame.air','w').write(a+'\n[Begin Action 7002]\nClsn2: 1\n Clsn2[0] = -10,-60,10,0\nClsn1: 1\n Clsn1[0] = -60,-60,60,0\n0,0,0,0,-1\n')
+    open(D21+'/legame.def','w').write(open(D+'/sonda.def').read().replace('sonda','legame'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=time<20
+x=ifelse(teamside=1,-20,20)
+y=0
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=60 && var(1)<4
+value=7010+var(1)
+[Statedef 7100]
+type=S
+movetype=H
+physics=N
+anim=0
+velset=0,0
+[State 7100, fuori]
+type=SelfState
+trigger1=enemynear,stateno=7000
+value=7000
+[Statedef 7200]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+[State 7200, lega]
+type=BindToRoot
+trigger1=time=1
+time=100
+pos=30,0
+[State 7200, via]
+type=DestroySelf
+trigger1=root,stateno=7000
+'''
+    prove=[('time=5',60,'time>=6 && time<26',26,-2),('time=5',10,'time>=40 && time<60',60,-1),(None,0,'time>=6 && time<26',26,-2),('time<=6',1,'time>=7 && time<27',27,-2)]
+    for k,(quando,durata,corre,misura,passo) in enumerate(prove):
+        c+=f'''[Statedef {7010+k}]
+type=S
+movetype=A
+physics=N
+anim=7002
+ctrl=0
+velset=0,0
+'''+(f'''[State {7010+k}, colpo]
+type=HitDef
+trigger1=time=0
+attr=S,NA
+hitflag=MAF
+damage=1,0
+pausetime=0,0
+p2stateno=7100
+[State {7010+k}, lega]
+type=TargetBind
+trigger1={quando} && numtarget
+time={durata}
+pos=30,0
+''' if quando else f'''[State {7010+k}, aiuto]
+type=Helper
+trigger1=time=0
+stateno=7200
+id=1
+pos=30,0
+''')+f'''[State {7010+k}, pausa]
+type=Pause
+trigger1=time=6
+time=30
+movetime=30
+[State {7010+k}, corre]
+type=PosAdd
+trigger1={corre}
+x={passo}
+[State {7010+k}, misura]
+type=VarSet
+trigger1=time={misura}
+v={10+k}
+value=floor({'p2dist x' if quando else 'helper(1),pos x-pos x'}+0.5)
+[State {7010+k}, avanti]
+type=VarSet
+trigger1=time=80
+v=1
+value={k+1}
+[State {7010+k}, fine]
+type=ChangeState
+trigger1=time=80
+value=7000
+'''
+    c+='''[Statedef -2]
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+'''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=!ishelper && teamside=1 && var(1)>{n}') for n in range(4))
+    open(D21+'/legame.cns','w').write(c)

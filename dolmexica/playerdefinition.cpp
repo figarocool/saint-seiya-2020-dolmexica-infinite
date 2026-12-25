@@ -375,6 +375,7 @@ static void resetHelperState(DreamPlayer* p) {
 	p->mIsBound = 0;
 	p->mBoundNow = 0;
 	p->mBoundDuration = 0;
+	p->mIsBoundDaChiTiene = 0;
 	p->mBoundFaceSet = 0;
 	p->mBoundOffsetCameraSpace = Position2D(0, 0);
 	p->mBoundPositionType = PLAYER_BIND_POSITION_TYPE_AXIS;
@@ -896,7 +897,9 @@ static void removePlayerBindingInternal(DreamPlayer* tPlayer) {
 
 static void updateBinding(DreamPlayer* p) {
 	if (!p->mIsBound) return;
-	if (isPlayerPaused(p)) return;
+	const auto tempo = p->mIsBoundDaChiTiene && isPlayer(p->mBoundTarget) ? p->mBoundTarget : p; // sonda "legame"
+	if (isPlayerPaused(tempo)) return;
+	if (tempo != p && isDreamAnyPauseActive() && getPlayerSpeed(tempo) == 0) return;
 
 	p->mBoundNow++;
 	if (!isPlayer(p->mBoundTarget) || p->mBoundNow >= p->mBoundDuration) {
@@ -1395,6 +1398,7 @@ static int updateSinglePlayer(DreamPlayer* p) {
 		updatePlayerAirJuggle(p);
 		updatePlayerDisplayedCombo(p);
 		updatePush(p);
+		if (isPlayerHelper(p) && p->mIsBound && !p->mIsBoundDaChiTiene && isPlayer(p->mBoundTarget)) updateBindingPosition(p); // segue anche i PosAdd di questo fotogramma
 		updateStageBorderPost(p);
 		updateKOFlags(p);
 		updateTransparencyFlag(p);
@@ -1493,6 +1497,7 @@ static void updateCameraFollowingFlags(DreamPlayer* p) {
 static int updateSinglePlayerPreStateMachine(DreamPlayer* p) {
 	setProfilingSectionMarkerCurrentFunction();
 
+	if (p->mIsBoundDaChiTiene) updateBinding(p); // prima dei colpi: lo stato in cui il colpo manda puo' gia' spostare chi era tenuto (Spartan)
 	updatePlayerRisveglioInPausa(p);
 	if (isDreamAnyPauseActive() && getPlayerSpeed(p) == 0 && !p->mIsDestroyed) updatePlayerReceivedHits(p); // chi e' fermo puo' comunque essere colpito
 	p->mTimeDilatationNow += p->mTimeDilatation;
@@ -1525,7 +1530,7 @@ static int updateSinglePlayerPreStateMachine(DreamPlayer* p) {
 		updatePositionFreeze(p);
 		updateGettingUp(p);
 		updateFall(p);
-		updateBinding(p);
+		if (!p->mIsBoundDaChiTiene) updateBinding(p);
 	}
 
 	list_remove_predicate(&p->mHelpers, updateSinglePlayerPreStateMachineCB, NULL);
@@ -3184,7 +3189,7 @@ void multiplyPlayerVelocityY(DreamPlayer* p, float y)
 
 void addPlayerVelocityX(DreamPlayer* p, float x, int tCoordinateP)
 {
-	if (isPlayerPaused(p)) return;
+	if (isPlayerHitPaused(p)) return; // chi viene colpito mentre e' fermo per una Pause esegue comunque il primo istante del nuovo stato
 
 	Velocity* vel = getHandledPhysicsVelocityReference(p->mPhysicsElement);
 	float fx = transformDreamCoordinates(x, tCoordinateP, getDreamMugenStageHandlerCameraCoordinateP());
@@ -3194,7 +3199,7 @@ void addPlayerVelocityX(DreamPlayer* p, float x, int tCoordinateP)
 
 void addPlayerVelocityY(DreamPlayer* p, float y, int tCoordinateP)
 {
-	if (isPlayerPaused(p)) return;
+	if (isPlayerHitPaused(p)) return; // chi viene colpito mentre e' fermo per una Pause esegue comunque il primo istante del nuovo stato
 
 	Velocity* vel = getHandledPhysicsVelocityReference(p->mPhysicsElement);
 	vel->y += transformDreamCoordinates(y, tCoordinateP, getDreamMugenStageHandlerCameraCoordinateP());
@@ -3220,7 +3225,7 @@ void setPlayerPositionY(DreamPlayer* p, float y, int tCoordinateP)
 
 void addPlayerPositionX(DreamPlayer* p, float x, int tCoordinateP)
 {
-	if (isPlayerPaused(p)) return;
+	if (isPlayerHitPaused(p)) return; // chi viene colpito mentre e' fermo per una Pause esegue comunque il primo istante del nuovo stato
 
 	Position* pos = getHandledPhysicsPositionReference(p->mPhysicsElement);
 	float fx = transformDreamCoordinates(x, tCoordinateP, getDreamMugenStageHandlerCameraCoordinateP());
@@ -3230,7 +3235,7 @@ void addPlayerPositionX(DreamPlayer* p, float x, int tCoordinateP)
 
 void addPlayerPositionY(DreamPlayer* p, float y, int tCoordinateP)
 {
-	if (isPlayerPaused(p)) return;
+	if (isPlayerHitPaused(p)) return; // chi viene colpito mentre e' fermo per una Pause esegue comunque il primo istante del nuovo stato
 
 	Position* pos = getHandledPhysicsPositionReference(p->mPhysicsElement);
 	pos->y += transformDreamCoordinates(y, tCoordinateP, getDreamMugenStageHandlerCameraCoordinateP());;
@@ -4978,6 +4983,7 @@ static void bindHelperToPlayer(DreamPlayer* tHelper, DreamPlayer* tBind, int tTi
 	tHelper->mIsBound = 1;
 	tHelper->mBoundNow = 0;
 	tHelper->mBoundDuration = tTime;
+	tHelper->mIsBoundDaChiTiene = 0;
 	tHelper->mBoundFaceSet = tFacing;
 	tHelper->mBoundOffsetCameraSpace = tOffsetCameraSpace;
 	tHelper->mBoundPositionType = tType;
@@ -5033,6 +5039,7 @@ void bindPlayerTargetToPlayer(DreamPlayer* p, int tTime, const Vector2D& tOffset
 		if (!isPlayer(targetPair.second)) continue;
 		if (tID == -1 || tID == targetPair.first) {
 			bindHelperToPlayer(targetPair.second, p, tTime + 1, 0, offsetCameraSpace, PLAYER_BIND_POSITION_TYPE_AXIS);
+			targetPair.second->mIsBoundDaChiTiene = 1;
 		}
 	}
 }

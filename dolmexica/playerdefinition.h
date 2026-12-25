@@ -247,6 +247,7 @@ struct DreamPlayer {
 	int mIsBound;
 	int mBoundNow;
 	int mBoundDuration;
+	int mIsBoundDaChiTiene; // TargetBind: il tempo del legame e' quello di chi tiene, anche se chi e' tenuto e' fermo per una pausa
 	int mBoundFaceSet;
 	Position2D mBoundOffsetCameraSpace;
 	DreamPlayerBindPositionType mBoundPositionType;
