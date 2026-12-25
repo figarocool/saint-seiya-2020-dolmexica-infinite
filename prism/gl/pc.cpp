@@ -5,6 +5,12 @@
 //   Esc = indietro, F11 o Alt+Invio = schermo intero. I joystick si riconoscono da soli, anche collegati a gioco aperto.
 // CDZ_COPIONE=file fa giocare da solo (vedi copione.cpp).
 // CDZ_VELOCE=1 toglie l'attesa dei 60 fotogrammi al secondo.
+#include <signal.h>
+#ifdef __linux__
+#include <execinfo.h>
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 #include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -82,7 +88,24 @@ namespace prism {
 	}
 
 	// I dati stanno nella cartella "assets" accanto al programma, da qualunque cartella lo si avvii.
+	// Se il gioco si ferma di colpo, salva in errore.txt gli ultimi messaggi e la catena delle chiamate.
+	static void arrestoImprovviso(int tSegnale) {
+		signal(tSegnale, SIG_DFL);
+		salvaUltimiMessaggi("errore.txt");
+#ifdef __linux__
+		const int f = open("errore.txt", O_WRONLY | O_CREAT | O_APPEND, 0644);
+		if (f >= 0) {
+			void* chiamate[64];
+			dprintf(f, "Arresto improvviso, segnale %d\n", tSegnale);
+			backtrace_symbols_fd(chiamate, backtrace(chiamate, 64), f);
+			close(f);
+		}
+#endif
+		raise(tSegnale);
+	}
+
 	void initSystem() {
+		for (int segnale : { SIGSEGV, SIGFPE, SIGILL }) signal(segnale, arrestoImprovviso);
 #ifdef SDL_MAIN_HANDLED
 		SDL_SetMainReady();
 #endif
