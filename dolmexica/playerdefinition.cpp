@@ -3713,7 +3713,9 @@ int isPlayerHitPaused(DreamPlayer* p)
 }
 
 static void pausePlayer(DreamPlayer* p) {
-	if (isPlayerPaused(p)) return;
+	// La SuperPause ferma gia' con la velocita' zero: qui conta solo la pausa del colpo, altrimenti chi la finisce
+	// durante una SuperPause resta bloccato in aria per sempre.
+	if (isPlayerHitPaused(p)) return;
 
 	pauseHandledPhysics(p->mPhysicsElement);
 	pauseMugenAnimation(p->mAnimationElement);
@@ -3730,7 +3732,7 @@ static void forceUnpausePlayer(DreamPlayer* p) {
 }
 
 static void unpausePlayer(DreamPlayer* p) {
-	if (isPlayerPaused(p)) return;
+	if (isPlayerHitPaused(p)) return;
 	forceUnpausePlayer(p);
 }
 
