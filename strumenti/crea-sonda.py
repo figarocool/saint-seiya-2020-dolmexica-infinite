@@ -2726,3 +2726,68 @@ if __name__=='__main__':
             b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>150 && !ishelper') for n in range(6))
             b=b.encode()
         open(D46+f'/{nome}.{e}','wb').write(b)
+# Quarantaseiesima sonda, "rimbalzo0-3": quanto durano le fasi di una caduta. Righe (160 + fotogrammi, ultimo time visto + 1): 0 stato 5030, 1 5050, 2 5100, 3 5101, 4 5110, 5 5120, 6 5020.
+# 0: velocita' -3,-8; 1: 0,-4; 2: come la 0 ma con fall.yvelocity=-7; 3: colpito gia' in aria (-3,-6)
+if __name__=='__main__':
+    for k in range(4):
+        nome=f'rimbalzo{k}'; D47=sys.argv[1]+'/'+nome; os.makedirs(D47,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[Statedef 7010]')]
+                vel=['-3,-8','0,-4','-3,-8','-3,-6'][k]
+                if k==3: b+='[State 7000, aria]\ntype=StateTypeSet\ntrigger1=teamside=2 && time=190\nstatetype=A\n[State 7000, su]\ntype=PosSet\ntrigger1=teamside=2 && time>=190\ny=-20\n'
+                b+=capo40(7010)+f'[State 7010, colpo]\ntype=HitDef\ntrigger1=time=2\nattr=S,HA\ndamage=1\npausetime=0,8\nfall=1\nfall.recover=0\nground.type=low\nground.hittime=20\nground.slidetime=10\nground.velocity={vel}\nair.velocity={vel}\n'+('fall.yvelocity=-7\n' if k==2 else '')
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                for n,s in enumerate((5030,5050,5100,5101,5110,5120,5020)): b+=f'[State -2, conta]\ntype=VarSet\ntrigger1=teamside=1 && stateno=7010 && (enemynear,stateno={s})\nv={10+n}\nvalue=(enemynear,time)+1\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>250') for n in range(7))
+                b=b.encode()
+            open(D47+f'/{nome}.{e}','wb').write(b)
+# Quarantasettesima sonda, "letture": cosa legge un lottatore del tempo dell'altro nello stesso fotogramma (160 + 10 per ogni fotogramma di differenza, letto meno proprio).
+# 0 P1 legge P2 da -2; 1 P2 legge P1 da -2; 2 P1 legge P2 dallo stato; 3 P2 legge P1 dallo stato; 4/5 come 0/1 con AnimElemTime(1); 6 il padre legge il tempo dell'aiutante; 7 l'aiutante legge quello del padre;
+# 8/9 come 6/7 con AnimElemTime(1)
+if __name__=='__main__':
+    nome='letture'; D48=sys.argv[1]+'/'+nome; os.makedirs(D48,exist_ok=True)
+    for e in ['sff','snd','cmd','air','def','cns']:
+        b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+        if e=='def': b=b.replace(b'volo0',nome.encode())
+        if e=='cns':
+            b=b.decode(); b=b[:b.index('[State 7000, via]')]
+            def leggi48(s,v,lato,cond,val): return f'[State {s}, legge]\ntype=VarSet\ntrigger1=teamside={lato} && ({cond})\nv={v}\nvalue=10*({val})\n'
+            c='stateno=7000 && time=150 && !ishelper'
+            b+=leggi48(7000,12,1,c,'(enemynear,time)-time')+leggi48(7000,13,2,c,'(enemynear,time)-time')
+            b+='[State 7000, aiuto]\ntype=Helper\ntrigger1=teamside=1 && time=100\nstateno=7015\nid=7015\nname="a"\npos=0,0\n'
+            b+='[Statedef 7015]\ntype=A\nmovetype=I\nphysics=N\nanim=0\n[State 7015, ora]\ntype=VarSet\ntrigger1=time=0\nv=1\nvalue=parent,AnimElemTime(1)\n'
+            b+='[State 7015, scrive]\ntype=ParentVarSet\ntrigger1=time=30\nv=17\nvalue=10*((parent,time)-time-100)\n[State 7015, scrive]\ntype=ParentVarSet\ntrigger1=time=30\nv=19\nvalue=10*((parent,AnimElemTime(1))-AnimElemTime(1)-var(1))\n'
+            b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+            b+=leggi48(-2,10,1,c,'(enemynear,time)-time')+leggi48(-2,11,2,c,'(enemynear,time)-time')+leggi48(-2,14,1,c,'(enemynear,AnimElemTime(1))-AnimElemTime(1)')+leggi48(-2,15,2,c,'(enemynear,AnimElemTime(1))-AnimElemTime(1)')
+            b+=leggi48(-2,16,1,c,'(helper(7015),time)-50')+leggi48(-2,18,1,c,'(helper(7015),AnimElemTime(1))-50')
+            b+=''.join(punto(n+1,40+14*n,f'160+{"enemynear," if n in (1,3,5) else ""}var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && !ishelper && stateno=7000 && time>200') for n in range(10))
+            b=b.encode()
+        open(D48+f'/{nome}.{e}','wb').write(b)
+# Quarantottesima sonda, "letture2": 0 P2 legge il tempo di P1 nello stesso fotogramma in cui P1 ha cambiato stato (160+20+10*tempo); 1 il fotogramma dopo; 2 P1 legge P2 appena cambiato (il fotogramma dopo il cambio);
+# 3 l'aiutante esiste ancora? (160+20*numhelper); 4 tempo dell'aiutante letto dal padre 50 fotogrammi dopo la nascita (160 + tempo); 5 AnimElemTime(1) dell'aiutante letto dal padre;
+# 6 tempo di P1 letto da P2 mentre P1 e' fermo per un colpo, letto 10 fotogrammi dopo il colpo (160+tempo); 7 lo stesso letto da P1 stesso; 8 P1 (pausa 30) legge il proprio tempo appena riparte; 9 P2 lo legge nello stesso fotogramma
+if __name__=='__main__':
+    nome='letture2'; D49=sys.argv[1]+'/'+nome; os.makedirs(D49,exist_ok=True)
+    for e in ['sff','snd','cmd','air','def','cns']:
+        b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+        if e=='def': b=b.replace(b'volo0',nome.encode())
+        if e=='cns':
+            b=b.decode(); b=b[:b.index('[State 7000, via]')]
+            def set49(s,v,cond,val,extra=''): return f'[State {s}, legge]\ntype=VarSet\ntrigger1={cond} && var({v})=0\nv={v}\nvalue={val}\n{extra}'
+            b+='[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=2 && time=300\nvalue=7016\n'
+            b+='[State 7000, aiuto]\ntype=Helper\ntrigger1=teamside=1 && time=100\nstateno=7015\nid=7015\nname="a"\npos=0,0\n'
+            b+=set49(7000,14,'teamside=1 && time=150','helper(7015),time')+set49(7000,15,'teamside=1 && time=150','helper(7015),AnimElemTime(1)')+set49(7000,13,'teamside=1 && time=150','20*numhelper(7015)')
+            b+='[Statedef 7015]\ntype=A\nmovetype=I\nphysics=N\nanim=0\n[State 7015, fermo]\ntype=Null\ntrigger1=1\n'
+            b+=capo40(7010)+colpo40(7010,20,'MAFD').replace('pausetime=0,0','pausetime=30,0')+'[Statedef 7016]\ntype=S\nmovetype=I\nphysics=N\nanim=0\nctrl=0\n[State 7016, fermo]\ntype=Null\ntrigger1=1\n'
+            b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+            b+='[State -2, conta]\ntype=VarAdd\ntrigger1=teamside=2 && (enemynear,stateno=7010)\nv=1\nvalue=1\nignorehitpause=1\n'
+            b+=set49(-2,10,'teamside=2 && var(1)=1','20+10*(enemynear,time)')+set49(-2,11,'teamside=2 && var(1)=2','20+10*(enemynear,time)')
+            b+=set49(-2,12,'teamside=1 && (enemynear,stateno=7016)','20+10*(enemynear,time)','ignorehitpause=1\n')
+            b+=set49(-2,16,'teamside=2 && (enemynear,hitpausetime=20)','enemynear,time','ignorehitpause=1\n')+set49(-2,17,'teamside=1 && hitpausetime=20','time','ignorehitpause=1\n')
+            b+=set49(-2,18,'teamside=1 && stateno=7010 && movehit && time>21','time')+set49(-2,19,'teamside=2 && (enemynear,var(18)>0)','enemynear,time')
+            b+=''.join(punto(n+1,40+14*n,f'160+{"enemynear," if n in (0,1,6,9) else ""}var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && !ishelper && stateno=7010 && time>150') for n in range(10))
+            b=b.encode()
+        open(D49+f'/{nome}.{e}','wb').write(b)

@@ -427,6 +427,21 @@ Vector3DI getMugenAnimationSprite(MugenAnimationHandlerElement* e) {
 	else return Vector3DI(step->mGroupNumber, step->mSpriteNumber, 0);
 }
 
+// Fotografia dell'elemento che si vede adesso: stessa immagine, stesso spostamento, ribaltamento, scala e angolo (per le copie del movimento).
+MugenAnimation* fotografaMugenAnimation(MugenAnimationHandlerElement* e) {
+	const auto sprite = getMugenAnimationSprite(e);
+	MugenAnimation* ret = createOneFrameMugenAnimationForSprite(sprite.x, sprite.y);
+	const MugenAnimationStep* step = getCurrentAnimationStep(e);
+	if (!step) return ret;
+	MugenAnimationStep* foto = (MugenAnimationStep*)vector_get(&ret->mSteps, 0);
+	foto->mDelta = step->mDelta;
+	foto->mScaleX = step->mScaleX;
+	foto->mScaleY = step->mScaleY;
+	foto->mAngleRad = step->mAngleRad;
+	foto->mFlags = step->mFlags & (uint32_t(MugenAnimationStepFlags::IS_FLIPPING_HORIZONTALLY) | uint32_t(MugenAnimationStepFlags::IS_FLIPPING_VERTICALLY));
+	return ret;
+}
+
 void setMugenAnimationFaceDirection(MugenAnimationHandlerElement* e, int tIsFacingRight)
 {
 	e->mIsFacingRight = tIsFacingRight;

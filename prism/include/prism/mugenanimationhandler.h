@@ -160,6 +160,7 @@ int getMugenAnimationTime(MugenAnimationHandlerElement* tElement);
 int getMugenAnimationDuration(MugenAnimationHandlerElement* tElement);
 int isMugenAnimationDurationInfinite(MugenAnimationHandlerElement* tElement);
 Vector3DI getMugenAnimationSprite(MugenAnimationHandlerElement* tElement);
+MugenAnimation* fotografaMugenAnimation(MugenAnimationHandlerElement* e);
 void setMugenAnimationFaceDirection(MugenAnimationHandlerElement* tElement, int tIsFacingRight);
 void setMugenAnimationVerticalFaceDirection(MugenAnimationHandlerElement* tElement, int tIsFacingDown);
 void setMugenAnimationRectangleWidth(MugenAnimationHandlerElement* tElement, int tWidth);

@@ -19,6 +19,7 @@ struct RegisteredMugenStateMachine {
 	int mPreviousState;
 	int mState;
 	int mTimeInState;
+	int mIsTempoAvanzato = 0; // il tempo e' gia' stato portato avanti a fine turno
 	DreamPlayer* mPlayer;
 
 	int mIsPaused;

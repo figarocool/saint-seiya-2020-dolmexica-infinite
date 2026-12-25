@@ -19,8 +19,7 @@ void initPlayerAfterImage(DreamPlayer* p)
 static void addHistoryBufferElement(DreamPlayer* tPlayer) {
 	DreamPlayerAfterImage& afterImage = tPlayer->mAfterImage;
 	AfterImageHistoryBufferEntry e;
-	const auto sprite = getMugenAnimationSprite(tPlayer->mAnimationElement);
-	e.mAnimation = createOneFrameMugenAnimationForSprite(sprite.x, sprite.y);
+	e.mAnimation = fotografaMugenAnimation(tPlayer->mAnimationElement);
 	const auto p = getDreamStageCoordinateSystemOffset(getDreamMugenStageHandlerCameraCoordinateP()) + getHandledPhysicsPosition(tPlayer->mPhysicsElement).xy();
 	e.mAnimationElement = addMugenAnimation(e.mAnimation, &tPlayer->mHeader->mFiles.mSprites, p.xyz(PLAYER_Z));
 	setMugenAnimationDrawScale(e.mAnimationElement, Vector2D(getPlayerScaleX(tPlayer), getPlayerScaleY(tPlayer)) * tPlayer->mTempScale * getPlayerToCameraScale(tPlayer));

@@ -824,8 +824,7 @@ static void updateGettingUp(DreamPlayer* p) {
 	if (!p->mIsLyingDown) {
 		increasePlayerFallAmountInCombo(p);
 		p->mLyingDownTime = 0;
-		p->mIsLyingDown = 1;
-		return;
+		p->mIsLyingDown = 1; // questo fotogramma conta gia': a terra si resta esattamente liedown.time fotogrammi (sonda "rimbalzo")
 	}
 
 	if (p->mIsLyingDown && getPlayerState(p) != 5110) {

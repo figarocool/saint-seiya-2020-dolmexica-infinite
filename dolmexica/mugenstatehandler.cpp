@@ -180,15 +180,23 @@ static void updateSingleStateMachineByReference(RegisteredMugenStateMachine* tRe
 			// A state change deferred during a hitpause takes effect after the pause has finished, starts at 0 for this tick
 			applyRegisteredStateMachinePendingStateChange(tRegisteredState);
 		}
-		else if (tDoesIncrementTimeInState) {
+		else if (tDoesIncrementTimeInState && !tRegisteredState->mIsTempoAvanzato) {
 			tRegisteredState->mTimeInState++;
 		}
+		tRegisteredState->mIsTempoAvanzato = 0;
 	}
 
 	tRegisteredState->mIsBeingProcessed = 1;
 	updateSingleStateMachineSpecialStates(tRegisteredState, isHitPaused);
 	updateSingleState(tRegisteredState, tRegisteredState->mState, 0, isHitPaused);
 	tRegisteredState->mIsBeingProcessed = 0;
+
+	// Come MUGEN (sonde "letture"): il tempo avanza a fine turno. Chi gioca dopo legge gia' il tempo nuovo, e lo legge anche
+	// il personaggio stesso mentre e' fermo per un colpo: un "time = 20" non si ripete per tutta la pausa.
+	if (!isHitPaused && !tRegisteredState->mIsInStoryMode && !tRegisteredState->mHasPendingStateChange) {
+		tRegisteredState->mTimeInState++;
+		tRegisteredState->mIsTempoAvanzato = 1;
+	}
 }
 
 static void updateSingleStateMachine(void* tCaller, RegisteredMugenStateMachine& tData) {
@@ -230,6 +238,7 @@ RegisteredMugenStateMachine* registerDreamMugenStateMachine(DreamMugenStates * t
 	e.mPreviousState = 0;
 	e.mState = 0;
 	e.mTimeInState = -1;
+	e.mIsTempoAvanzato = 0;
 	e.mPlayer = tPlayer;
 	e.mIsPaused = 0;
 	e.mIsInHelperMode = 0;
@@ -332,6 +341,7 @@ void setDreamRegisteredStateTimeInState(RegisteredMugenStateMachine* e, int tTim
 {
 	assert(stl_map_contains(gMugenStateHandlerData.mRegisteredStates, e->mID));
 	e->mTimeInState = tTime;
+	e->mIsTempoAvanzato = 0;
 }
 
 void setDreamRegisteredStateToHelperMode(RegisteredMugenStateMachine* e)
@@ -401,6 +411,7 @@ static void applyRegisteredStateMachineStateChange(RegisteredMugenStateMachine* 
 			logWarningFormat("Player %d %d trying to change into nonexistant state %d.", e->mPlayer->mRootID, e->mPlayer->mID, tNewState);
 			// Come MUGEN (sonda "vuoto"): ci si entra lo stesso, in uno stato senza controlli che lascia tutto com'era.
 			e->mTimeInState = 0;
+			e->mIsTempoAvanzato = 0;
 			e->mPreviousState = e->mState;
 			e->mState = tNewState;
 		}
@@ -408,6 +419,7 @@ static void applyRegisteredStateMachineStateChange(RegisteredMugenStateMachine* 
 	}
 
 	e->mTimeInState = 0;
+	e->mIsTempoAvanzato = 0;
 
 	logFormat("%d %d->%d", e->mID, e->mState, tNewState);
 
@@ -489,6 +501,7 @@ void assegnaStatoDaEseguireDopo(RegisteredMugenStateMachine* e, int tNewState)
 	e->mPreviousState = e->mState;
 	e->mState = tNewState;
 	e->mTimeInState = -1;
+	e->mIsTempoAvanzato = 0;
 	resetStateControllers(&states->mStates[tNewState]);
 	e->mIsStatoGiaAssegnato = 1;
 	e->mHasPendingStateChange = 1;
