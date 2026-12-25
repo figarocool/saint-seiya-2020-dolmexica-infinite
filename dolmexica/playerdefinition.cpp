@@ -354,6 +354,9 @@ static void resetHelperState(DreamPlayer* p) {
 	p->mMoveContactCounter = 0;
 
 	p->mSuperMoveTime = 0;
+	p->mDannoInAttesa = 0;
+	p->mHaProiettileInAttesa = 0;
+	p->mChiHaFattoDannoInAttesa = NULL;
 	p->mPauseMoveTime = 0;
 
 	p->mHitCount = 0;
@@ -1236,7 +1239,11 @@ static void updateSingleProjectilePreStateMachineCB(void* /*tCaller*/, void* tDa
 	updateSingleProjectilePreStateMachine((DreamPlayer*)tData);
 }
 
+static int puoMuoversiInPausa(DreamPlayer* p);
+static void setSinglePlayerSpeed(DreamPlayer* p, float tSpeed);
+
 static void updateSingleProjectile(DreamPlayer* p) {
+	if (isDreamAnyPauseActive() && !puoMuoversiInPausa(p)) setSinglePlayerSpeed(p, 0);
 	for (int currentUpdate = 0; currentUpdate < p->mTimeDilatationUpdates; currentUpdate++) {
 		updateShadow(p);
 		updateReflection(p);
@@ -1330,6 +1337,8 @@ static void setSinglePlayerSpeed(DreamPlayer* p, float tSpeed);
 // Durante una pausa: vero per chi ha ancora tempo suo per muoversi.
 static int puoMuoversiInPausa(DreamPlayer* p) {
 	const auto isSuper = isDreamSuperPauseActive();
+	// Un proiettile si muove se si muove il suo padrone e finche' ha meno fotogrammi di vita di supermovetime/pausemovetime (sonde "tregua").
+	if (isPlayerProjectile(p)) return (isSuper ? p->mSuperMoveTime : p->mPauseMoveTime) > getProjectileEta(p) && puoMuoversiInPausa(getPlayerRoot(p));
 	const auto tempo = isSuper ? getDreamSuperPauseTimeSinceStart() : getDreamPauseTimeSinceStart();
 	const auto isProprietario = p == (isSuper ? getDreamSuperPauseOwner() : getDreamPauseOwner());
 	const auto tempoProprietario = isProprietario ? (isSuper ? getDreamSuperPauseMoveTime() : getDreamPauseMoveTime()) : 0;
@@ -1537,7 +1546,18 @@ static void updateCameraFollowingFlags(DreamPlayer* p) {
 	p->mIsCameraFollowing.x = p->mIsCameraFollowing.y = 1;
 }
 
+// Alla ripartenza dopo una pausa arrivano i danni presi da fermo.
+static void updateDannoInAttesa(DreamPlayer* p) {
+	if (isDreamAnyPauseActive() && !puoMuoversiInPausa(p) && !p->mIsHitShakeActive) return;
+	p->mHaProiettileInAttesa = 0;
+	if (!p->mDannoInAttesa) return;
+	const auto danno = p->mDannoInAttesa;
+	p->mDannoInAttesa = 0;
+	addPlayerDamage(p, p->mChiHaFattoDannoInAttesa, danno);
+}
+
 static int updateSinglePlayerPreStateMachine(DreamPlayer* p) {
+	updateDannoInAttesa(p);
 	if (getPlayerStateMoveType(p) != MUGEN_STATE_MOVE_TYPE_BEING_HIT) p->mLanciatoreUltimoColpo = nullptr;
 	setProfilingSectionMarkerCurrentFunction();
 
@@ -1929,9 +1949,14 @@ static int checkPlayerHitGuardFlagsAndReturnIfGuardable(DreamPlayer* tPlayer, ch
 
 static void setPlayerUnguarding(DreamPlayer* p);
 
+// La vita che restera' contando i danni ancora in attesa.
+static int getVitaPrevista(DreamPlayer* p) {
+	return std::max(0, getPlayerLife(p) - p->mDannoInAttesa);
+}
+
 // "kill = 0" e "guard.kill = 0": il colpo lascia sempre almeno un punto di vita
 static int limitaDannoNonMortale(DreamPlayer* p, int tDanno) {
-	return std::min(tDanno, std::max(0, getPlayerLife(getPlayerRoot(p)) - 1));
+	return std::min(tDanno, std::max(0, getVitaPrevista(getPlayerRoot(p)) - 1));
 }
 
 static int isPlayerInCorner(DreamPlayer* p, int tIsCheckingRightCorner);
@@ -2086,7 +2111,7 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 
 	// Un colpo parato che toglie l'ultima vita vale come un colpo preso: niente stato di parata.
 	const auto dannoParato = int(getActiveHitDataGuardDamage(p) * getPlayerAttackMultiplier(tOtherPlayer) * getInvertedPlayerDefenseMultiplier(p));
-	const auto isAbbattutoInParata = isPlayerGuarding(p) && isPlayer(p) && getActiveHitDataGuardKill(p) && getPlayerLife(p) > 0 && dannoParato >= getPlayerLife(p);
+	const auto isAbbattutoInParata = isPlayerGuarding(p) && isPlayer(p) && getActiveHitDataGuardKill(p) && getVitaPrevista(p) > 0 && dannoParato >= getVitaPrevista(p);
 	if (isAbbattutoInParata) setPlayerUnguarding(p);
 
 	if (isPlayerGuarding(p)) {
@@ -2117,7 +2142,7 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	// Il colpo che toglie l'ultima vita, e ogni altro dopo, fa sempre cadere: animazione di caduta compresa, anche con forcenofall (sonda "dopomorte").
 	auto dannoPreso = isAbbattutoInParata ? dannoParato : (int)(getActiveHitDataDamage(p) * getPlayerAttackMultiplier(tOtherPlayer) * getInvertedPlayerDefenseMultiplier(p));
 	if (!isAbbattutoInParata && !getActiveHitDataKill(p)) dannoPreso = limitaDannoNonMortale(p, dannoPreso);
-	const auto isMortale = isPlayer(p) && !gPlayerDefinition.mIsInTrainingMode && !isPlayerGuarding(p) && dannoPreso >= getPlayerLife(p);
+	const auto isMortale = isPlayer(p) && !gPlayerDefinition.mIsInTrainingMode && !isPlayerGuarding(p) && dannoPreso >= getVitaPrevista(p);
 	if (isMortale) p->mIsFalling = 1;
 	if (!isPlayerGuarding(p)) setActiveHitDataFall(p, p->mIsFalling); // GetHitVar(fall) dice se si sta davvero cadendo
 
@@ -2148,6 +2173,7 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 		hitShakeDuration = getActiveHitDataPlayer2PauseTime(p);
 	}
 
+	if (isPlayerProjectile(tOtherPlayer) && isDreamAnyPauseActive() && !hitShakeDuration && !puoMuoversiInPausa(p)) p->mHaProiettileInAttesa = 1;
 	if (isMortale) {
 		aggiungiSpintaMortale(p, getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR);
 	}
@@ -2182,7 +2208,7 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	setPlayerUnHitPaused(p);
 	setPlayerUnHitPaused(tOtherPlayer);
 	// nell'originale il colpo mortale fa rialzare chi e' accovacciato: stato 5000 e non 5010
-	if (isPlayer(p) && !isPlayerGuarding(p) && !hasPlayerMatchingHitOverride && damage >= getPlayerLife(p) && getPlayerStateType(p) == MUGEN_STATE_TYPE_CROUCHING) setPlayerStateType(p, MUGEN_STATE_TYPE_STANDING);
+	if (isPlayer(p) && !isPlayerGuarding(p) && !hasPlayerMatchingHitOverride && damage >= getVitaPrevista(p) && getPlayerStateType(p) == MUGEN_STATE_TYPE_CROUCHING) setPlayerStateType(p, MUGEN_STATE_TYPE_STANDING);
 	p->mIsHitOverWaitActive = 0;
 	p->mHitShakeNow = 0;
 	p->mHitShakeDuration = hitShakeDuration;
@@ -2202,7 +2228,12 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	if (!isPlayerProjectile(p)) {
 		// Passato over.hittime dal K.O. i colpi vanno ancora a segno e si contano, ma non tolgono piu' vita e non danno energia (misurato sul raggio di Crystal: 29 colpi).
 		if (getDreamTimeSinceKO() > getOverHitTime()) damage = powerUp1 = powerUp2 = 0;
-		addPlayerDamage(getPlayerRoot(p), tOtherPlayer, damage);
+		if (isDreamAnyPauseActive() && !hitShakeDuration && !puoMuoversiInPausa(p) && isPlayer(p) && !isPlayerHelper(p)) {
+			// Chi e' fermo per una pausa perde la vita solo quando riparte (sonda "doppio").
+			p->mDannoInAttesa += damage;
+			p->mChiHaFattoDannoInAttesa = getPlayerRoot(tOtherPlayer);
+		}
+		else addPlayerDamage(getPlayerRoot(p), tOtherPlayer, damage);
 		if (isAbbattutoInParata) p->mCheeseWinFlag = 1;
 	}
 	addPlayerPower(getPlayerRoot(p), powerUp1);
@@ -2526,6 +2557,7 @@ void playerHitCB(void* tData, void* tHitData, int /*tOtherCollisionList*/)
 	
 	// Un solo proiettile per fotogramma colpisce lo stesso bersaglio, quello col posto piu' basso: gli altri aspettano (sonde "raffica", "conta" e "fila").
 	if (isPlayerProjectile(otherPlayer) && !isPlayerProjectile(p)) {
+		if (p->mHaProiettileInAttesa) return; // fermo in pausa e gia' colpito da un proiettile (sonda "doppio")
 		for (auto it = p->mReceivedHitData.begin(); it != p->mReceivedHitData.end(); ++it) {
 			const auto altroProiettile = it->mPlayer;
 			if (!isPlayerProjectile(altroProiettile)) continue;

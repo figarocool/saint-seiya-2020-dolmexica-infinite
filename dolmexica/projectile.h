@@ -50,4 +50,5 @@ void setProjectileHasOwnPalette(DreamPlayer* p, int tValue);
 void setProjectileRemapPalette(DreamPlayer* p, int tGroup, int tItem);
 
 int canProjectileHit(DreamPlayer* p);
+int getProjectileEta(DreamPlayer* p);
 int isProiettileFinito(DreamPlayer* p); // mostra gia' l'animazione d'impatto o di scomparsa

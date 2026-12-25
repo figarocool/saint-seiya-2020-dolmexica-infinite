@@ -3750,3 +3750,66 @@ if __name__=='__main__':
                 b+=punto(1,40,'160+var(10)').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>101')
                 b=b.encode()
             open(D89+f'/{nome}.{e}','wb').write(b)
+# Ottantanovesima sonda, "tregua0..9": un proiettile gia' in volo durante una pausa di P1 colpisce, si muove, invecchia? (tipo, durata, movetime, supermovetime/pausemovetime del proiettile, projmisstime, pausetime)
+# Righe: 160+3*colpi dati durante la pausa (dal fotogramma 40 in poi, contati fino a 120); 160+colpi totali*3; 160+fotogrammi di vita del proiettile - 60
+TREGUA=[('SuperPause',60,60,0,5,0),('SuperPause',60,0,0,5,0),('SuperPause',60,20,0,5,0),('SuperPause',60,60,100,5,0),('Pause',60,60,0,5,0),('Pause',60,0,0,5,0),('SuperPause',60,60,30,5,0),('SuperPause',60,60,0,3,10),('SuperPause',60,0,100,5,0),('SuperPause',60,30,0,3,10)]
+if __name__=='__main__':
+    for k,(tipo,dur,mt,smt,m,pt) in enumerate(TREGUA):
+        nome=f'tregua{k}'; D90=sys.argv[1]+'/'+nome; os.makedirs(D90,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                b+='[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-60,-20)\ny=0\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010)+f'[State 7010, lancia]\ntype=Projectile\ntrigger1=time=11\nprojid=5\nprojanim=7102\nprojhits=40\nprojmisstime={m}\nprojremovetime={20 if pt else 100}\nsupermovetime={smt}\npausemovetime={smt}\noffset=20,0\nvelocity=0,0\nattr=S,HP\nhitflag=MAFD\ndamage=10\npausetime={pt},0\nground.type=high\nground.hittime=15\nground.velocity=0,0\nair.velocity=0,0\ngetpower=0,0\n'
+                b+=f'[State 7010, pausa]\ntype={tipo}\ntriggerall=var(29)=0\ntrigger1=time>=40\ntime={dur}\nmovetime={mt}\n'+('anim=-1\nsound=-1\ndarken=0\np2defmul=1\n' if tipo=='SuperPause' else '')+'ignorehitpause=1\n'
+                b+='[State 7010, inizio]\ntype=VarSet\ntrigger1=time>=40 && var(29)=0\nv=28\nvalue=(enemynear,life)\nignorehitpause=1\n[State 7010, inizio]\ntype=VarSet\ntrigger1=time>=40 && var(29)=0\nv=29\nvalue=gametime\nignorehitpause=1\n'
+                b+=f'[State 7010, dopo]\ntype=VarSet\ntrigger1=var(29)>0 && gametime>=var(29)+{dur}-1 && var(27)=0\nv=10\nvalue=3*(var(28)-(enemynear,life))/10\nignorehitpause=1\n[State 7010, dopo]\ntype=VarSet\ntrigger1=var(29)>0 && gametime>=var(29)+{dur}-1\nv=27\nvalue=1\nignorehitpause=1\n'
+                b+='[State 7010, tot]\ntype=VarSet\ntrigger1=1\nv=11\nvalue=3*(1000-(enemynear,life))/10\n[State 7010, nasce]\ntype=VarSet\ntrigger1=numproj>0 && var(26)=0\nv=26\nvalue=gametime\nignorehitpause=1\n[State 7010, vive]\ntype=VarSet\ntrigger1=numproj>0\nv=12\nvalue=gametime-var(26)-60\nignorehitpause=1\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>270') for n in range(3))
+                b=b.encode()
+            open(D90+f'/{nome}.{e}','wb').write(b)
+# Novantesima sonda, "tregua2_0..9": come "tregua", con in piu' il momento del lancio (dopo il 40 = durante la pausa) e il moto in pausa. Un proiettile durante una pausa di P1 colpisce, si muove, invecchia? (tipo, durata, movetime, supermovetime/pausemovetime del proiettile, projmisstime, pausetime)
+# Righe: 160+3*colpi dati durante la pausa (dal fotogramma 40 in poi, contati fino a 120); 160+colpi totali*3; 160+fotogrammi di vita del proiettile - 60
+TREGUA2=[('SuperPause',60,60,100,0,0,11),('SuperPause',60,20,100,0,0,11),('SuperPause',60,60,100,5,0,45),('SuperPause',60,60,0,5,0,45),('SuperPause',60,60,30,5,0,45),('SuperPause',60,60,100,0,0,45),('Pause',60,60,100,0,0,11),('Pause',60,20,100,5,0,11),('SuperPause',60,60,45,0,0,11),('Pause',60,60,30,5,0,45)]
+if __name__=='__main__':
+    for k,(tipo,dur,mt,smt,m,pt,lan) in enumerate(TREGUA2):
+        nome=f'tregua2_{k}'; D91=sys.argv[1]+'/'+nome; os.makedirs(D91,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                b+='[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-60,-20)\ny=0\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010)+f'[State 7010, lancia]\ntype=Projectile\ntrigger1=time={lan}\nprojid=5\nprojanim=7102\nprojhits=40\nprojmisstime={m}\nprojremovetime=100\nsupermovetime={smt}\npausemovetime={smt}\noffset=20,0\nvelocity=0,0\nattr=S,HP\nhitflag=MAFD\ndamage=10\npausetime={pt},0\nground.type=high\nground.hittime=15\nground.velocity=0,0\nair.velocity=0,0\ngetpower=0,0\n'
+                b+=f'[State 7010, pausa]\ntype={tipo}\ntriggerall=var(29)=0\ntrigger1=time>=40\ntime={dur}\nmovetime={mt}\n'+('anim=-1\nsound=-1\ndarken=0\np2defmul=1\n' if tipo=='SuperPause' else '')+'ignorehitpause=1\n'
+                b+='[State 7010, inizio]\ntype=VarSet\ntrigger1=time>=40 && var(29)=0\nv=28\nvalue=(enemynear,life)\nignorehitpause=1\n[State 7010, inizio]\ntype=VarSet\ntrigger1=time>=40 && var(29)=0\nv=29\nvalue=gametime\nignorehitpause=1\n'
+                b+=f'[State 7010, dopo]\ntype=VarSet\ntrigger1=var(29)>0 && gametime>=var(29)+{dur}-1 && var(27)=0\nv=10\nvalue=(var(28)-(enemynear,life))/10\nignorehitpause=1\n[State 7010, dopo]\ntype=VarSet\ntrigger1=var(29)>0 && gametime>=var(29)+{dur}-1\nv=27\nvalue=1\nignorehitpause=1\n'
+                b+='[State 7010, tot]\ntype=VarSet\ntrigger1=1\nv=11\nvalue=(1000-(enemynear,life))/10\n[State 7010, nasce]\ntype=VarSet\ntrigger1=numproj>0 && var(26)=0\nv=26\nvalue=gametime\nignorehitpause=1\n[State 7010, vive]\ntype=VarSet\ntrigger1=numproj>0\nv=12\nvalue=gametime-var(26)-60\nignorehitpause=1\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>270') for n in range(3))
+                b=b.encode()
+            open(D91+f'/{nome}.{e}','wb').write(b)
+# Novantunesima sonda, "doppio0..7": quante volte puo' essere colpito chi e' fermo per una pausa di P1 (SuperPause 80, movetime 80, dal tempo 1)? h = HitDef, p = proiettile (1 colpo solo), ai tempi scritti.
+# Righe: 160+2*vita persa ai tempi 30, 60, 78, 83, 140; danni 1, 2, 4, 8 nell'ordine dei colpi
+DOPPIO=[([(11,'h'),(41,'h')],20),([(11,'p'),(41,'p')],20),([(11,'p'),(41,'h')],20),([(11,'h'),(41,'p')],20),([(11,'h'),(21,'h'),(41,'h')],0),([(11,'p'),(12,'p'),(13,'p')],0),([(11,'p'),(11,'p')],0),([(11,'h')],0)]
+if __name__=='__main__':
+    for k,(colpi,pt) in enumerate(DOPPIO):
+        nome=f'doppio{k}'; D92=sys.argv[1]+'/'+nome; os.makedirs(D92,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                b+='[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-60,-20)\ny=0\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010)+'[State 7010, pausa]\ntype=SuperPause\ntrigger1=time=1\ntime=80\nmovetime=80\nanim=-1\nsound=-1\ndarken=0\np2defmul=1\n'
+                for n,(t,c) in enumerate(colpi):
+                    com=f'trigger1=time={t}\nattr=S,HP\nhitflag=MAFD\ndamage={2**n}\npausetime=0,{pt}\nground.type=high\nground.hittime=20\nground.velocity=0,0\nair.velocity=0,0\ngetpower=0,0\n'
+                    b+=f'[State 7010, colpo{n}]\ntype='+('HitDef\n'+com.replace('S,HP','S,HA') if c=='h' else 'Projectile\n'+com+'projanim=7102\nprojhits=1\nprojremovetime=100\nsupermovetime=100\noffset=20,0\nvelocity=0,0\n')
+                for n,t in enumerate((30,60,78,83,140)): b+=f'[State 7010, a{n}]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=2*(1000-(enemynear,life))\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>141') for n in range(5))
+                b=b.encode()
+            open(D92+f'/{nome}.{e}','wb').write(b)

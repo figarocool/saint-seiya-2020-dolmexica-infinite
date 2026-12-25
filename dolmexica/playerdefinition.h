@@ -124,6 +124,9 @@ struct DreamPlayer {
 	int mHaPagatoJuggle = 0; // proiettile che ha gia pagato i suoi punti di juggle
 	int mProjectileID;
 	int mProjectileDataID;
+	int mDannoInAttesa; // danni presi da fermo durante una pausa: la vita cala alla ripartenza
+	int mHaProiettileInAttesa; // da fermo si riceve un solo proiettile
+	DreamPlayer* mChiHaFattoDannoInAttesa;
 	int mPostoProiettile; // posto fra i proiettili del lanciatore: il piu' basso colpisce per primo
 
 
