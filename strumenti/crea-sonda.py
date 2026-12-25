@@ -3211,3 +3211,25 @@ if __name__=='__main__':
                 b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>46') for n in range(10))
                 b=b.encode()
             open(D66+f'/{nome}.{e}','wb').write(b)
+# Sessantaseiesima sonda, "margine0..7": la telecamera tiene conto di Width? P1 corre verso il bordo. 0 senza Width; 1 edge=40,0; 2 player=40,0; 3 value=40; 4 all'indietro con edge=0,40;
+# 5 come 3 ma a scatti di PosAdd; 6 come 1 ma Width solo fino al tempo 70; 7 come 1 ma corre all'indietro (il davanti guarda l'altro lato)
+# Righe: 160+telecamera/2 e 160+(x di P1)/2 ai tempi 45, 60, 75, 90, 105 dello stato, dopo una corsa di 30 fotogrammi
+if __name__=='__main__':
+    for k in range(8):
+        nome=f'margine{k}'; D67=sys.argv[1]+'/'+nome; os.makedirs(D67,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                b+=f'[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,0,40)\ny=0\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010).replace('7102','0')
+                b+='[State 7010, corre]\n'+('type=PosAdd\ntrigger1=time<30 && time%3=0\nx=18\n' if k==5 else f'type=VelSet\ntrigger1=1\nx=ifelse(time<30,{-6 if k in (4,7) else 6},0)\n')
+                larga={1:'edge=40,0',2:'player=40,0',3:'value=40',4:'edge=0,40',5:'value=40',6:'edge=40,0',7:'edge=40,0'}.get(k)
+                if larga: b+=f'[State 7010, larga]\ntype=Width\ntrigger1={"time<70" if k==6 else 1}\n{larga}\n'
+                for n,t in enumerate((45,60,75,90,105)):
+                    b+=f'[State 7010, a{n}]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=floor(camerapos x/2+.5)\n[State 7010, b{n}]\ntype=VarSet\ntrigger1=time={t}\nv={15+n}\nvalue=floor(pos x/2+camerapos x/2+.5)\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>106') for n in range(10))
+                b=b.encode()
+            open(D67+f'/{nome}.{e}','wb').write(b)

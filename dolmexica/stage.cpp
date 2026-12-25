@@ -638,10 +638,15 @@ static EstremiInquadrati getEstremiInquadrati() {
 		if (p->mIsCameraFollowing.x) {
 			const auto x = getPlayerPositionX(p, int(larghezza)) - larghezza / 2;
 			const auto velocita = getPlayerVelocityX(p, int(larghezza)) * (getPlayerIsFacingRight(p) ? 1 : -1);
-			if (x <= e.minX) e.versoSinistra = std::max(0.0f, -velocita);
-			if (x >= e.maxX) e.versoDestra = std::max(0.0f, velocita);
-			e.minX = std::min(e.minX, x);
-			e.maxX = std::max(e.maxX, x);
+			// conta anche la larghezza imposta con Width (sonda "margine"): Belzebu ricade cosi' con la telecamera piu' a destra
+			const auto davanti = getPlayerFrontXStage(p, int(larghezza)) - larghezza / 2;
+			const auto dietro = getPlayerBackXStage(p, int(larghezza)) - larghezza / 2;
+			const auto sinistra = std::min(x, std::min(davanti, dietro));
+			const auto destra = std::max(x, std::max(davanti, dietro));
+			if (sinistra <= e.minX) e.versoSinistra = std::max(0.0f, -velocita);
+			if (destra >= e.maxX) e.versoDestra = std::max(0.0f, velocita);
+			e.minX = std::min(e.minX, sinistra);
+			e.maxX = std::max(e.maxX, destra);
 		}
 		if (p->mIsCameraFollowing.y) {
 			const auto y = getPlayerPositionY(p, int(larghezza));
