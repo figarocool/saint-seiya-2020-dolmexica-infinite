@@ -1149,7 +1149,7 @@ static AssignmentReturnValue* evaluateProjNumberAssignment(AssignmentReturnValue
 
 	int compareValue = convertAssignmentReturnToNumber(tCommand);
 	int timeOffset = tTimeFunc(tPlayer, tProjectileID);
-	int ret = timeOffset == 1;
+	int ret = timeOffset == 0; // "projhit = 1" e' vero nello stesso fotogramma di "projhittime = 0" (sonda "conta")
 
 	*tIsStatic = 0;
 	return makeBooleanAssignmentReturn(ret == compareValue);
@@ -2028,7 +2028,7 @@ static AssignmentReturnValue* getHitVarFallEnvshakePhaseFunction(DreamPlayer* tP
 static AssignmentReturnValue* getHitVarSlidetimeFunction(DreamPlayer* tPlayer) {	return makeBooleanAssignmentReturn(getPlayerSlideTime(tPlayer));}
 static AssignmentReturnValue* getHitVarHitshaketimeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getActiveHitDataPlayerHitShakeTime(tPlayer)); }
 static AssignmentReturnValue* getHitVarHitTimeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getPlayerHitTime(tPlayer));}
-static AssignmentReturnValue* getHitVarHitcountFunction(DreamPlayer* tPlayer) {	return makeNumberAssignmentReturn(getPlayerHitCount(tPlayer));}
+static AssignmentReturnValue* getHitVarHitcountFunction(DreamPlayer* tPlayer) {	return makeNumberAssignmentReturn(tPlayer->mColpiRicevuti);} // colpi presi in questa combo, proiettili compresi (sonda "conta")
 static AssignmentReturnValue* getHitVarDamageFunction(DreamPlayer* tPlayer) {return makeNumberAssignmentReturn(getActiveHitDataDamage(tPlayer));}
 static AssignmentReturnValue* getHitVarFallcountFunction(DreamPlayer* tPlayer) {	return makeNumberAssignmentReturn(getPlayerFallAmountInCombo(tPlayer));}
 static AssignmentReturnValue* getHitVarCtrltimeFunction(DreamPlayer* tPlayer) {	return makeNumberAssignmentReturn(getPlayerControlTime(tPlayer));}

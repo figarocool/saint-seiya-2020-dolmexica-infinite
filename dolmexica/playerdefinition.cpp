@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <string.h>
 #include <algorithm>
+#include <set>
 
 #include <prism/tasti.h>
 #include <prism/file.h>
@@ -356,6 +357,7 @@ static void resetHelperState(DreamPlayer* p) {
 	p->mPauseMoveTime = 0;
 
 	p->mHitCount = 0;
+	p->mColpiRicevuti = 0;
 	p->mFallAmountInCombo = 0;
 
 	p->mAttackMultiplier = 1;
@@ -1081,8 +1083,12 @@ static void updatePush(DreamPlayer* p) {
 	// (sonda "scavalca": succede quando uno passa oltre l'altro).
 	const auto larghezza1 = (getPlayerIsFacingRight(p) == isASinistra) ? getPlayerFrontWidthPlayer(p, coordinataP) : getPlayerBackWidthPlayer(p, coordinataP);
 	const auto larghezza2 = (getPlayerIsFacingRight(otherPlayer) != isASinistra) ? getPlayerFrontWidthPlayer(otherPlayer, coordinataP) : getPlayerBackWidthPlayer(otherPlayer, coordinataP);
-	const auto sovrapposti = larghezza1 + larghezza2 - std::fabs(x2 - x1);
+	const auto distanza = std::fabs(x2 - x1);
+	auto sovrapposti = larghezza1 + larghezza2 - distanza;
 	if (sovrapposti <= 0) return;
+	// Due corpi quasi uno sull'altro (meno di 10 punti) vengono staccati di piu': 10 meno la distanza (sonda "addosso").
+	const auto troppoVicini = float(transformDreamCoordinates(10, 320, coordinataP));
+	if (distanza < troppoVicini) sovrapposti += troppoVicini - distanza;
 
 	const auto spinta = isASinistra ? -sovrapposti / 2 : sovrapposti / 2;
 	setPlayerPositionX(p, x1 + spinta, coordinataP);
@@ -2051,6 +2057,7 @@ static void aggiungiSpintaMortale(DreamPlayer* p, int isInAria) {
 
 static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitData) {
 	setProfilingSectionMarkerCurrentFunction();
+	if (getPlayerStateMoveType(p) != MUGEN_STATE_MOVE_TYPE_BEING_HIT) p->mColpiRicevuti = 0; // comincia una combo nuova
 	setPlayerControl(p, 0);
 	stopSoundEffect(parsePlayerSoundEffectChannel(0, p));
 	removeExplodsForPlayerAfterHit(p);
@@ -2448,7 +2455,8 @@ static void playerHitEval(DreamPlayer* p, PlayerHitData& tHitDataReference) {
 		playPlayerHitSpark(p, otherPlayer, otherPlayer, isActiveHitDataGuardSparkInPlayerFile(p), getActiveHitDataGuardSparkNumber(p), getActiveHitDataSparkXY(p));
 	}
 	else {
-		increasePlayerHitCount(otherPlayer);
+		p->mColpiRicevuti++;
+		if (!isPlayerProjectile(otherPlayer)) otherPlayer->mHitCount += tHitDataReference.mNumberOfHitsForComboCounter; // "numhits" vale anche per hitcount; i proiettili no (sonda "conta")
 		increaseDisplayedComboCounter(getPlayerOtherPlayer(p), tHitDataReference.mNumberOfHitsForComboCounter); // "numhits": quanti colpi vale nel contatore
 		playPlayerHitSound(p, getActiveHitDataHitSound);
 		playPlayerHitSpark(p, otherPlayer, otherPlayer, isActiveHitDataSparkInPlayerFile(p), getActiveHitDataSparkNumber(p), getActiveHitDataSparkXY(p));
@@ -2513,6 +2521,18 @@ void playerHitCB(void* tData, void* tHitData, int /*tOtherCollisionList*/)
 	if (isIgnoredBecauseOfHitOverride(p, otherPlayer)) return;
 	if (isIgnoredBecauseOfJuggle(p, otherPlayer, receivedHitData)) return;
 	
+	// Un solo proiettile per fotogramma colpisce lo stesso bersaglio, quello col posto piu' basso: gli altri aspettano (sonde "raffica", "conta" e "fila").
+	if (isPlayerProjectile(otherPlayer) && !isPlayerProjectile(p)) {
+		for (auto it = p->mReceivedHitData.begin(); it != p->mReceivedHitData.end(); ++it) {
+			const auto altroProiettile = it->mPlayer;
+			if (!isPlayerProjectile(altroProiettile)) continue;
+			if (altroProiettile->mPostoProiettile <= otherPlayer->mPostoProiettile) return;
+			setHitDataActive(altroProiettile);
+			p->mReceivedHitData.erase(it);
+			break;
+		}
+	}
+
 	PlayerHitData copyHitData = *receivedHitData;
 	setReceivedHitDataInactive(tHitData);
 	p->mReceivedHitData.push_back(copyHitData);
@@ -4068,17 +4088,17 @@ int getPlayerProjectileTimeSinceHit(DreamPlayer* p, int tID)
 
 int getPlayerProjectileHit(DreamPlayer* p, int tID)
 {
-	return getPlayerProjectileTimeSinceHit(p, tID);
+	return getPlayerProjectileTimeSinceHit(p, tID) == 0;
 }
 
 int getPlayerProjectileContact(DreamPlayer* p, int tID)
 {
-	return getPlayerProjectileTimeSinceContact(p, tID);
+	return getPlayerProjectileTimeSinceContact(p, tID) == 0;
 }
 
 int getPlayerProjectileGuarded(DreamPlayer* p, int tID)
 {
-	return getPlayerProjectileTimeSinceGuarded(p, tID);
+	return getPlayerProjectileTimeSinceGuarded(p, tID) == 0;
 }
 
 void setPlayerHasOwnPalette(DreamPlayer* p, int tHasOwnPalette)
@@ -4179,12 +4199,9 @@ float getPlayerFrontWidth(DreamPlayer* p, int tCoordinateP) {
 
 float getPlayerFrontWidthPlayer(DreamPlayer* p, int tCoordinateP)
 {
-	if (p->mWidthFlag) {
-		return transformDreamCoordinates(p->mOneTickPlayerWidth.x, getPlayerCoordinateP(p), tCoordinateP);
-	}
-	else {
-		return getPlayerFrontWidth(p, tCoordinateP);
-	}
+	// "Width player" si aggiunge alla larghezza normale, non la sostituisce (sonda "largo2").
+	const auto aggiunta = p->mWidthFlag ? transformDreamCoordinates(p->mOneTickPlayerWidth.x, getPlayerCoordinateP(p), tCoordinateP) : 0;
+	return getPlayerFrontWidth(p, tCoordinateP) + aggiunta;
 }
 
 float getPlayerFrontWidthStage(DreamPlayer* p, int tCoordinateP)
@@ -4209,12 +4226,9 @@ float getPlayerBackWidth(DreamPlayer* p, int tCoordinateP) {
 
 float getPlayerBackWidthPlayer(DreamPlayer* p, int tCoordinateP)
 {
-	if (p->mWidthFlag) {
-		return transformDreamCoordinates(p->mOneTickPlayerWidth.y, getPlayerCoordinateP(p), tCoordinateP);
-	}
-	else {
-		return getPlayerBackWidth(p, tCoordinateP);
-	}
+	// "Width player" si aggiunge alla larghezza normale, non la sostituisce (sonda "largo2").
+	const auto aggiunta = p->mWidthFlag ? transformDreamCoordinates(p->mOneTickPlayerWidth.y, getPlayerCoordinateP(p), tCoordinateP) : 0;
+	return getPlayerBackWidth(p, tCoordinateP) + aggiunta;
 }
 
 float getPlayerBackWidthStage(DreamPlayer* p, int tCoordinateP)
@@ -4577,6 +4591,7 @@ void resetPlayerHitCount(DreamPlayer* p)
 
 void increasePlayerComboCounter(DreamPlayer* p, int tValue)
 {
+	p->mHitCount += tValue; // HitAdd conta anche in hitcount e uniqhitcount (sonda "conta")
 	increaseComboCounter(p, tValue);
 	increaseDisplayedComboCounter(p, tValue);
 }
@@ -5012,8 +5027,22 @@ void setPlayerHelperControl(DreamPlayer* p, int tCanControl)
 	}
 }
 
+static void segnaPostoProiettileCB(void* tCaller, void* tData) {
+	((std::set<int>*)tCaller)->insert(((DreamPlayer*)tData)->mPostoProiettile);
+}
+
+// Come in MUGEN i proiettili stanno in posti numerati e uno nuovo prende il primo libero: il posto decide chi colpisce prima (sonda "fila").
+static int getPrimoPostoProiettileLibero(DreamPlayer* tRoot) {
+	std::set<int> occupati;
+	int_map_map(&tRoot->mProjectiles, segnaPostoProiettileCB, &occupati);
+	int posto = 0;
+	while (occupati.count(posto)) posto++;
+	return posto;
+}
+
 static void addProjectileToRoot(DreamPlayer* tPlayer, DreamPlayer* tProjectile) {
 	DreamPlayer* root = tPlayer->mRoot;
+	tProjectile->mPostoProiettile = getPrimoPostoProiettileLibero(root);
 	tProjectile->mProjectileID = int_map_push_back(&root->mProjectiles, tProjectile);
 }
 

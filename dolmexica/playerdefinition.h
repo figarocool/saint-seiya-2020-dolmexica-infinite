@@ -124,6 +124,8 @@ struct DreamPlayer {
 	int mHaPagatoJuggle = 0; // proiettile che ha gia pagato i suoi punti di juggle
 	int mProjectileID;
 	int mProjectileDataID;
+	int mPostoProiettile; // posto fra i proiettili del lanciatore: il piu' basso colpisce per primo
+
 
 	List mHelpers; // contains DreamPlayer
 	std::list<PlayerHitData> mReceivedHitData;
@@ -242,6 +244,7 @@ struct DreamPlayer {
 	int mSuicideWinFlag;
 
 	int mHitCount;
+	int mColpiRicevuti; // colpi presi nella combo in corso: gethitvar(hitcount)
 	int mFallAmountInCombo;
 
 	float mAttackMultiplier;

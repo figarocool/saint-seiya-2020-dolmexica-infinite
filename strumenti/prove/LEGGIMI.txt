@@ -8,3 +8,9 @@ temporanea S (scritta in cima ai file) e a /dev/shm; dopo un riavvio vanno ricre
 - sca.sh           una o piu' sonde sullo schermo scelto, nel MUGEN vero e da noi (sca.sh 81 presa5)
 - nostre.sh        rigioca solo il nostro sulle sonde gia' registrate e dice quali non coincidono: da fare dopo ogni modifica al motore
 - modo.sh, scegli.sh, surv.sh  le modalita' del menu; massa2.sh una partita per ogni casella della scelta
+- semi.sh          rifilma con altri semi del caso: serve quando entrate o mosse sono scelte a sorte
+- vicino.py        punteggio che tollera piccoli ritardi (cerca il fotogramma piu' simile li' vicino) e dice in quali secondi la scena e' diversa
+- scarto.py        di quanti punti e' spostato lo sfondo ogni mezzo secondo: trova l'istante in cui le posizioni si separano
+- pari-montaggio.py  fotogrammi dell'originale e nostri agli stessi istanti, uno sopra l'altro
+- dbgscritte.py    legge le scritte di debug dai filmati di mossed.sh / mossep.sh (ASPETTA= secondi prima di filmare, FPS=)
+- schizzo.py, conto.sh  posizione delle scintille dei colpi, movimento del contatore HITS

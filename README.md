@@ -23,8 +23,9 @@ Si gioca dall'inizio alla fine su Linux, Windows e PS Vita, in tutte le modalit�
   Quelli guardati a mano fanno la stessa scena ma spostata nel tempo, oppure nell'originale scelgono a caso;
 - regole del motore misurate con circa 160 personaggi di prova fatti apposta (`strumenti/crea-sonda.py`).
 
-Differenze note: la scritta K.O. arriva circa un quarto di secondo prima, la barra dell'energia si riempie di colpo invece che gradualmente,
-i riquadri ai lati di Seiya II e III. Le scritte di MUGEN in fondo al menu (versione, F1) sono state lasciate fuori.
+Differenze note: qualche mossa molto lunga finisce con i personaggi spostati di qualche punto (per esempio Alberich, circa 25 su 320);
+se per un attimo la telecamera non segue nessuno dei due, l'originale richiude subito lo zoom e qui no; alcune scritte animate possono
+arrivare uno o due fotogrammi prima o dopo.
 Sulla PS Vita è stato provato con l'emulatore Vita3K: la velocità sulla console vera non è ancora stata misurata.
 
 Su PS Vita le modalità in due usano un secondo controller collegato (PS TV o controller esterno; non ancora provato con controller veri).
