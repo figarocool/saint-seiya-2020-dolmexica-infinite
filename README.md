@@ -6,6 +6,20 @@ L'obiettivo è una copia fedele: comportamento e grafica si misurano sul MUGEN 1
 
 **I dati del gioco (personaggi, livelli, suoni) non sono qui**: sono di altri autori e si prendono dal gioco originale.
 
+## Immagini
+Prese dalla versione PC di questo porting (sulla Vita il motore grafico è lo stesso).
+
+| | |
+|---|---|
+| ![Menu principale](immagini/menu.jpg) | ![Scelta del personaggio](immagini/scelta.jpg) |
+| ![Seiya indossa l'armatura](immagini/intro.jpg) | ![Inizio della lotta](immagini/lotta.jpg) |
+| ![Mossa speciale](immagini/mossa1.jpg) | ![Mossa speciale](immagini/mossa2.jpg) |
+
+## A che punto è
+Non è ancora fedele al 100%. Le mosse di 141 personaggi sono state filmate e confrontate con quelle del MUGEN 1.1 vero:
+arrivano tutte in fondo senza errori, ma 27 hanno ancora differenze evidenti (tempi, posizioni o effetti) e si stanno correggendo.
+La velocità sulla PS Vita vera non è ancora stata misurata.
+
 ## Compilare
 - Linux: `make -f Makefile.pc -j8` → `cavalieri-pc` (servono SDL2, freetype, libpng, zstd)
 - Windows (da Linux con mingw): `strumenti/librerie-windows.sh librerie-windows`, poi `make -f Makefile.windows -j8`
