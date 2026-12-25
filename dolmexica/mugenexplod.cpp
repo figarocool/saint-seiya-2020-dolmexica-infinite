@@ -65,6 +65,7 @@ typedef struct {
 	int mIsRemovedOnGetHit;
 
 	int mIgnoreHitPause;
+	int mIsVersoDestraAllaCreazione; // "front" e "back" restano sul bordo scelto alla nascita anche se poi il personaggio si gira (Spartan)
 
 	int mHasTransparencyType;
 	DreamExplodTransparencyType mTransparencyType;
@@ -115,6 +116,7 @@ int addExplod(DreamPlayer* tPlayer)
 	Explod& e = gMugenExplod.mExplods[id];
 	e.mRemoveTime = -2;
 	e.mPlayer = tPlayer;
+	e.mIsVersoDestraAllaCreazione = getPlayerIsFacingRight(tPlayer);
 	e.mInternalID = id;
 	e.mPosto = posto;
 	return e.mInternalID;
@@ -346,12 +348,12 @@ static int isExplodAlBordo(Explod* e) {
 
 // Solo "back" si specchia quando il personaggio guarda a sinistra; "front" cambia bordo ma non verso.
 static int isExplodSpecchiato(Explod* e) {
-	return e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_BACK && !getPlayerIsFacingRight(e->mPlayer);
+	return e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_BACK && !e->mIsVersoDestraAllaCreazione;
 }
 
 static Position2D getPosizioneExplodAlBordo(Explod* e) {
 	const auto larghezza = float(getDreamMugenStageHandlerCameraCoordinateP());
-	const auto isVersoDestra = getPlayerIsFacingRight(e->mPlayer);
+	const auto isVersoDestra = e->mIsVersoDestraAllaCreazione;
 	if (e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_LEFT) return e->mPosition;
 	if (e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_RIGHT) return Vector2D(larghezza, 0) + e->mPosition;
 	if (e->mPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_FRONT) return Vector2D(isVersoDestra ? larghezza : 0, 0) + e->mPosition;
