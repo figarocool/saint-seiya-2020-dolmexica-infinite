@@ -413,7 +413,8 @@ static void loadPlayerState(DreamPlayer* p) {
 
 	p->mIsInControl = 1;
 	p->mIsAlive = 1;
-	p->mIsPresoDaProiettile = 0;
+	p->mLanciatoreUltimoColpo = nullptr;
+	p->mHitDefEseguiti = 0;
 	p->mRoundsWon = 0;
 
 	resetHelperState(p);
@@ -635,7 +636,7 @@ static void forceUnpausePlayer(DreamPlayer* p);
 
 static void resetSinglePlayer(DreamPlayer* p) {
 	p->mIsAlive = 1;
-	p->mIsPresoDaProiettile = 0;
+	p->mLanciatoreUltimoColpo = nullptr;
 
 	p->mLife = (int)(p->mHeader->mFiles.mConstants.mHeader.mLife * p->mStartLifePercentage);
 	setDreamLifeBarPercentage(p, p->mStartLifePercentage);
@@ -1501,7 +1502,7 @@ static void updateCameraFollowingFlags(DreamPlayer* p) {
 }
 
 static int updateSinglePlayerPreStateMachine(DreamPlayer* p) {
-	if (getPlayerStateMoveType(p) != MUGEN_STATE_MOVE_TYPE_BEING_HIT) p->mIsPresoDaProiettile = 0;
+	if (getPlayerStateMoveType(p) != MUGEN_STATE_MOVE_TYPE_BEING_HIT) p->mLanciatoreUltimoColpo = nullptr;
 	setProfilingSectionMarkerCurrentFunction();
 
 	if (p->mIsBoundDaChiTiene) updateBinding(p); // prima dei colpi: lo stato in cui il colpo manda puo' gia' spostare chi era tenuto (Spartan)
@@ -1694,9 +1695,7 @@ static void setPlayerHitStatesPlayer(DreamPlayer* p, DreamPlayer* tOtherPlayer, 
 	else {
 		changePlayerState(p, getActiveHitDataPlayer2StateNumber(p));
 	}
-	// Come MUGEN (sonda "presa"): chi va in p2stateno per un proiettile non si puo' colpire con un HitDef finche' resta in movetype = H; un altro proiettile lo colpisce.
-	// Se lo ha preso un colpo normale invece si'.
-	p->mIsPresoDaProiettile = getActiveHitDataPlayer2StateNumber(p) != -1 && isPlayerProjectile(tOtherPlayer) && getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_BEING_HIT;
+	p->mLanciatoreUltimoColpo = isPlayerProjectile(tOtherPlayer) ? tOtherPlayer->mParent : nullptr;
 }
 
 static void setPlayerHitStatesNonPlayer(DreamPlayer* p, DreamPlayer* tOtherPlayer, int tHasMatchingHitOverride) {
@@ -2471,7 +2470,9 @@ void playerHitCB(void* tData, void* tHitData, int /*tOtherCollisionList*/)
 	DreamPlayer* otherPlayer = getReceivedHitDataPlayer(receivedHitData);
 
 	if (!isValidPlayerOrProjectile(otherPlayer)) return;
-	if (p->mIsPresoDaProiettile && !isPlayerProjectile(otherPlayer)) return;
+	// MUGEN numera i colpi, e un proiettile vale come il numero zero, cioe' il primissimo HitDef dell'incontro: finche' chi e' stato colpito
+	// dal proiettile resta sotto colpo, quel solo HitDef di chi l'ha lanciato non lo tocca (sonde "presa0..29"). Gli aiutanti no.
+	if (p->mLanciatoreUltimoColpo == otherPlayer && !isPlayerProjectile(otherPlayer) && !isPlayerHelper(otherPlayer) && otherPlayer->mHitDefEseguiti <= 1) return;
 	if (!isValidAffectTeam(p, otherPlayer)) return;
 	if (isPlayerProjectile(p) && (!isPlayerProjectile(otherPlayer) || !isPlayerStateMachineValid(p))) return;
 	if (isPlayerProjectile(otherPlayer) && (!canProjectileHit(otherPlayer) || !isPlayerStateMachineValid(otherPlayer))) return;

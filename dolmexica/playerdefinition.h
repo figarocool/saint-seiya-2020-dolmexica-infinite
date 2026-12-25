@@ -172,7 +172,8 @@ struct DreamPlayer {
 	int mMoveGuarded;
 	int mLastHitGuarded;
 	int mIsAlive;
-	int mIsPresoDaProiettile = 0; // un proiettile con p2stateno lo ha preso: finche' e' sotto colpo i colpi normali non lo toccano (i proiettili si')
+	DreamPlayer* mLanciatoreUltimoColpo = nullptr; // chi ha lanciato il proiettile che ha dato l'ultimo colpo (NULL se era un colpo normale)
+	int mHitDefEseguiti = 0; // quanti HitDef ha eseguito dall'inizio dell'incontro
 	FaceDirection mFaceDirection;
 
 	int mNoWalkFlag;

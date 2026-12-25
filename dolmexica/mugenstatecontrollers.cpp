@@ -3437,6 +3437,7 @@ static void handleHitDefinitionWithController(HitDefinitionController* e, DreamP
 	setHitDataIsFacingRight(tHelper, getPlayerIsFacingRight(tHelper));
 
 	setHitDataActive(tHelper);
+	tHelper->mHitDefEseguiti++;
 	tHelper->mHaLanciatoHitDef = 1;
 }
 

@@ -2891,19 +2891,25 @@ if __name__=='__main__':
 # 0 secondo colpo dopo 20 fotogrammi; 1 dopo 120; 2 come 0 senza hitflag scritto e juggle=2; 3 come 0 ma P1 e' accovacciato (type=C); 4 primo colpo HitDef con p1stateno e p2stateno; 5 proiettile col solo p2stateno (P1 va da solo in 7019);
 # 6 proiettile col solo p1stateno; 7 come 0 ma P2 nello stato altrui passa a movetype=I dopo 60; 8 come 0 ma dopo 60 P2 torna nei suoi stati restando H;
 # 9 come 0 ma il secondo attacco e' un proiettile; 10 come 0 ma dopo 60 P1 torna libero e il secondo HitDef parte da uno stato nuovo. P2 torna nei suoi stati dopo 180. Righe: 160+tempo del colpo-riferimento; 160+stato di P2/50 dieci fotogrammi dopo il secondo colpo (preso = 140, colpito = 100);
-# 160+20*(vita persa da P2 allo stesso momento). 11 come 9 ma il secondo proiettile ha a sua volta p2stateno=7018
+# 160+20*(vita persa da P2 allo stesso momento). 11 come 9 ma il secondo proiettile ha a sua volta p2stateno=7018; 12 come 5 ma P1 passa da uno stato con movetype=I prima di 7019;
+# 13 come 12 ma con movetype=A; 14 come 5 ma il secondo colpo dopo 100; 15 come 5 con una SuperPause all'inizio di 7019; 16 come 12 e il colpo parte dopo 100;
+# 17 come 5 senza projid; 18 come 5 con HitDef ripetuto ogni fotogramma; 19 come 5 ma P2 e' gia' sotto colpo (HitDef a 1) quando il proiettile lo prende; 20 come 5 con attr S,SP; 21 come 5 con pausetime 8,8;
+# ipotesi "colpi numerati": 22 come 5 ma P1 esegue prima un HitDef che non puo' colpire (atteso: colpisce); 23 un proiettile a vuoto prima di quello che prende (atteso: colpisce);
+# 24 come 23 con anche un HitDef a vuoto (atteso: bloccato); 25 come 5 ma il proiettile non ha p2stateno e tiene P2 sotto colpo per 150 (atteso: bloccato); 26 come 25 con un HitDef a vuoto prima (atteso: colpisce)
+# Esito: ogni proiettile vale "colpo numero 0", come il primissimo HitDef di chi lo ha lanciato. 27 il primo HitDef e' di un aiutante, il proiettile di P1; 28 P2 preso dal primo HitDef di un aiutante, poi primo HitDef di P1;
+# 29 proiettile e primo HitDef tutti e due dell'aiutante
 if __name__=='__main__':
-    for k in range(12):
+    for k in range(30):
         nome=f'presa{k}'; D55=sys.argv[1]+'/'+nome; os.makedirs(D55,exist_ok=True)
         for e in ['sff','snd','cmd','air','def','cns']:
             b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
             if e=='def': b=b.replace(b'volo0',nome.encode())
             if e=='cns':
-                b=b.decode(); b=b[:b.index('[State 7000, via]')]; t=120 if k==1 else 20
+                b=b.decode(); b=b[:b.index('[State 7000, via]')]; t={1:120,14:100,16:100}.get(k,20)
                 b+='[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
                 b+=capo40(7010)+'[State 7010, lancia]\ntype=Projectile\ntrigger1=time=5\nprojid=5\nprojanim=7102\nprojhits=1\nprojremovetime=20\ndamage=0\nhitflag=MAFD\nattr=S,NA\npausetime=10,15\np1stateno=7019\np2stateno=7018\n'
                 if k==4: b=b.replace('type=Projectile\n','type=HitDef\n')
-                if k==5: b=b.replace('p1stateno=7019\n','')+'[State 7010, segue]\ntype=ChangeState\ntrigger1=time=30\nvalue=7019\n'
+                if k in (5,)+tuple(range(12,30)): b=b.replace('p1stateno=7019\n','')+'[State 7010, segue]\ntype=ChangeState\ntrigger1=time=30\nvalue=7019\n'
                 if k==6: b=b.replace('p2stateno=7018\n','')
                 c=capo40(7019,'juggle=2\n' if k==2 else '')+colpo40(7019,t,'MAFD'); c=c.replace('type=S','type=C',1) if k==3 else c
                 b+=c.replace('hitflag=MAFD\n','') if k==2 else c
@@ -2912,7 +2918,27 @@ if __name__=='__main__':
                 b+=f'[State 7019, segna]\ntype=VarSet\ntrigger1=time>{t} && {"projhit6 = 1" if k in (9,11) else "movehit"} && var(10)=0\nv=10\nvalue=time-{t}\n'
                 if k==11: b=b.replace('projremovetime=300\n','projremovetime=300\np2stateno=7018\n')
                 b+=f'[State 7019, stato]\ntype=VarSet\ntrigger1=time={(80 if k==10 else t)+10}\nv=11\nvalue=(enemynear,stateno)/50\n[State 7019, vita]\ntype=VarSet\ntrigger1=time={(80 if k==10 else t)+10}\nv=12\nvalue=20*((enemynear,lifemax)-(enemynear,life))\n'
-                b+='[Statedef 7018]\ntype=S\nmovetype=H\nphysics=N\nvelset=0,0\nctrl=0\n'+('[State 7018, tipo]\ntype=StateTypeSet\ntrigger1=time=60\nmovetype=I\n' if k==7 else '')+'[State 7018, torna]\ntype=SelfState\ntrigger1=time=180\nvalue=7000\n'+('[State 7018, torna2]\ntype=SelfState\ntrigger1=time=60\nvalue=7016\n[Statedef 7016]\ntype=S\nmovetype=H\nphysics=N\nanim=7012\nvelset=0,0\n[State 7016, torna]\ntype=ChangeState\ntrigger1=time=100\nvalue=7000\n' if k==8 else '')+'[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                if k in (12,13,16): b=b.replace('[State 7010, segue]\ntype=ChangeState\ntrigger1=time=30\nvalue=7019','[State 7010, segue]\ntype=ChangeState\ntrigger1=time=30\nvalue=7025')+f'[Statedef 7025]\ntype=S\nmovetype={"A" if k==13 else "I"}\nphysics=N\nanim=7012\nctrl=0\n[State 7025, poi]\ntype=ChangeState\ntrigger1=time=10\nvalue=7019\n'
+                if k==17: b=b.replace('projid=5\n','')
+                if k==18: b=b.replace(f'[State 7019, colpo]\ntype=HitDef\ntrigger1=time={t}\n',f'[State 7019, colpo]\ntype=HitDef\ntrigger1=time>={t}\n')
+                if k==19: b=b.replace('[State 7010, lancia]',colpo40(7010,1,'MAFD')+'[State 7010, lancia]')
+                if k==20: b=b.replace('attr=S,HA','attr=S,SP')
+                if k==21: b=b.replace('pausetime=0,0','pausetime=8,8')
+                vuoto='attr=S,NA\nhitflag=D\ndamage=0\n'
+                if k in (22,24,26): b=b.replace('[State 7010, lancia]','[State 7010, vuoto]\ntype=HitDef\ntrigger1=time=1\n'+vuoto+'[State 7010, lancia]')
+                if k in (23,24): b=b.replace('[State 7010, lancia]','[State 7010, vuoto]\ntype=Projectile\ntrigger1=time=1\nprojid=9\nprojanim=7102\nprojhits=1\nprojremovetime=2\n'+vuoto+'[State 7010, lancia]')
+                if k in (25,26): b=b.replace('p2stateno=7018\n','ground.type=high\nground.hittime=150\nground.slidetime=0\nground.velocity=0,0\n')
+                if k in (27,28,29):
+                    x=b.index('[State 7010, lancia]'); y=b.index('[State 7010, segue]'); proiettile=b[x:y]; x2=b.index('[State 7019, colpo]'); y2=b.index('[State 7019, segna]') if '[State 7019, segna]' in b else len(b); colpo=b[x2:y2]
+                    nasce='[State 7010, aiuto]\ntype=Helper\ntrigger1=time=1\nstateno=7026\nid=7026\nname="a"\npos=0,0\n'; b=b.replace('[State 7010, segue]',nasce+'[State 7010, segue]')
+                    suo=colpo.replace('State 7019','State 7026').replace(f'trigger1=time={t}\n',f'trigger1=time={t+30}\n')
+                    if k==27: b=b.replace(colpo,''); corpo=suo
+                    if k==28: b=b.replace(proiettile,''); corpo=proiettile.replace('State 7010','State 7026').replace('type=Projectile','type=HitDef')
+                    if k==29: b=b.replace(proiettile,'').replace(colpo,''); corpo=proiettile.replace('State 7010','State 7026')+suo
+                    aiuto='[Statedef 7026]\ntype=S\nmovetype=A\nphysics=N\nanim=7102\nctrl=0\n'+corpo
+                else: aiuto=''
+                if k==15: b+='[State 7019, pausa]\ntype=SuperPause\ntrigger1=time=1\ntime=30\nmovetime=30\nanim=-1\nsound=-1\ndarken=0\n'
+                b+=aiuto+'[Statedef 7018]\ntype=S\nmovetype=H\nphysics=N\nvelset=0,0\nctrl=0\n'+('[State 7018, tipo]\ntype=StateTypeSet\ntrigger1=time=60\nmovetype=I\n' if k==7 else '')+'[State 7018, torna]\ntype=SelfState\ntrigger1=time=180\nvalue=7000\n'+('[State 7018, torna2]\ntype=SelfState\ntrigger1=time=60\nvalue=7016\n[Statedef 7016]\ntype=S\nmovetype=H\nphysics=N\nanim=7012\nvelset=0,0\n[State 7016, torna]\ntype=ChangeState\ntrigger1=time=100\nvalue=7000\n' if k==8 else '')+'[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
                 b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7019 && time>150') for n in range(3))
                 b=b.encode()
             open(D55+f'/{nome}.{e}','wb').write(b)
