@@ -1,3 +1,4 @@
+#include "infotitolo.h"
 #include "titlescreen.h"
 #include "squadre.h"
 
@@ -428,6 +429,7 @@ static void loadTitleScreen() {
 	addMenuPoint("menu.itemname.exit", exitCB);
 
 	loadBoxCursor();
+	loadInfoTitolo();
 
 	gTitleScreenData.mMenuBasePosition = gTitleScreenData.mHeader.mMenuPosition;
 	gTitleScreenData.mMenuTargetPosition = gTitleScreenData.mMenuBasePosition;
@@ -448,6 +450,7 @@ static void loadTitleScreen() {
 }
 
 static void unloadTitleScreen() {
+	unloadInfoTitolo();
 	unloadMugenDefScript(&gTitleScreenData.mScript);
 	unloadMugenSpriteFile(&gTitleScreenData.mSprites);
 	unloadMugenAnimationFile(&gTitleScreenData.mAnimations);
@@ -483,7 +486,7 @@ static void updateMenuElementPositions() {
 	int l = vector_size(&gTitleScreenData.mMenus);
 	for (i = 0; i < l; i++) {
 		MenuText* e = (MenuText*)vector_get(&gTitleScreenData.mMenus, i);
-		setMugenTextPosition(e->mTextID, vecAdd(gTitleScreenData.mMenuBasePosition, e->mOffset));
+		setMugenTextPosition(e->mTextID, vecAdd(gTitleScreenData.mMenuBasePosition + Vector3D(getSpostamentoVoceMenu(i), 0, 0), e->mOffset));
 	}
 }
 
@@ -525,6 +528,10 @@ static void updateDemoMode() {
 }
 
 static void updateTitleScreen() {
+	if (updateInfoTitolo()) { // col riquadro aperto il menu non risponde
+		updateMenuElementPositions();
+		return;
+	}
 	updateItemSelection();
 	updateMenuBasePosition();
 	updateMenuElementPositions();
@@ -536,6 +543,6 @@ static void updateTitleScreen() {
 static Screen gDreamTitleScreen;
 
 Screen* getDreamTitleScreen() {
-	gDreamTitleScreen = makeScreen(loadTitleScreen, updateTitleScreen, NULL, unloadTitleScreen);
+	gDreamTitleScreen = makeScreen(loadTitleScreen, updateTitleScreen, drawInfoTitolo, unloadTitleScreen);
 	return &gDreamTitleScreen;
 }

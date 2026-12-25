@@ -44,6 +44,11 @@ namespace prism {
 		return fine;
 	}
 
+	bool tastoF1DaCopione() {
+		for (const auto& c : gCopione.mComandi) if (c.mNome == "f1" && c.mFotogramma == gCopione.mFotogramma) return true;
+		return false;
+	}
+
 	// Le prove con tasti "2..." si comportano come se il secondo controller fosse collegato.
 	bool secondoNelCopione() {
 		leggiCopione();

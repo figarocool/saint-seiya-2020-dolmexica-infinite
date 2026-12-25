@@ -361,7 +361,15 @@ namespace prism {
 		gAttesaGiocatore = -1;
 		return false;
 	}
-	bool premutoTastoFunzione(int) { return false; }
+	// La console non ha i tasti funzione: SELECT vale F1.
+	bool premutoTastoFunzione(int tNumero) {
+		static bool prima = false;
+		if (tNumero != 1) return false;
+		const bool ora = gPrismVitaInputData.mController[0].mState.buttons & SCE_CTRL_SELECT;
+		const bool appena = ora && !prima;
+		prima = ora;
+		return appena;
+	}
 	bool secondoGiocatorePresente() { static const bool copione = secondoNelCopione(); return copione || gPrismVitaInputData.mPortaSecondo; }
 	void secondoUsaPrimo(bool t) { gPrismVitaInputData.mSecondoUsaPrimo = t; }
 	bool joystickAttivo(int g) { return !g || secondoGiocatorePresente(); }

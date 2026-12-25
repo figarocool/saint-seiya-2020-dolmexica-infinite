@@ -63,7 +63,8 @@ namespace prism {
 	void aspettaTasto(int g, int a) { gPC.mAttesaGiocatore = g; gPC.mAttesaAzione = a; }
 	bool aspettaTastoInCorso() { return gPC.mAttesaGiocatore >= 0; }
 	void annullaAttesaTasto() { gPC.mAttesaGiocatore = -1; }
-	bool premutoTastoFunzione(int n) { return gPC.mFunzione == n; }
+	bool tastoF1DaCopione();
+	bool premutoTastoFunzione(int n) { return gPC.mFunzione == n || (n == 1 && tastoF1DaCopione()); }
 	bool joystickAttivo(int g) { return gPC.mJoystickAttivo[g]; }
 	void impostaJoystickAttivo(int g, bool t) { gPC.mJoystickAttivo[g] = t; }
 	bool secondoGiocatorePresente() { return true; }
