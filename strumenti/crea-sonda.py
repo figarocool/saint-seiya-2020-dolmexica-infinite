@@ -3338,3 +3338,101 @@ if __name__=='__main__':
                 b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>51') for n in range(10))
                 b=b.encode()
             open(D71+f'/{nome}.{e}','wb').write(b)
+# Settantunesima sonda, "vuoto0..9": la spinta fra i due quando a uno (o a entrambi) manca il riquadro Clsn2. P1 a -60, P2 a -50, senza spinta fino al tempo 10.
+# 0 riquadri a entrambi; 1 P2 senza; 2 P2 senza e sdraiato (L); 3 P1 senza; 4 nessuno dei due; 5 P2 senza e poi col riquadro dal tempo 30; 6 P2 col riquadro ma sdraiato;
+# 7 P2 senza, P1 lo attraversa a 8 a fotogramma partendo da -160; 8 come 7 ma P2 sdraiato; 9 come 7 ma P2 col riquadro
+# Righe: 160+posizione di P2 (+20) ai tempi 11, 12, 14, 20, 40; 160+posizione di P1 (+20) agli stessi tempi
+if __name__=='__main__':
+    for k in range(10):
+        nome=f'vuoto{k}'; D72=sys.argv[1]+'/'+nome; os.makedirs(D72,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='air': b=b'[Begin Action 7300]\n0,0,0,0,-1\n\n[Begin Action 7301]\nClsn2: 1\n Clsn2[0] = -12,-90,12,0\n0,0,0,0,-1\n\n'+b
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                p1=-160 if k>=7 else -60
+                b+=f'[State 7000, posto]\ntype=PosSet\ntrigger1=time<=200\nx=ifelse(teamside=1,{p1},-50)\ny=0\n[State 7000, via]\ntype=ChangeState\ntrigger1=time=200\nvalue=ifelse(teamside=1,7010,7011)\n'
+                a1=7300 if k in (3,4) else 7301; a2=7300 if k in (1,2,4,5,7,8) else 7301; t2='L' if k in (2,6,8) else 'S'
+                b+=f'[Statedef 7010]\ntype=S\nmovetype=I\nphysics=N\nanim={a1}\nvelset={8 if k>=7 else 0},0\nctrl=0\n'
+                for n,t in enumerate((11,12,14,20,40)):
+                    b+=f'[State 7010, a]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=floor((enemynear,pos x)+camerapos x+20.5)\n[State 7010, b]\ntype=VarSet\ntrigger1=time={t}\nv={15+n}\nvalue=floor(pos x+camerapos x+20.5)+(time<20)*60\n'
+                b+=f'[Statedef 7011]\ntype={t2}\nmovetype=I\nphysics=N\nanim={a2}\nvelset=0,0\nctrl=0\n[State 7011, niente]\ntype=Null\ntrigger1=1\n'
+                if k==5: b+='[State 7011, box]\ntype=ChangeAnim\ntrigger1=time=30\nvalue=7301\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=stateno=7000 || time<10\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>41') for n in range(10))
+                b=b.encode()
+            open(D72+f'/{nome}.{e}','wb').write(b)
+# Settantaduesima sonda, "richiude0..9": i due sono lontani (telecamera allargata) e la telecamera smette di seguire P2 (ScreenBound value=1, movecamera=0,0). Come si richiude lo zoom, e chi viene trascinato?
+# P1 a 90, P2 a -320, fermi per 200 fotogrammi; dal tempo 1 al tempo 8 (0) o per sempre (1) P2 non e' seguito; 2 come 0 con anche PosFreeze di P2; 3 come 2 ma P2 e' a 190 d'altezza; 4 come 1 con value=0 (P2 libero)
+# 5 nessun ScreenBound, P2 torna di colpo a -100; 6 come 3 ma senza PosFreeze e per sempre; 7 come 1 con P1 a 0 e P2 a -400; 8 come 1 con tutti e due non seguiti; 9 come 2 ma per sempre
+# Righe: 230+x di P1-90 ai tempi 4, 9, 20, 50; 220+camerapos x/2 ai tempi 4, 9, 20, 50; 160+(larghezza inquadrata-320)/2 al 9 e al 50
+if __name__=='__main__':
+    for k in range(10):
+        nome=f'richiude{k}'; D73=sys.argv[1]+'/'+nome; os.makedirs(D73,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                x1,x2=(0,-400) if k==7 else (90,-320)
+                b+=f'[State 7000, posto]\ntype=PosSet\ntrigger1=time<60\nx=ifelse(teamside=1,{x1},{x1}-60)-camerapos x\ny=0\n[State 7000, va]\ntype=PosAdd\ntrigger1=time>=60\nx=ifelse(teamside=1,ifelse(pos x+camerapos x>{x1},-2,0),ifelse(pos x+camerapos x>{x2},4,0))\n[State 7000, su]\ntype=PosSet\ntrigger1=teamside=2 && time>{60 if k in (3,6) else 9999}\ny=-190\n[State 7000, via]\ntype=ChangeState\ntrigger1=time=300\nvalue=ifelse(teamside=1,7010,7011)\n'
+                b+='[Statedef 7010]\ntype=S\nmovetype=I\nphysics=N\nvelset=0,0\nctrl=0\n'
+                for n,t in enumerate((4,9,20,50)):
+                    b+=f'[State 7010, a]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=floor(pos x+camerapos x+.5)+{160-x1}\n[State 7010, b]\ntype=VarSet\ntrigger1=time={t}\nv={14+n}\nvalue=floor((camerapos x)/2+60.5)\n'
+                for n,t in ((8,9),(9,50)): b+=f'[State 7010, c]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=floor((frontedgedist+backedgedist-320)/2)\n'
+                if k==8: b+='[State 7010, fuori]\ntype=ScreenBound\ntrigger1=time>=1\nvalue=1\nmovecamera=0,0\n'
+                b+='[Statedef 7011]\ntype=S\nmovetype=I\nphysics=N\nvelset=0,0\nctrl=0\n[State 7011, niente]\ntype=Null\ntrigger1=1\n'
+                if k!=5: b+=f'[State 7011, fuori]\ntype=ScreenBound\ntrigger1=time>=1{" && time<=8" if k in (0,2,3) else ""}\nvalue={0 if k==4 else 1}\nmovecamera=0,0\n'
+                if k in (2,3,9): b+=f'[State 7011, ferma]\ntype=PosFreeze\ntrigger1=time>=1{" && time<=8" if k in (2,3) else ""}\nvalue=1\n'
+                if k==5: b+='[State 7011, salta]\ntype=PosAdd\ntrigger1=time=1\nx=-220\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>51') for n in range(10))
+                b=b.encode()
+            open(D73+f'/{nome}.{e}','wb').write(b)
+# Settantatreesima sonda, "tirato0..7": come "richiude", ma si guarda dove finisce P2, che la telecamera non segue piu' in orizzontale (ScreenBound value=1, movecamera=0,1).
+# 0 per 8 fotogrammi con PosFreeze, a 190 d'altezza (Alberich, stato 1027); 1 senza PosFreeze; 2 come 0 a terra; 3 come 0 con movecamera=0,0; 4 come 0 per sempre; 5 come 1 a terra; 6 come 0 con PosAdd x=15 al tempo 1; 7 come 6 e poi si allontana dal bordo di 1,6 a fotogramma
+# Righe: 160+(x di P2+320)/2 ai tempi 2, 3, 4, 6, 9, 10, 12, 20, 50; 220+camerapos x/2 al 50
+if __name__=='__main__':
+    for k in range(8):
+        nome=f'tirato{k}'; D74=sys.argv[1]+'/'+nome; os.makedirs(D74,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]; alto=k not in (2,5); fine='' if k==4 else ' && time<=8'
+                b+=f'[State 7000, posto]\ntype=PosSet\ntrigger1=time<60\nx=ifelse(teamside=1,90,30)-camerapos x\ny=0\n[State 7000, va]\ntype=PosAdd\ntrigger1=time>=60\nx=ifelse(teamside=1,0,ifelse(pos x+camerapos x>-320,4,0))\n'
+                if alto: b+='[State 7000, su]\ntype=PosSet\ntrigger1=teamside=2 && time>60\ny=-190\n'
+                b+='[State 7000, via]\ntype=ChangeState\ntrigger1=time=300\nvalue=ifelse(teamside=1,7010,7011)\n[Statedef 7010]\ntype=S\nmovetype=I\nphysics=N\nvelset=0,0\nctrl=0\n'
+                for n,t in enumerate((2,3,4,6,9,10,12,20,50)): b+=f'[State 7010, a]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=floor(((enemynear,pos x)+camerapos x+320)/2+.5)\n'
+                b+='[State 7010, b]\ntype=VarSet\ntrigger1=time=50\nv=19\nvalue=floor((camerapos x)/2+60.5)\n'
+                b+=f'[Statedef 7011]\ntype=A\nmovetype=I\nphysics=N\nvelset=0,0\nctrl=0\n[State 7011, fuori]\ntype=ScreenBound\ntrigger1=time>=1{fine}\nvalue=1\nmovecamera=0,{0 if k==3 else 1}\n'
+                if k in (6,7): b+='[State 7011, piu]\ntype=PosAdd\ntrigger1=time=1\nx=-15\n'
+                if k not in (1,5): b+=f'[State 7011, ferma]\ntype=PosFreeze\ntrigger1=time>=1{fine}\nvalue=1\n'
+                if k==7: b+='[State 7011, via]\ntype=VelSet\ntrigger1=time=9\nx=-1.6\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>51') for n in range(10))
+                b=b.encode()
+            open(D74+f'/{nome}.{e}','wb').write(b)
+# Settantaquattresima sonda, "strappo0..9": P1 fermo a 90 al bordo destro, P2 (a -100) scappa a sinistra con VelSet. Chi viene trascinato mentre lo zoom si apre?
+# 0 a 6; 1 a 9; 2 a 15; 3 a 30; 4 a 9 e a 190 d'altezza; 5 a 9, 20 fotogrammi in la' e 20 indietro; 6 come 5 in alto; 7 di colpo (PosAdd -220); 8 come 7 ma P1 a 0 (non al bordo); 9 a 9 salendo di 6 a fotogramma
+# Righe: 230+(x di P1-90) ai tempi 5, 15, 30, 60; 160+(x di P2+320)/2 agli stessi tempi; 220+camerapos x/2 ai tempi 15 e 60
+if __name__=='__main__':
+    for k in range(10):
+        nome=f'strappo{k}'; D75=sys.argv[1]+'/'+nome; os.makedirs(D75,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]; x1=0 if k==8 else 90; v={0:6,2:15,3:30,7:0,8:0}.get(k,9)
+                b+=f'[State 7000, posto]\ntype=PosSet\ntrigger1=time<150\nx=ifelse(teamside=1,{x1},{x1}-190)-camerapos x\ny=0\n'
+                if k in (4,6): b+='[State 7000, su]\ntype=PosSet\ntrigger1=teamside=2 && time>20\ny=-190\n'
+                b+='[State 7000, via]\ntype=ChangeState\ntrigger1=time=200\nvalue=ifelse(teamside=1,7010,7011)\n[Statedef 7010]\ntype=S\nmovetype=I\nphysics=N\nvelset=0,0\nctrl=0\n'
+                for n,t in enumerate((5,15,30,60)): b+=f'[State 7010, a]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=floor(pos x+camerapos x+.5)+{160-x1}\n[State 7010, b]\ntype=VarSet\ntrigger1=time={t}\nv={14+n}\nvalue=floor(((enemynear,pos x)+camerapos x+320)/2+.5)\n'
+                for n,t in ((8,15),(9,60)): b+=f'[State 7010, c]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=floor((camerapos x)/2+60.5)\n'
+                b+=f'[Statedef 7011]\ntype=A\nmovetype=I\nphysics=N\nvelset=0,0\nctrl=0\n[State 7011, scappa]\ntype=VelSet\ntrigger1=time=1\nx=-{v}*facing\ny={-6 if k==9 else 0}\n[State 7011, basta]\ntype=VelSet\ntrigger1=time=21\nx={9 if k in (5,6) else 0}*facing\ny=0\n[State 7011, fine]\ntype=VelSet\ntrigger1=time=41\nx=0\n'
+                if k in (7,8): b+='[State 7011, salta]\ntype=PosAdd\ntrigger1=time=1\nx=-220*facing\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>61') for n in range(10))
+                b=b.encode()
+            open(D75+f'/{nome}.{e}','wb').write(b)
