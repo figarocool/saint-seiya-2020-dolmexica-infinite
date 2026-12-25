@@ -1495,6 +1495,29 @@ void setHitDataPaletteEffectAddition(DreamPlayer* tPlayer, int tR, int tG, int t
 	e->mPaletteEffectAddition = Vector3DI(tR, tG, tB) / 256.0;
 }
 
+const PlayerHitData& getDatiColpoRicevuto(DreamPlayer* tPlayer)
+{
+	return tPlayer->mActiveHitData;
+}
+
+// palfx.sinadd, palfx.invertall e palfx.color: il lampo che pulsa sul colpito.
+void setHitDataPaletteEffectSine(DreamPlayer* tPlayer, int tR, int tG, int tB, int tPeriod)
+{
+	PlayerHitData* e = &tPlayer->mPassiveHitData;
+	e->mPaletteEffectSineAmplitude = Vector3DI(tR, tG, tB) / 256.0;
+	e->mPaletteEffectSinePeriod = tPeriod;
+}
+
+void setHitDataPaletteEffectInvertAll(DreamPlayer* tPlayer, int tInvertAll)
+{
+	tPlayer->mPassiveHitData.mPaletteEffectInvertAll = tInvertAll;
+}
+
+void setHitDataPaletteEffectColor(DreamPlayer* tPlayer, int tColor)
+{
+	tPlayer->mPassiveHitData.mPaletteEffectColor = tColor / 256.0f;
+}
+
 int getActiveHitDataEnvironmentShakeTime(DreamPlayer* tPlayer)
 {
 	assert(isGeneralPlayer(tPlayer));

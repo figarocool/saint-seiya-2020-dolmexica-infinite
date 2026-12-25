@@ -1100,7 +1100,8 @@ static void loadTimer(MugenDefScript* tScript) {
 	gFightUIData.mTime.mPosition = getMugenDefVectorOrDefault(tScript, "time", "counter.offset", Vector3D(0, 0, 0)) * coordinateScale;
 	gFightUIData.mTime.mPosition.z = 0;
 	gFightUIData.mTime.mPosition = vecAdd(gFightUIData.mTime.mPosition, basePosition);
-	gFightUIData.mTime.mPosition.z+=10;
+	// Il cronometro sta dietro agli sfondi delle mosse, come le barre senza layerno.
+	gFightUIData.mTime.mPosition.z = leggiProfonditaBarre(tScript, "time", "counter", 10, 0);
 
 	gFightUIData.mTime.mFramesPerCount = getMugenDefIntegerOrDefault(tScript, "time", "framespercount", 60);
 

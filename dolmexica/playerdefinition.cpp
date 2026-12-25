@@ -1984,7 +1984,8 @@ static void setPlayerHitPosition(DreamPlayer* p, DreamPlayer* tAttackingPlayer) 
 static void setPlayerHitPaletteEffects(DreamPlayer* p) {
 	const auto duration = getActiveHitDataPaletteEffectTime(p);
 	if (!duration) return;
-	setPlayerPaletteEffect(p, duration, getActiveHitDataPaletteEffectAddition(p), getActiveHitDataPaletteEffectMultiplication(p), Vector3D(0, 0, 0), 1, 0, 1.0, 0);
+	const auto& colpo = getDatiColpoRicevuto(p);
+	setPlayerPaletteEffect(p, duration, getActiveHitDataPaletteEffectAddition(p), getActiveHitDataPaletteEffectMultiplication(p), colpo.mPaletteEffectSineAmplitude, colpo.mPaletteEffectSinePeriod, colpo.mPaletteEffectInvertAll, colpo.mPaletteEffectColor, 0);
 }
 
 void setPlayerHitShakeOver(DreamPlayer* p);

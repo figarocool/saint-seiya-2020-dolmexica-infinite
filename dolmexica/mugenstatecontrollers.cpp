@@ -311,6 +311,9 @@ typedef struct {
 	DreamMugenAssignment* mPaletteEffectTime;
 	DreamMugenAssignment* mPaletteEffectMultiplication;
 	DreamMugenAssignment* mPaletteEffectAddition;
+	DreamMugenAssignment* mPaletteEffectSine;
+	DreamMugenAssignment* mPaletteEffectInvertAll;
+	DreamMugenAssignment* mPaletteEffectColor;
 
 	DreamMugenAssignment* mEnvironmentShakeTime;
 	DreamMugenAssignment* mEnvironmentShakeFrequency;
@@ -402,6 +405,9 @@ static void readHitDefinitionFromGroup(HitDefinitionController* e, MugenDefScrip
 	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("palfx.time", tGroup, &e->mPaletteEffectTime, "0");
 	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("palfx.mul", tGroup, &e->mPaletteEffectMultiplication);
 	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("palfx.add", tGroup, &e->mPaletteEffectAddition);
+	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("palfx.sinadd", tGroup, &e->mPaletteEffectSine);
+	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("palfx.invertall", tGroup, &e->mPaletteEffectInvertAll);
+	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("palfx.color", tGroup, &e->mPaletteEffectColor);
 
 	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("envshake.time", tGroup, &e->mEnvironmentShakeTime);
 	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("envshake.freq", tGroup, &e->mEnvironmentShakeFrequency);
@@ -514,6 +520,9 @@ static void unloadHitDefinitionData(HitDefinitionController* e) {
 	destroyDreamMugenAssignment(e->mPaletteEffectTime);
 	destroyDreamMugenAssignment(e->mPaletteEffectMultiplication);
 	destroyDreamMugenAssignment(e->mPaletteEffectAddition);
+	destroyDreamMugenAssignment(e->mPaletteEffectSine);
+	destroyDreamMugenAssignment(e->mPaletteEffectInvertAll);
+	destroyDreamMugenAssignment(e->mPaletteEffectColor);
 
 	destroyDreamMugenAssignment(e->mEnvironmentShakeTime);
 	destroyDreamMugenAssignment(e->mEnvironmentShakeFrequency);
@@ -3409,6 +3418,11 @@ static void handleHitDefinitionWithController(HitDefinitionController* e, DreamP
 	handleHelperSetOneIntegerElement(&e->mPaletteEffectTime, tPlayer, tHelper, setHitDataPaletteEffectTime, 0);
 	handleHelperSetThreeIntegerElements(&e->mPaletteEffectMultiplication, tPlayer, tHelper, setHitDataPaletteEffectMultiplication, 256, 256, 256);
 	handleHelperSetThreeIntegerElements(&e->mPaletteEffectAddition, tPlayer, tHelper, setHitDataPaletteEffectAddition, 0, 0, 0);
+	int onda[4];
+	evaluateDreamAssignmentAndReturnAsFourIntegersWithDefaultValues(&e->mPaletteEffectSine, tPlayer, &onda[0], &onda[1], &onda[2], &onda[3], 0, 0, 0, 1);
+	setHitDataPaletteEffectSine(tHelper, onda[0], onda[1], onda[2], onda[3]);
+	handleHelperSetOneIntegerElement(&e->mPaletteEffectInvertAll, tPlayer, tHelper, setHitDataPaletteEffectInvertAll, 0);
+	handleHelperSetOneIntegerElement(&e->mPaletteEffectColor, tPlayer, tHelper, setHitDataPaletteEffectColor, 256);
 
 	handleHelperSetOneIntegerElement(&e->mEnvironmentShakeTime, tPlayer, tHelper, setHitDataEnvironmentShakeTime, 0);
 	handleHelperSetOneFloatElement(&e->mEnvironmentShakeFrequency, tPlayer, tHelper, setHitDataEnvironmentShakeFrequency, 60.0);

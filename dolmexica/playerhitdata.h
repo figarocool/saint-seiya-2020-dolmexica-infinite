@@ -216,6 +216,10 @@ typedef struct {
 	int mPaletteEffectTime;
 	Vector3D mPaletteEffectMultiplication;
 	Vector3D mPaletteEffectAddition;
+	Vector3D mPaletteEffectSineAmplitude;
+	int mPaletteEffectSinePeriod;
+	int mPaletteEffectInvertAll;
+	float mPaletteEffectColor;
 
 	int mEnvironmentShakeTime;
 	float mEnvironmentShakeFrequency;
@@ -488,6 +492,10 @@ Vector3D getActiveHitDataPaletteEffectMultiplication(DreamPlayer* tPlayer);
 void setHitDataPaletteEffectMultiplication(DreamPlayer* tPlayer, int tR, int tG, int tB);
 Vector3D getActiveHitDataPaletteEffectAddition(DreamPlayer* tPlayer);
 void setHitDataPaletteEffectAddition(DreamPlayer* tPlayer, int tR, int tG, int tB);
+const PlayerHitData& getDatiColpoRicevuto(DreamPlayer* tPlayer);
+void setHitDataPaletteEffectSine(DreamPlayer* tPlayer, int tR, int tG, int tB, int tPeriod);
+void setHitDataPaletteEffectInvertAll(DreamPlayer* tPlayer, int tInvertAll);
+void setHitDataPaletteEffectColor(DreamPlayer* tPlayer, int tColor);
 
 int getActiveHitDataEnvironmentShakeTime(DreamPlayer* tPlayer);
 void setHitDataEnvironmentShakeTime(DreamPlayer* tPlayer, int tTime);
