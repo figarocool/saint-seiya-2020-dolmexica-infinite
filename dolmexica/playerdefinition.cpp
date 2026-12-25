@@ -1054,28 +1054,22 @@ static void updatePush(DreamPlayer* p) {
 	DreamPlayer* otherPlayer = getPlayerOtherPlayer(p);
 	if (otherPlayer->mPushDisabledFlag) return;
 
-	float frontX1 = getPlayerFrontXPlayer(p, getPlayerCoordinateP(p));
-	float frontX2 = getPlayerFrontXPlayer(otherPlayer, getPlayerCoordinateP(p));
-
-	float x1 = getPlayerPositionX(p, getPlayerCoordinateP(p));
-	float x2 = getPlayerPositionX(otherPlayer, getPlayerCoordinateP(p));
-	
-	float distX = getPlayerDistanceToFrontOfOtherPlayerX(p, getPlayerCoordinateP(p));
 	if (!isRiquadriInContatto(p, otherPlayer)) return;
 
-	if (x1 < x2) {
-		if (frontX1 > frontX2) {
-			setPlayerPositionX(p, x1 - distX / 2, getPlayerCoordinateP(p));
-			setPlayerPositionX(otherPlayer, x2 + distX / 2, getPlayerCoordinateP(p));
-		}
-	}
-	else {
-		if (frontX1 < frontX2) {
-			setPlayerPositionX(p, x1 + distX / 2, getPlayerCoordinateP(p));
-			setPlayerPositionX(otherPlayer, x2 - distX / 2, getPlayerCoordinateP(p));
-		}
-	}
+	const auto coordinataP = getPlayerCoordinateP(p);
+	const auto x1 = getPlayerPositionX(p, coordinataP);
+	const auto x2 = getPlayerPositionX(otherPlayer, coordinataP);
+	const auto isASinistra = x1 < x2 || (x1 == x2 && !p->mRootID);
+	// Conta la larghezza del lato rivolto all'altro: davanti se lo si guarda, dietro se gli si danno le spalle
+	// (sonda "scavalca": succede quando uno passa oltre l'altro).
+	const auto larghezza1 = (getPlayerIsFacingRight(p) == isASinistra) ? getPlayerFrontWidthPlayer(p, coordinataP) : getPlayerBackWidthPlayer(p, coordinataP);
+	const auto larghezza2 = (getPlayerIsFacingRight(otherPlayer) != isASinistra) ? getPlayerFrontWidthPlayer(otherPlayer, coordinataP) : getPlayerBackWidthPlayer(otherPlayer, coordinataP);
+	const auto sovrapposti = larghezza1 + larghezza2 - std::fabs(x2 - x1);
+	if (sovrapposti <= 0) return;
 
+	const auto spinta = isASinistra ? -sovrapposti / 2 : sovrapposti / 2;
+	setPlayerPositionX(p, x1 + spinta, coordinataP);
+	setPlayerPositionX(otherPlayer, x2 - spinta, coordinataP);
 }
 
 static void updateAngle(DreamPlayer* p) {

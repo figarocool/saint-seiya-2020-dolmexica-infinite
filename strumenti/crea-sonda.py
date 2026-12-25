@@ -2190,3 +2190,64 @@ if __name__=='__main__':
                 b=b.decode(); i=b.index('[State 7010, orizzontale]'); j=b.index('[Statedef -2]')
                 b=(b[:i]+''.join(f'[State 7010, m]\ntype=VarSet\ntrigger1=time={5+q}\nv={10+n}\nvalue={m}-20\n' for n,q in enumerate((1,2,4,7,11)))+b[j:]).encode()
             open(D32+f'/{nome}.{e}','wb').write(b)
+# Trentaduesima sonda, "scavalca0/1": larghezze da terra 40 davanti e 70 dietro, in aria 15 e 25. I due vengono messi vicini senza spinta,
+# poi la spinta torna. Cinque casi per sonda: (x di P1, x di P2, verso di P1, verso di P2, tipo di P2).
+# Righe pari: 20+distanza con segno (+110); righe dispari: 160 + spostamento di P1.
+SCAVALCA=[[(0,-10,1,-1,'S'),(0,-10,1,1,'S'),(0,-10,-1,1,'S'),(0,10,-1,1,'S'),(0,10,1,1,'S')],[(200,130,1,-1,'S'),(200,130,-1,1,'S'),(0,-10,1,-1,'L'),(0,-10,1,-1,'A'),(200,200,1,-1,'S')]]
+if __name__=='__main__':
+    for k,casi in enumerate(SCAVALCA):
+        nome=f'scavalca{k}'; D33=sys.argv[1]+'/'+nome; os.makedirs(D33,exist_ok=True)
+        for e in ['sff','snd','cmd']: shutil.copy(D+f'/sonda.{e}',D33+f'/{nome}.{e}')
+        shutil.copy(sys.argv[1]+'/spinge/spinge.air',D33+f'/{nome}.air')
+        open(D33+f'/{nome}.def','w').write(open(D+'/sonda.def').read().replace('sonda',nome))
+        c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]
+        for a,b in (('ground.back',70),('ground.front',40),('air.back',25),('air.front',15)): c=re.sub(re.escape(a)+r' *= *\d+',f'{a}={b}',c)
+        c+='''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=7012
+velset=0,0
+ctrl=0
+'''
+        for n,(x1,x2,f1,f2,t2) in enumerate(casi):
+            q=f'(time=[{60+50*n},{60+50*n+49}])'; r=f'(time=[{60+50*n},{60+50*n+34}])'
+            c+=f'''[State 7000, tipo]
+type=StateTypeSet
+trigger1={q} && (teamside=2)
+statetype={t2}
+[State 7000, verso]
+type=Turn
+trigger1={r} && (facing!=ifelse(teamside=1,{f1},{f2}))
+[State 7000, posto]
+type=PosSet
+trigger1={r}
+x=ifelse(teamside=1,{x1},{x2})
+y=0
+[State 7000, niente]
+type=PlayerPush
+trigger1={r}
+value=0
+[State 7000, m]
+type=VarSet
+trigger1=time={60+50*n+30}
+v=40
+value=0
+[State 7000, prima]
+type=VarSet
+trigger1=time={60+50*n+34}
+v=30
+value=floor(pos x+.5)
+[State 7000, distanza]
+type=VarSet
+trigger1=time={60+50*n+45}
+v={10+2*n}
+value=floor((enemynear,pos x)-pos x+.5)
+[State 7000, spostamento]
+type=VarSet
+trigger1=time={60+50*n+45}
+v={11+2*n}
+value=floor(pos x+.5)-var(30)
+'''.replace('[State 7000, m]\ntype=VarSet\ntrigger1=time=%d\nv=40\nvalue=0\n'%(60+50*n+30),'')
+        c+='[Statedef -2]\n'+''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && time>310') for n in range(10))
+        open(D33+f'/{nome}.cns','w').write(c)
