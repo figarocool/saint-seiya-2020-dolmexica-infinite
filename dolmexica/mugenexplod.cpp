@@ -1082,6 +1082,7 @@ static int removeSingleExplodAlways(void* /*tCaller*/, Explod& tData) {
 
 void removeAllExplods()
 {
+	togliScintilleSuperPausa();
 	stl_int_map_remove_predicate(gMugenExplod.mExplods, removeSingleExplodAlways);
 }
 

@@ -2635,3 +2635,23 @@ if __name__=='__main__':
                 b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'+''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>60') for n in range(2))
                 b=b.encode()
             open(D42+f'/{nome}.{e}','wb').write(b)
+# Quarantaduesima sonda, "scintilla0-3": l'animazione della superpausa. 0: animazione senza fine con pausa di 20 (resta dopo la pausa?);
+# 1: animazione di 60 fotogrammi con pausa lunghissima (si ripete?); 2: due superpause di fila con animazioni senza fine (la seconda toglie la prima?);
+# 3: la lancia P2, voltato a sinistra, con un'animazione spostata di 40 (si specchia?).
+# Nella foto finale si contano i punti viola.
+if __name__=='__main__':
+    for k in range(4):
+        nome=f'scintilla{k}'; D43=sys.argv[1]+'/'+nome; os.makedirs(D43,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='air':
+                g=b.decode().replace('\r',''); i=g.index('[Begin Action 7001]'); r=[x for x in g[i:].split('\n')[1:] if x and x[0].isdigit()][0].split(',')
+                b=(g+f'\n[Begin Action 7201]\n{",".join(r[:4])},60\n[Begin Action 7202]\n{r[0]},{r[1]},40,0,-1\n').encode()
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[Statedef 7010]')]
+                def sp(t,anim,durata,x): return f'[State 7000, super]\ntype=SuperPause\ntrigger1=teamside=1 && time={t}\nanim=S{anim}\npos={x},-90\ntime={durata}\ndarken=0\nsound=-1\n'
+                b+=sp(100,7001,20,0) if k==0 else sp(100,7201,9000,0) if k==1 else sp(100,7001,20,0)+sp(140,7001,20,40) if k==2 else sp(100,7202,20,0).replace('teamside=1','teamside=2')
+                b+='[Statedef 7010]\ntype=S\nmovetype=I\nphysics=N\nanim=0\nctrl=0\n[State 7010, fermo]\ntype=Null\ntrigger1=1\n'
+                b=b.encode()
+            open(D43+f'/{nome}.{e}','wb').write(b)

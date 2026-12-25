@@ -22,6 +22,7 @@ void setDreamSuperPausePlayer2DefenseMultiplier(DreamPlayer* tPlayer, float tMul
 void setDreamSuperPausePowerToAdd(DreamPlayer* tPlayer, int tPowerToAdd);
 void setDreamSuperPausePlayerUnhittability(DreamPlayer* tPlayer, int tIsUnhittable);
 int setDreamSuperPauseActiveAndReturnIfWorked(DreamPlayer* tPlayer);
+void togliScintilleSuperPausa();
 int isDreamSuperPauseActive();
 int getDreamSuperPauseTimeSinceStart();
 DreamPlayer* getDreamSuperPauseOwner();

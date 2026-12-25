@@ -1,6 +1,7 @@
 #include "pausecontrollers.h"
 
 #include <assert.h>
+#include <list>
 
 #include <prism/mugenanimationreader.h>
 #include <prism/mugenanimationhandler.h>
@@ -30,11 +31,6 @@ typedef struct {
 	int mMoveTime;
 	int mIsPausingBG;
 
-	int mHasAnimation;
-	MugenAnimationHandlerElement* mMugenAnimationElement;
-
-	Position mAnimationReferencePosition;
-
 	int mIsDarkening;
 	AnimationHandlerElement* mDarkeningAnimationElement;
 
@@ -62,8 +58,31 @@ static struct {
 	PauseControllerData mPause;
 } gPauseControllerData;
 
+// L'animazione della superpausa vive per conto suo (sonda "scintilla"): si vede una volta sola, continua anche a pausa finita
+// e una nuova pausa non la toglie.
+struct ScintillaSuperPausa {
+	Position mPosizione;
+	MugenAnimationHandlerElement* mAnimazione;
+};
+static std::list<ScintillaSuperPausa> gScintille;
+static ScintillaSuperPausa* gUltimaScintilla = NULL; // quella della superpausa che si sta avviando
+
+static void scintillaFinita(void* tDato) {
+	gScintille.remove_if([tDato](const ScintillaSuperPausa& s) { return &s == tDato; });
+	if (gUltimaScintilla == tDato) gUltimaScintilla = NULL;
+}
+
+void togliScintilleSuperPausa() {
+	for (auto& s : gScintille) removeMugenAnimation(s.mAnimazione);
+	gScintille.clear();
+	gUltimaScintilla = NULL;
+}
+
 static void loadPauseControllerHandler(void*) {
 	setProfilingSectionMarkerCurrentFunction();
+
+	gScintille.clear();
+	gUltimaScintilla = NULL;
 
 	gPauseControllerData.mSuperPause.mIsActive = 0;
 	gPauseControllerData.mSuperPause.mWasFinishedThisFrame = 0;
@@ -145,7 +164,6 @@ static void ripartiDopoPausa() {
 }
 
 static void togliEffettiSuperPausa() {
-	if (gPauseControllerData.mSuperPause.mHasAnimation) removeMugenAnimation(gPauseControllerData.mSuperPause.mMugenAnimationElement);
 	if (gPauseControllerData.mSuperPause.mIsDarkening) removeHandledAnimation(gPauseControllerData.mSuperPause.mDarkeningAnimationElement);
 }
 
@@ -189,19 +207,14 @@ void setDreamSuperPauseIsPausingBG(DreamPlayer* /*tPlayer*/, int tIsPausingBG)
 
 void setDreamSuperPauseAnimation(DreamPlayer* tPlayer, int tIsInPlayerFile, int tAnimationNumber)
 {
-	if (tAnimationNumber == -1) {
-		gPauseControllerData.mSuperPause.mHasAnimation = 0;
-		return;
-	}
+	gUltimaScintilla = NULL;
+	if (tAnimationNumber == -1) return;
 
 	MugenAnimation* animation;
 	MugenSpriteFile* sprites;
 	float baseScale;
 	if (tIsInPlayerFile) {
-		if (!doesPlayerHaveAnimationHimself(tPlayer, tAnimationNumber)) {
-			gPauseControllerData.mSuperPause.mHasAnimation = 0;
-			return;
-		}
+		if (!doesPlayerHaveAnimationHimself(tPlayer, tAnimationNumber)) return;
 		animation = getPlayerAnimation(tPlayer, tAnimationNumber);
 		sprites = getPlayerSprites(tPlayer);
 		baseScale = getPlayerToCameraScale(tPlayer);
@@ -212,13 +225,17 @@ void setDreamSuperPauseAnimation(DreamPlayer* tPlayer, int tIsInPlayerFile, int 
 		baseScale = (getScreenSize().x / float(getDreamUICoordinateP())) * getDreamUIFightFXScale();
 	}
 
-	gPauseControllerData.mSuperPause.mHasAnimation = 1;
-	gPauseControllerData.mSuperPause.mMugenAnimationElement = addMugenAnimation(animation, sprites, Vector3D(0, 0, 0));
-	setMugenAnimationBasePosition(gPauseControllerData.mSuperPause.mMugenAnimationElement, &gPauseControllerData.mSuperPause.mAnimationReferencePosition);
-	setMugenAnimationCameraPositionReference(gPauseControllerData.mSuperPause.mMugenAnimationElement, getDreamMugenStageHandlerCameraPositionReference());
-	setMugenAnimationBaseDrawScale(gPauseControllerData.mSuperPause.mMugenAnimationElement, baseScale);
-	setMugenAnimationCameraEffectPositionReference(gPauseControllerData.mSuperPause.mMugenAnimationElement, getDreamMugenStageHandlerCameraEffectPositionReference());
-	setMugenAnimationCameraScaleReference(gPauseControllerData.mSuperPause.mMugenAnimationElement, getDreamMugenStageHandlerCameraZoomReference());
+	gScintille.emplace_back();
+	gUltimaScintilla = &gScintille.back();
+	const auto elemento = gUltimaScintilla->mAnimazione = addMugenAnimation(animation, sprites, Vector3D(0, 0, 0));
+	setMugenAnimationBasePosition(elemento, &gUltimaScintilla->mPosizione);
+	setMugenAnimationCameraPositionReference(elemento, getDreamMugenStageHandlerCameraPositionReference());
+	setMugenAnimationBaseDrawScale(elemento, baseScale);
+	setMugenAnimationCameraEffectPositionReference(elemento, getDreamMugenStageHandlerCameraEffectPositionReference());
+	setMugenAnimationCameraScaleReference(elemento, getDreamMugenStageHandlerCameraZoomReference());
+	setMugenAnimationFaceDirection(elemento, getPlayerIsFacingRight(tPlayer)); // guarda dalla parte di chi la lancia
+	setMugenAnimationNoLoop(elemento);
+	setMugenAnimationCallback(elemento, scintillaFinita, gUltimaScintilla);
 }
 
 void setDreamSuperPauseSound(DreamPlayer* tPlayer, int tIsInPlayerFile, int tSoundGroup, int tSoundItem)
@@ -241,7 +258,7 @@ void setDreamSuperPausePosition(DreamPlayer* tPlayer, float tX, float tY, int tC
 
 	const auto superPauseOffset = transformDreamCoordinatesVector2D(Vector2D(tX, tY), tCoordinateP, getDreamMugenStageHandlerCameraCoordinateP());
 	const auto playerPosition = getDreamStageCoordinateSystemOffset(getDreamMugenStageHandlerCameraCoordinateP()) + getPlayerPosition(tPlayer, getDreamMugenStageHandlerCameraCoordinateP());
-	gPauseControllerData.mSuperPause.mAnimationReferencePosition = (superPauseOffset + playerPosition).xyz(SUPERPAUSE_Z);
+	if (gUltimaScintilla) gUltimaScintilla->mPosizione = (superPauseOffset + playerPosition).xyz(SUPERPAUSE_Z);
 }
 
 void setDreamSuperPauseDarkening(DreamPlayer* /*tPlayer*/, int tIsDarkening)
