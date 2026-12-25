@@ -34,6 +34,19 @@ float getConfigGameSpeedTimeFactor();
 int isDrawingShadowsConfig();
 
 void setDefaultOptionVariables();
+// Volumi come in MUGEN 1.1, da 0 a 100
+enum TipoVolume { VOLUME_GENERALE, VOLUME_EFFETTI, VOLUME_MUSICA };
+int getVolumeOpzione(TipoVolume tTipo);
+void setVolumeOpzione(TipoVolume tTipo, int tValore);
+// Opzioni delle squadre
+int getVantaggioSingolo(); // vita, in percentuale, di chi combatte da solo contro una coppia
+void setVantaggioSingolo(int tPercentuale);
+bool getSquadraPerdeAlKO();
+void setSquadraPerdeAlKO(bool tPerde);
+void setOpzioniSquadrePredefinite();
+// Opzioni e tasti scelti dal giocatore (opzioni.txt)
+bool salvaOpzioni();
+bool caricaOpzioni();
 int getDifficulty();
 void setDifficulty(int tDifficulty);
 float getLifeStartPercentage();

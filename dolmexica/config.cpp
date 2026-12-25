@@ -20,6 +20,8 @@
 #include "fightdebug.h"
 #include "fightui.h"
 
+#include <prism/tasti.h>
+
 using namespace std;
 
 typedef struct {
@@ -30,6 +32,9 @@ typedef struct {
 	int mGameSpeed;
 	int mWavVolume;
 	int mMidiVolume;
+	int mVolumi[3] = { 100, 70, 80 }; // generale, effetti, musica
+	int mVantaggioSingolo = 150;
+	int mSquadraPerdeAlKO = 0;
 } ConfigOptionsResettableData;
 
 typedef struct {
@@ -115,6 +120,8 @@ static void loadConfigOptions(MugenDefScript* tScript) {
 	gConfigData.mOptions.mDefault.mWavVolume = getMugenDefIntegerOrDefault(tScript, "options", "wavvolume", 50);
 	gConfigData.mOptions.mDefault.mMidiVolume = getMugenDefIntegerOrDefault(tScript, "options", "midivolume", 50);
 	
+	gConfigData.mOptions.mDefault.mVantaggioSingolo = getMugenDefIntegerOrDefault(tScript, "options", "team.1vs2life", 150);
+	gConfigData.mOptions.mDefault.mSquadraPerdeAlKO = getMugenDefIntegerOrDefault(tScript, "options", "team.loseonko", 0);
 	gConfigData.mOptions.mMotif = getSTLMugenDefStringOrDefault(tScript, "options", "motif", "data/system.def");
 }
 
@@ -167,10 +174,10 @@ static void loadConfigSound(MugenDefScript* tScript) {
 		gConfigData.mSound.mIsPlayingSound = getMugenDefIntegerOrDefault(tScript, "sound", "sound", 1);
 		gConfigData.mSound.mAreStereoEffectsActive = getMugenDefIntegerOrDefault(tScript, "sound", "stereoeffects", 1);
 		gConfigData.mSound.mPanningWidthFactor = getMugenDefIntegerOrDefault(tScript, "sound", "panningwidth", 240) / 255.0f;
-		const auto generale = getMugenDefIntegerOrDefault(tScript, "sound", "mastervolume", 100) / 100.0f;
 		gConfigData.mSound.mMasterWavVolumeFactor = 1.0f;
-		gConfigData.mSound.mWavVolumeFactor = generale * getMugenDefIntegerOrDefault(tScript, "sound", "bgmvolume", 80) / 100.0f;
-		gConfigData.mSound.mMidiVolumeFactor = generale * getMugenDefIntegerOrDefault(tScript, "sound", "wavvolume", 70) / 100.0f;
+		gConfigData.mOptions.mDefault.mVolumi[VOLUME_GENERALE] = getMugenDefIntegerOrDefault(tScript, "sound", "mastervolume", 100);
+		gConfigData.mOptions.mDefault.mVolumi[VOLUME_EFFETTI] = getMugenDefIntegerOrDefault(tScript, "sound", "wavvolume", 70);
+		gConfigData.mOptions.mDefault.mVolumi[VOLUME_MUSICA] = getMugenDefIntegerOrDefault(tScript, "sound", "bgmvolume", 80);
 		gConfigData.mOptions.mDefault.mWavVolume = 100;
 		gConfigData.mOptions.mDefault.mMidiVolume = 100;
 	}
@@ -307,6 +314,7 @@ void loadMugenConfig() {
 	unloadMugenDefScript(&script);
 
 	setDefaultOptionVariables();
+	caricaOpzioni();
 
 	if (isOnDreamcast()) {
 		loadMugenConfigSave(PrismSaveSlot::AUTOMATIC);
@@ -504,11 +512,75 @@ int isDrawingShadowsConfig()
 	return gConfigData.mConfig.mIsDrawingShadows;
 }
 
-void setDefaultOptionVariables() {
-	gConfigData.mOptions.mActive = gConfigData.mOptions.mDefault;
-
+// Nel motore "wav" e' la musica e "midi" gli effetti.
+static void applicaVolumi() {
+	const auto* v = gConfigData.mOptions.mActive.mVolumi;
+	gConfigData.mSound.mWavVolumeFactor = v[VOLUME_GENERALE] * v[VOLUME_MUSICA] / 10000.0f;
+	gConfigData.mSound.mMidiVolumeFactor = v[VOLUME_GENERALE] * v[VOLUME_EFFETTI] / 10000.0f;
 	setVolume(parseGameWavVolumeToPrism(getGameWavVolume()));
 	setSoundEffectVolume(parseGameMidiVolumeToPrism(getGameMidiVolume()));
+}
+
+void setDefaultOptionVariables() {
+	gConfigData.mOptions.mActive = gConfigData.mOptions.mDefault;
+	applicaVolumi();
+}
+
+int getVolumeOpzione(TipoVolume tTipo) { return gConfigData.mOptions.mActive.mVolumi[tTipo]; }
+void setVolumeOpzione(TipoVolume tTipo, int tValore) { gConfigData.mOptions.mActive.mVolumi[tTipo] = tValore; applicaVolumi(); }
+int getVantaggioSingolo() { return gConfigData.mOptions.mActive.mVantaggioSingolo; }
+void setVantaggioSingolo(int t) { gConfigData.mOptions.mActive.mVantaggioSingolo = t; }
+bool getSquadraPerdeAlKO() { return gConfigData.mOptions.mActive.mSquadraPerdeAlKO != 0; }
+void setSquadraPerdeAlKO(bool t) { gConfigData.mOptions.mActive.mSquadraPerdeAlKO = t; }
+void setOpzioniSquadrePredefinite() {
+	gConfigData.mOptions.mActive.mVantaggioSingolo = gConfigData.mOptions.mDefault.mVantaggioSingolo;
+	gConfigData.mOptions.mActive.mSquadraPerdeAlKO = gConfigData.mOptions.mDefault.mSquadraPerdeAlKO;
+}
+
+// Le scelte del giocatore stanno in un file a parte: i dati originali del gioco non si toccano.
+#ifdef VITA
+static const char* FILE_OPZIONI = "ux0:data/cavalieri/opzioni.txt";
+#else
+static const char* FILE_OPZIONI = "opzioni.txt";
+#endif
+
+bool salvaOpzioni() {
+	FILE* f = fopen(FILE_OPZIONI, "w");
+	if (!f) return false;
+	const auto& o = gConfigData.mOptions.mActive;
+	fprintf(f, "difficolta %d\nvita %d\ntempo %d\nvelocita %d\n", o.mDifficulty, o.mLifeStartPercentageNumber, o.mIsTimerInfinite ? -1 : o.mTimerDuration, o.mGameSpeed);
+	fprintf(f, "generale %d\neffetti %d\nmusica %d\nvantaggio %d\nperdeko %d\n", o.mVolumi[0], o.mVolumi[1], o.mVolumi[2], o.mVantaggioSingolo, o.mSquadraPerdeAlKO);
+	for (int g = 0; g < 2; g++) {
+		fprintf(f, "joystick%d %d\n", g + 1, int(joystickAttivo(g)));
+		for (int a = 0; a < AZIONI_TASTI; a++) fprintf(f, "tasto%d_%d %d\n", g + 1, a, codiceTasto(g, a));
+	}
+	return fclose(f) == 0;
+}
+
+bool caricaOpzioni() {
+	FILE* f = fopen(FILE_OPZIONI, "r");
+	if (!f) return false;
+	auto& o = gConfigData.mOptions.mActive;
+	char nome[64];
+	int v, g, a;
+	const auto tra = [](int t, int tMinimo, int tMassimo) { return std::min(tMassimo, std::max(tMinimo, t)); };
+	while (fscanf(f, "%63s %d", nome, &v) == 2) {
+		const std::string n = nome;
+		if (n == "difficolta") o.mDifficulty = tra(v, 1, 8);
+		else if (n == "vita") o.mLifeStartPercentageNumber = tra(v, 30, 300);
+		else if (n == "tempo") { o.mIsTimerInfinite = v < 0; if (v > 0) o.mTimerDuration = v; }
+		else if (n == "velocita") o.mGameSpeed = tra(v, -9, 9);
+		else if (n == "generale") o.mVolumi[0] = tra(v, 0, 100);
+		else if (n == "effetti") o.mVolumi[1] = tra(v, 0, 100);
+		else if (n == "musica") o.mVolumi[2] = tra(v, 0, 100);
+		else if (n == "vantaggio") o.mVantaggioSingolo = tra(v, 30, 300);
+		else if (n == "perdeko") o.mSquadraPerdeAlKO = v != 0;
+		else if (sscanf(nome, "joystick%d", &g) == 1 && g >= 1 && g <= 2) impostaJoystickAttivo(g - 1, v != 0);
+		else if (sscanf(nome, "tasto%d_%d", &g, &a) == 2 && g >= 1 && g <= 2 && a >= 0 && a < AZIONI_TASTI) impostaCodiceTasto(g - 1, a, v);
+	}
+	fclose(f);
+	applicaVolumi();
+	return true;
 }
 
 int getDifficulty()

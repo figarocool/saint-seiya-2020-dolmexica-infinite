@@ -13,6 +13,10 @@
 #include "prism/clipboardhandler.h"
 
 using namespace std;
+#ifdef PRISM_GL
+#include "prism/tasti.h"
+#endif
+
 namespace prism {
 #ifdef PRISM_GL
 	bool premutoDaCopione(int tTasto); // gl/copione.cpp
@@ -317,6 +321,34 @@ namespace prism {
 	{
 		gButtonMapping[i][tTargetButton] = tButtonValue;
 	}
+
+#ifdef PRISM_GL
+	// Tasti riassegnabili (vedi tasti.h): qui sono i pulsanti della console.
+	static int gAttesaGiocatore = -1, gAttesaAzione = 0;
+	static bool gAttesaLiberi = false;
+	std::string nomeTasto(int g, int a) {
+		static const char* nomi[] = { "Cross", "Circle", "Square", "Triangle", "L", "R", "left", "right", "up", "down", "Start" };
+		return nomi[int(gButtonMapping[g][a])];
+	}
+	int codiceTasto(int g, int a) { return int(gButtonMapping[g][a]); }
+	void impostaCodiceTasto(int g, int a, int c) { if (c >= 0 && c < AZIONI_TASTI) gButtonMapping[g][a] = ControllerButtonPrism(c); }
+	void tastiPredefiniti(int g) { for (int a = 0; a < AZIONI_TASTI; a++) gButtonMapping[g][a] = ControllerButtonPrism(a); }
+	void aspettaTasto(int g, int a) { gAttesaGiocatore = g; gAttesaAzione = a; gAttesaLiberi = false; }
+	void annullaAttesaTasto() { gAttesaGiocatore = -1; }
+	bool aspettaTastoInCorso() {
+		if (gAttesaGiocatore < 0) return false;
+		int premuto = -1;
+		for (int a = 0; a < AZIONI_TASTI; a++) if (gVitaButtonMapping[a](0)) premuto = a;
+		if (premuto < 0) { gAttesaLiberi = true; return true; } // prima si aspetta che siano tutti rilasciati
+		if (!gAttesaLiberi) return true;
+		impostaCodiceTasto(gAttesaGiocatore, gAttesaAzione, premuto);
+		gAttesaGiocatore = -1;
+		return false;
+	}
+	bool premutoTastoFunzione(int) { return false; }
+	bool joystickAttivo(int g) { return !g; }
+	void impostaJoystickAttivo(int, bool) {}
+#endif
 
 	KeyboardKeyPrism getButtonForKeyboard(int i, ControllerButtonPrism tTargetButton)
 	{

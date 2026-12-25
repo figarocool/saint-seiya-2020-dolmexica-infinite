@@ -26,6 +26,7 @@
 #include "prism/texture.h"
 #include "prism/log.h"
 #include "prism/wrapper.h"
+#include "prism/tasti.h"
 
 namespace prism {
 	enum Tasto { T_A, T_B, T_X, T_Y, T_L, T_R, T_SINISTRA, T_DESTRA, T_SU, T_GIU, T_START, T_TOTALE };
@@ -38,7 +39,33 @@ namespace prism {
 		SDL_GameController* mJoystick[2] = {};
 		bool mIndietro = false;
 		uint64_t mUltimo = 0;
+		bool mJoystickAttivo[2] = { true, true };
+		int mAttesaGiocatore = -1, mAttesaAzione = 0;
+		int mFunzione = 0; // tasto F1...F12 premuto in questo fotogramma
 	} gPC;
+
+	// ordine: a b x y z c sinistra destra su giu start
+	static const SDL_Scancode TASTI_PREDEFINITI[2][T_TOTALE] = {
+		{ SDL_SCANCODE_Z, SDL_SCANCODE_X, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D, SDL_SCANCODE_C,
+			SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_RETURN },
+		{ SDL_SCANCODE_F, SDL_SCANCODE_G, SDL_SCANCODE_R, SDL_SCANCODE_T, SDL_SCANCODE_Y, SDL_SCANCODE_H,
+			SDL_SCANCODE_J, SDL_SCANCODE_L, SDL_SCANCODE_I, SDL_SCANCODE_K, SDL_SCANCODE_RSHIFT } };
+	static int* tastiera(int g) {
+		static int tasti[2][T_TOTALE];
+		static bool pronta = false;
+		if (!pronta) { pronta = true; for (int i = 0; i < 2; i++) for (int k = 0; k < T_TOTALE; k++) tasti[i][k] = TASTI_PREDEFINITI[i][k]; }
+		return tasti[g];
+	}
+	std::string nomeTasto(int g, int a) { return SDL_GetScancodeName(SDL_Scancode(tastiera(g)[a])); }
+	int codiceTasto(int g, int a) { return tastiera(g)[a]; }
+	void impostaCodiceTasto(int g, int a, int c) { if (c > 0 && c < SDL_NUM_SCANCODES) tastiera(g)[a] = c; }
+	void tastiPredefiniti(int g) { for (int k = 0; k < T_TOTALE; k++) tastiera(g)[k] = TASTI_PREDEFINITI[g][k]; }
+	void aspettaTasto(int g, int a) { gPC.mAttesaGiocatore = g; gPC.mAttesaAzione = a; }
+	bool aspettaTastoInCorso() { return gPC.mAttesaGiocatore >= 0; }
+	void annullaAttesaTasto() { gPC.mAttesaGiocatore = -1; }
+	bool premutoTastoFunzione(int n) { return gPC.mFunzione == n; }
+	bool joystickAttivo(int g) { return gPC.mJoystickAttivo[g]; }
+	void impostaJoystickAttivo(int g, bool t) { gPC.mJoystickAttivo[g] = t; }
 
 	static void cambiaSchermoIntero() {
 		const bool intero = SDL_GetWindowFlags(gPC.mFinestra) & SDL_WINDOW_FULLSCREEN_DESKTOP;
@@ -122,7 +149,17 @@ namespace prism {
 	void shutdownSystem() { SDL_Quit(); }
 	void updateSystem() {
 		SDL_Event e;
+		gPC.mFunzione = 0;
 		while (SDL_PollEvent(&e)) {
+			if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+				const int tasto = e.key.keysym.scancode;
+				if (gPC.mAttesaGiocatore >= 0) {
+					if (tasto != SDL_SCANCODE_ESCAPE) impostaCodiceTasto(gPC.mAttesaGiocatore, gPC.mAttesaAzione, tasto);
+					gPC.mAttesaGiocatore = -1;
+					continue;
+				}
+				if (tasto >= SDL_SCANCODE_F1 && tasto <= SDL_SCANCODE_F12) gPC.mFunzione = tasto - SDL_SCANCODE_F1 + 1;
+			}
 			if (e.type == SDL_QUIT) { fflush(NULL); _Exit(0); }
 			if (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_F11 || (e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT)))) cambiaSchermoIntero();
 			if (e.type == SDL_CONTROLLERDEVICEADDED) {
@@ -180,17 +217,11 @@ namespace prism {
 	}
 
 	void updateInputPlatform() {
-		// ordine: a b x y z c sinistra destra su giu start
-		static const SDL_Scancode tasti[2][T_TOTALE] = {
-			{ SDL_SCANCODE_Z, SDL_SCANCODE_X, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D, SDL_SCANCODE_C,
-				SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_RETURN },
-			{ SDL_SCANCODE_F, SDL_SCANCODE_G, SDL_SCANCODE_R, SDL_SCANCODE_T, SDL_SCANCODE_Y, SDL_SCANCODE_H,
-				SDL_SCANCODE_J, SDL_SCANCODE_L, SDL_SCANCODE_I, SDL_SCANCODE_K, SDL_SCANCODE_RSHIFT } };
 		SDL_PumpEvents();
 		const Uint8* stato = SDL_GetKeyboardState(NULL);
 		const bool alt = SDL_GetModState() & KMOD_ALT; // Alt+Invio cambia solo lo schermo
 		for (int g = 0; g < 2; g++) for (int i = 0; i < T_TOTALE; i++) {
-			gPC.mPremuto[g][i] = (stato[tasti[g][i]] && !(alt && i == T_START)) || premutoJoystick(gPC.mJoystick[g], i) || (g == 0 && premutoDaCopione(i));
+			gPC.mPremuto[g][i] = (stato[tastiera(g)[i]] && !(alt && i == T_START)) || (gPC.mJoystickAttivo[g] && premutoJoystick(gPC.mJoystick[g], i)) || (g == 0 && premutoDaCopione(i));
 		}
 		gPC.mIndietro = stato[SDL_SCANCODE_ESCAPE] || (gPC.mJoystick[0] && SDL_GameControllerGetButton(gPC.mJoystick[0], SDL_CONTROLLER_BUTTON_BACK));
 	}
