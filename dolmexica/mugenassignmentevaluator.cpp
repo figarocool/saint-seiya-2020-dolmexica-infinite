@@ -1850,6 +1850,8 @@ static AssignmentReturnValue* isHomeTeamFunction(DreamPlayer* tPlayer) { return 
 static AssignmentReturnValue* leftEdgeFunction(DreamPlayer* /*tPlayer*/) { return makeFloatAssignmentReturn(getDreamStageLeftEdgeX(getActiveStateMachineCoordinateP())); }
 static AssignmentReturnValue* lifeFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getPlayerLife(tPlayer)); }
 static AssignmentReturnValue* lifeMaxFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getPlayerLifeMax(tPlayer)); }
+static AssignmentReturnValue* loseKOFunction(DreamPlayer* tPlayer) { return makeBooleanAssignmentReturn(hasPlayerLostByKO(tPlayer)); }
+static AssignmentReturnValue* loseTimeFunction(DreamPlayer* tPlayer) { return makeBooleanAssignmentReturn(hasPlayerWonByTime(getPlayerOtherPlayer(tPlayer))); }
 static AssignmentReturnValue* loseFunction(DreamPlayer* tPlayer) { return makeBooleanAssignmentReturn(hasPlayerLost(tPlayer)); }
 static AssignmentReturnValue* matchNoFunction(DreamPlayer* /*tPlayer*/) { return makeNumberAssignmentReturn(getDreamMatchNumber()); }
 static AssignmentReturnValue* matchOverFunction(DreamPlayer* /*tPlayer*/) { return makeBooleanAssignmentReturn(isDreamMatchOver()); }
@@ -2081,6 +2083,8 @@ static void setupVariableAssignments() {
 	gVariableHandler.mVariables["life"] = lifeFunction;
 	gVariableHandler.mVariables["lifemax"] = lifeMaxFunction;
 	gVariableHandler.mVariables["lose"] = loseFunction;
+	gVariableHandler.mVariables["loseko"] = loseKOFunction; // questi due mancavano: valevano sempre "vero" (Asterione)
+	gVariableHandler.mVariables["losetime"] = loseTimeFunction;
 
 	gVariableHandler.mVariables["matchno"] = matchNoFunction;
 	gVariableHandler.mVariables["matchover"] = matchOverFunction;
