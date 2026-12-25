@@ -1241,7 +1241,8 @@ static void updateSingleProjectilePreStateMachine(DreamPlayer* p) {
 	p->mTimeDilatationNow += p->mTimeDilatation;
 	p->mTimeDilatationUpdates = (int)p->mTimeDilatationNow;
 	p->mTimeDilatationNow -= p->mTimeDilatationUpdates;
-	for (int currentUpdate = 0; currentUpdate < p->mTimeDilatationUpdates; currentUpdate++) {
+	const int volte = p->mTimeDilatationUpdates; // colpendosi con un altro proiettile puo' sparire qui dentro: dopo non va piu' letto
+	for (int currentUpdate = 0; currentUpdate < volte; currentUpdate++) {
 		if (!isValidPlayerOrProjectile(p)) break;
 		if (p->mIsHitPaused) updateHitPause(p);
 		updatePlayerReceivedHits(p);
