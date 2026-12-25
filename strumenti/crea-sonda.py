@@ -607,3 +607,110 @@ trigger1=1
 value=0
 '''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
     open(D11+'/attrito.cns','w').write(c)
+# Dodicesima sonda, "animtype": P1 colpisce P2 in dieci modi e P2 segna GetHitVar(animtype) due e otto fotogrammi dopo il colpo.
+# Una riga per prova: 20 + 4*(6*primo + secondo). animtype=Medium(1), air.animtype=Hard(2), fall.animtype=DiagUp(5) se non detto altro.
+ANIMTYPE=[ # in aria?, animtype, velocita' y da terra, fall, air.fall, pausa di P2, secondo colpo?
+ (0,'Medium',0,0,0,0,0),(0,'Medium',-5,0,0,0,0),(0,'Medium',0,1,1,0,0),(0,'Medium',-5,1,1,0,0),(0,'Back',0,0,0,0,0),
+ (0,'Back',-5,0,0,0,0),(1,'Medium',0,0,0,0,0),(1,'Medium',0,1,1,0,0),(1,'Medium',0,1,1,0,1),(0,'Medium',-5,1,1,30,0)]
+if __name__=='__main__':
+    D12=sys.argv[1]+'/animtype'; os.makedirs(D12,exist_ok=True)
+    for e in ['sff','snd','cmd','air']: shutil.copy(D9+f'/pause.{e}',D12+f'/animtype.{e}')
+    open(D12+'/animtype.def','w').write(open(D+'/sonda.def').read().replace('sonda','animtype'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]
+    for n,(tipo,y) in enumerate([('S',0),('A',-30)]): c+=f'''[Statedef {7000+n}]
+type={tipo}
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State {7000+n}, posto]
+type=PosSet
+trigger1=1
+x=ifelse(teamside=1,-20,20)
+y={y}
+'''
+    for k,(aria,at,vy,fall,airfall,pausa,due) in enumerate(ANIMTYPE):
+        for t in (15,20) if due else (15,): c=c.replace('[Statedef 7001]',f'''[State 7000, pugno]
+type=HitDef
+trigger1=teamside=1 && var(1)={k} && var(2)={t}
+attr=S,NA
+animtype={at}
+air.animtype=Hard
+fall.animtype=DiagUp
+damage=1
+hitflag=MAF
+guardflag=
+pausetime=0,{pausa}
+sparkno=-1
+ground.velocity=0,{vy}
+air.velocity=0,-3
+fall={fall}
+air.fall={airfall}
+air.juggle=0
+[Statedef 7001]''',1)
+    c=c.replace('[Statedef 7001]','''[State 7000, attacco]
+type=StateTypeSet
+trigger1=teamside=1
+movetype=A
+[State 7000, pugno]
+type=ChangeAnim
+trigger1=teamside=1 && var(2)=15
+value=7100
+[State 7000, basta]
+type=ChangeAnim
+trigger1=teamside=1 && var(2)=30
+value=0
+[Statedef 7001]''',1)
+    inaria=' || '.join(f'var(1)={k}' for k,a in enumerate(ANIMTYPE) if a[0])
+    c+=f'''[Statedef -2]
+[State -2, passo]
+type=VarAdd
+trigger1=roundstate=2
+v=5
+value=1
+[State -2, prova]
+type=VarSet
+trigger1=1
+v=1
+value=var(5)/120
+[State -2, dentro]
+type=VarSet
+trigger1=1
+v=2
+value=var(5)%120
+[State -2, vita]
+type=LifeSet
+trigger1=1
+value=1000
+[State -2, limiti]
+type=ScreenBound
+trigger1=1
+value=0
+movecamera=0,0
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+[State -2, aria]
+type=ChangeState
+trigger1=teamside=2 && var(2)=1 && ({inaria})
+value=7001
+[State -2, terra]
+type=ChangeState
+trigger1=teamside=2 && var(2)=1
+value=7000
+'''
+    for k in range(10): c+=f'''[State -2, primo]
+type=VarSet
+trigger1=teamside=2 && var(1)={k} && var(2)=17
+v={10+k}
+value=6*gethitvar(animtype)
+[State -2, secondo]
+type=VarAdd
+trigger1=teamside=2 && var(1)={k} && var(2)=23
+v={10+k}
+value=gethitvar(animtype)
+'''
+    c+=''.join(punto(n+1,40+14*n,f'20+4*(enemynear,var({10+n}))').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
+    open(D12+'/animtype.cns','w').write(c)

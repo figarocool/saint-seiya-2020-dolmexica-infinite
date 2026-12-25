@@ -290,6 +290,7 @@ MugenAffectTeam getHitDataAffectTeam(DreamPlayer* tPlayer);
 void setHitDataAffectTeam(DreamPlayer* tPlayer, MugenAffectTeam tAffectTeam);
 
 MugenHitAnimationType getActiveHitDataAnimationType(DreamPlayer* tPlayer);
+void scegliTipoAnimazioneColpo(DreamPlayer* tPlayer, int tStaCadendo, int tEraInAria);
 MugenHitAnimationType getHitDataAnimationType(DreamPlayer* tPlayer);
 void setHitDataAnimationType(DreamPlayer* tPlayer, MugenHitAnimationType tAnimationType);
 MugenHitAnimationType getHitDataAirAnimationType(DreamPlayer* tPlayer);

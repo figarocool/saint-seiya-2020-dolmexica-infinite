@@ -251,6 +251,16 @@ MugenHitAnimationType getActiveHitDataAnimationType(DreamPlayer* tPlayer)
 	return e->mAnimationType;
 }
 
+// Regola misurata con la sonda "animtype": chi cade usa fall.animtype, chi e' in aria air.animtype;
+// da terra, senza spinta verticale, un tipo da "Back" in su diventa "Hard". Si decide al momento del colpo.
+void scegliTipoAnimazioneColpo(DreamPlayer* tPlayer, int tStaCadendo, int tEraInAria)
+{
+	PlayerHitData* e = &tPlayer->mActiveHitData;
+	if (tStaCadendo) e->mAnimationType = e->mFallAnimationType;
+	else if (tEraInAria) e->mAnimationType = e->mAirAnimationType;
+	else if (e->mAnimationType >= MUGEN_HIT_ANIMATION_TYPE_BACK && getActiveHitDataVelocityY(tPlayer) == 0) e->mAnimationType = MUGEN_HIT_ANIMATION_TYPE_HARD;
+}
+
 MugenHitAnimationType getHitDataAnimationType(DreamPlayer* tPlayer)
 {
 	assert(isGeneralPlayer(tPlayer));

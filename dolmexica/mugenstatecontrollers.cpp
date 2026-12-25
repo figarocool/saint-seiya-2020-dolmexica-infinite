@@ -983,6 +983,8 @@ static void parseStateTypeSetController(DreamMugenStateController* tController, 
 	StateTypeSetController* e = (StateTypeSetController*)allocMemoryOnMemoryStackOrMemory(sizeof(StateTypeSetController));
 
 	e->mHasStateType = fetchDreamAssignmentFromGroupAndReturnWhetherItExists("statetype", tGroup, &e->mStateType);
+	// forma vecchia, ancora accettata da MUGEN: "value = a" al posto di "statetype = a"
+	if (!e->mHasStateType) e->mHasStateType = fetchDreamAssignmentFromGroupAndReturnWhetherItExists("value", tGroup, &e->mStateType);
 	e->mHasMoveType = fetchDreamAssignmentFromGroupAndReturnWhetherItExists("movetype", tGroup, &e->mMoveType);
 	e->mHasPhysics = fetchDreamAssignmentFromGroupAndReturnWhetherItExists("physics", tGroup, &e->mPhysics);
 

@@ -1744,8 +1744,11 @@ static void setPlayerHitStates(DreamPlayer* p, DreamPlayer* tOtherPlayer, int tH
 	}
 	int enemyStateAfter = getPlayerState(p);
 
-	if (enemyStateBefore == enemyStateAfter) {
-		const auto hasPlayerMatchingHitOverride = hasMatchingHitOverride(p, tOtherPlayer);
+	const auto hasPlayerMatchingHitOverride = hasMatchingHitOverride(p, tOtherPlayer);
+	// La seconda assegnazione serve solo alle prese, dove lo stato di P2 dipende da quello appena preso da P1. Negli altri casi farebbe
+	// girare due volte i controlli di chi e' colpito (misurato con la sonda "animtype": il contatore di P2 correva di uno a ogni colpo).
+	const auto isPresa = getActiveHitDataPlayer1StateNumber(p) != -1 && getActiveHitDataPlayer2StateNumber(p) != -1;
+	if (enemyStateBefore == enemyStateAfter && (isPresa || hasPlayerMatchingHitOverride != tHasMatchingHitOverride)) {
 		if (savedPlayerState.mValid)
 		{
 			restorePlayerState(p, savedPlayerState);
@@ -2017,6 +2020,7 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	}
 	p->mIsFalling = p->mIsFalling && !getActiveHitDataForceNoFall(p);
 
+	if (!isPlayerGuarding(p)) scegliTipoAnimazioneColpo(p, p->mIsFalling, getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR);
 	if (!isPlayerGuarding(p)) {
 		setPlayerHitPosition(p, tOtherPlayer);
 		setPlayerHitPaletteEffects(p);
