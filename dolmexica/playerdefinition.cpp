@@ -800,7 +800,13 @@ static void updateAutoTurn(DreamPlayer* p) {
 	const auto stato = getPlayerState(p);
 	if (stato != 0 && stato != 11 && stato != 20 && stato != 52) return;
 
+	const auto versoPrima = getPlayerIsFacingRight(p);
 	turnPlayerTowardsOtherPlayer(p);
+	if (versoPrima == getPlayerIsFacingRight(p)) return;
+	// Girandosi parte l'animazione del giro: 6 da accovacciati, 5 negli altri stati (sonda "gira"). Molti personaggi ci si appoggiano,
+	// per esempio Toro toglie l'aura proprio quando vede l'animazione 5.
+	const auto animazioneGiro = (stato == 11) ? 6 : 5;
+	if (doesPlayerHaveAnimationHimself(p, animazioneGiro)) changePlayerAnimation(p, animazioneGiro);
 }
 
 static void updatePositionFreeze(DreamPlayer* p) {
@@ -1410,7 +1416,6 @@ static int updateSinglePlayer(DreamPlayer* p) {
 		updateActiveTargets(p);
 		updatePlayerTrainingMode(p);
 		updatePlayerDebug(p);
-		updateAutoTurn(p);
 	}
 	clearPlayerReceivedHits(p);
 
@@ -1511,6 +1516,7 @@ static int updateSinglePlayerPreStateMachine(DreamPlayer* p) {
 		updatePlayerHitShake(p);
 		updateHitPause(p);
 		updatePlayerReceivedHits(p);
+		if (!isDreamAnyPauseActive() || getPlayerSpeed(p) != 0) updateAutoTurn(p); // prima degli stati, come MUGEN (sonda "gira")
 		updatePlayerHitData(p);
 		updateCameraFollowingFlags(p);
 		updateStageBorderPre(p);

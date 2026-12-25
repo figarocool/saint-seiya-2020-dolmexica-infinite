@@ -2677,3 +2677,30 @@ if __name__=='__main__':
             b+=''.join(punto(n+1,40+14*n,f'160+{"enemynear," if n==4 else ""}var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7013 && time>20') for n in range(9))
             b=b.encode()
         open(D44+f'/{nome}.{e}','wb').write(b)
+# Quarantaquattresima sonda, "gira0-3": quale animazione parte quando ci si gira da soli, negli stati 0, 11, 20 e 52 (P1 si mette dietro a P2).
+# Righe: 0 = 160 + animazione 1 fotogramma dopo; 1 = dopo 3; 2 = fotogramma in cui il verso cambia (160 + tempo, 0 mai); 3 = tempo dell'animazione al fotogramma 3 (AnimElemTime(1));
+# 4 = animazione dopo 30; 5 = tempo in cui l'animazione e' cambiata la prima volta
+if __name__=='__main__':
+    for k,stato in enumerate((0,11,20,52)):
+        nome=f'gira{k}'; D45=sys.argv[1]+'/'+nome; os.makedirs(D45,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='air':
+                g=b.decode().replace('\r',''); g=g.replace('[Begin Action 5]','[Begin Action 1005]').replace('[Begin Action 6]','[Begin Action 1006]')
+                b=(g+''.join(f'\n[Begin Action {n}]\nClsn2: 1\n Clsn2[0] = -10,-60,10,0\n0,0,0,0,4\n0,0,0,0,4\n' for n in (5,6))).encode()
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[Statedef 7010]')]
+                b+=capo40(7010).replace('movetype=A','movetype=I')+'[State 7010, dietro]\ntype=PosAdd\ntrigger1=time=1\nx=p2dist x+60\n[State 7010, via]\ntype=ChangeState\ntrigger1=time=5\nvalue=%d\nctrl=1\n'%stato
+                tipo='C' if stato==11 else 'S'
+                if stato: b=re.sub(r'(?is)\[Statedef %d\].*?(?=\[Statedef|\Z)'%stato,'',b)
+                capo45='[Statedef 0]\ntype=S\nphysics=N\nanim=7102\nvelset=0,0\n[State 0, avvio]\ntype=ChangeState\ntrigger1=prevstateno!=7010\nvalue=7000\n'
+                b=re.sub(r'(?is)\[Statedef 0\].*?(?=\[Statedef)',capo45 if stato==0 else capo45.replace('prevstateno!=7010','1'),b,count=1)
+                if stato: b+=f'[Statedef {stato}]\ntype={tipo}\nphysics=N\nanim=7102\nvelset=0,0\n[State {stato}, fermo]\ntype=Null\ntrigger1=1\n'
+                q=f'stateno={stato} && prevstateno=7010'
+                def v45(v,cond,val): return f'[State -2, v{v}]\ntype=VarSet\ntrigger1={q} && {cond}\nv={v}\nvalue={val}\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=v45(10,'time=1','anim')+v45(11,'time=3','anim')+v45(12,'facing=-1 && var(12)=0','time')+v45(13,'time=3','AnimElemTime(1)')+v45(14,'time=30','anim')+v45(15,'anim!=7102 && var(15)=0','time')
+                b+=''.join(punto(n+1,40+14*n,f'160+ifelse(var({10+n})=7102,100,var({10+n}))').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && {q} && time>40') for n in range(6))
+                b=b.encode()
+            open(D45+f'/{nome}.{e}','wb').write(b)

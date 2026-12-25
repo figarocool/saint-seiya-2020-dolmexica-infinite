@@ -769,8 +769,9 @@ static void scriviTelecamera() {
 	if (!file) return;
 	const auto p = getRootPlayer(0);
 	const auto p2 = getRootPlayer(1);
-	fprintf(file, "%d %d %.2f %.2f %.4f %d %d %d %d %.1f %08x %.17g %.17g\n", getPlayerState(p), getPlayerTimeInState(p), getDreamCameraPositionX(320), getDreamCameraPosYTrigger(320), gStageData.mCamera.mZoomBase,
-		getPlayerState(p2), getPlayerTimeInState(p2), getPlayerLife(p2), getDreamRoundStateNumber(), getPlayerPositionY(p2, 320), getRandomState(), getPlayerPositionX(getRootPlayer(0), 320), getPlayerPositionX(getRootPlayer(1), 320));
+	fprintf(file, "%d %d %.2f %.2f %.4f %d %d %d %d %.1f %08x %.17g %.17g %d %d %d %d\n", getPlayerState(p), getPlayerTimeInState(p), getDreamCameraPositionX(320), getDreamCameraPosYTrigger(320), gStageData.mCamera.mZoomBase,
+		getPlayerState(p2), getPlayerTimeInState(p2), getPlayerLife(p2), getDreamRoundStateNumber(), getPlayerPositionY(p2, 320), getRandomState(), getPlayerPositionX(getRootPlayer(0), 320), getPlayerPositionX(getRootPlayer(1), 320),
+		getPlayerAnimationNumber(p), getPlayerIsFacingRight(p), getPlayerAnimationNumber(p2), getPlayerIsFacingRight(p2));
 	fflush(file);
 }
 
