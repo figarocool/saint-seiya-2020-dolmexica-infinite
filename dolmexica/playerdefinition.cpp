@@ -2000,6 +2000,18 @@ static int isPersonaggioMugenVecchio(DreamPlayer* p) {
 	return strncmp(versione, "1.0", 3) != 0 && strncmp(versione, "1.1", 3) != 0;
 }
 
+// Il colpo che uccide lancia piu' lontano (misurato con la sonda "volo"): 2.5 in piu' in x, 2 in piu' in y
+// e almeno 6 verso l'alto da terra o 3 in aria; da terra, se il colpo non alza, la x di partenza vale il 66%.
+static void aggiungiSpintaMortale(DreamPlayer* p, int isInAria) {
+	auto x = transformDreamCoordinates(getActiveHitDataVelocityX(p), getPlayerCoordinateP(p), 320);
+	auto y = transformDreamCoordinates(getActiveHitDataVelocityY(p), getPlayerCoordinateP(p), 320);
+	if (!isInAria && fabs(y) < 0.01) x *= 0.66f;
+	if (x != 0) x += x < 0 ? -2.5f : 2.5f;
+	if (y <= 0) y = min(y - 2.0f, isInAria ? -3.0f : -6.0f);
+	setActiveHitDataVelocityX(p, x, 320);
+	setActiveHitDataVelocityY(p, y, 320);
+}
+
 static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitData) {
 	setProfilingSectionMarkerCurrentFunction();
 	setPlayerControl(p, 0);
@@ -2082,6 +2094,10 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 		powerUp2 = getActiveHitDataPlayer1PowerAdded(p);
 		hitPauseDuration = getActiveHitDataPlayer1PauseTime(p);
 		hitShakeDuration = getActiveHitDataPlayer2PauseTime(p);
+	}
+
+	if (isPlayer(p) && p->mIsAlive && !gPlayerDefinition.mIsInTrainingMode && !isPlayerGuarding(p) && damage >= getPlayerLife(p)) {
+		aggiungiSpintaMortale(p, getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR);
 	}
 
 	p->mIsHitShakeActive = 1;
@@ -3769,13 +3785,6 @@ static void setPlayerDead(DreamPlayer* p) {
 	
 	if (!p->mNoKOSoundFlag) {
 		tryPlayMugenSoundAdvanced(&p->mHeader->mFiles.mSounds, 11, 0, getPlayerMidiVolumeForPrism(p));
-	}
-	const auto activeVelocity = transformDreamCoordinates(getActiveHitDataVelocityY(p), getPlayerCoordinateP(p), 320);
-	if (activeVelocity >= -6.0) {
-		setActiveHitDataVelocityY(p, -6.0, 320);
-	}
-	else {
-		setActiveHitDataVelocityY(p, activeVelocity - 2.0f, 320);
 	}
 	// Come nell'originale (misurato con le sonde "morteX"): chi non e' gia' sotto colpo cade passando dallo stato 5030,
 	// chi e' sotto colpo resta nello stato in cui si trova (per esempio dentro una presa).

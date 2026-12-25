@@ -2062,3 +2062,131 @@ trigger1=teamside=2 && (enemynear,stateno)=7000 && (enemynear,time)=5
 value=7000
 '''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
     open(D30+'/scorre.cns','w').write(c)
+# Trentesima sonda, "volo0".."volo9": con che velocita' vola chi muore per un colpo (una lotta per caso: velocita' x, velocita' y, in aria).
+# Righe: 0 = 20 + 10*|vel x| in volo, 1 = 20 + 10*|vel y| massima verso l'alto, 2 = 60 se un HitDef dato 25 fotogrammi dopo il K.O. colpisce,
+# 3 = 60 se colpisce un Projectile lanciato dopo il K.O., 4 = 60 se il Projectile era gia' in campo prima del K.O.
+VOLO=[(-1,0,0),(-3,0,0),(-6,0,0),(0,0,0),(-1,-3,0),(-1,0,1),(-4,-8,0),(-2,-5,1),(-10,0,0),(2,0,0)]
+# Dal 10 in poi: stessa cosa con pausa 0,15 (quarto numero) e velocita' x moltiplicata per 25 invece che per 10.
+VOLO=[v+(0,) for v in VOLO]+[(-1,0,0,15),(-3,0,0,15),(-1,-3,0,15),(-2,-8,0,15),(-1,0,1,15),(0,0,0,15),(-3,-5,0,15),(1,0,0,15),(-6,0,0,15),(-3,-2,1,15)]
+# Dal 20: anche quando si misura la x (fotogrammi dopo il colpo) e se il colpo fa cadere.
+VOLO=[v+(15,1) for v in VOLO]+[(-6,0,0,0,3,1),(-6,0,0,0,8,1),(-6,0,0,0,30,1),(-6,-1,0,0,3,1),(-6,-2,0,0,3,1),(-6,-3,0,0,3,1),(-6,-1,1,0,3,1),(-6,-2,1,0,3,1),(-6,0,0,0,3,0),(-6,-5,0,0,3,1)]
+if __name__=='__main__':
+    for k,(vx,vy,aria,pausa,quando,cade) in enumerate(VOLO):
+        nome=f'volo{k}'; D31=sys.argv[1]+'/'+nome; os.makedirs(D31,exist_ok=True)
+        for e in ['sff','snd','cmd']: shutil.copy(D+f'/sonda.{e}',D31+f'/{nome}.{e}')
+        a=open(D27+'/verso.air').read(); open(D31+f'/{nome}.air','w').write(a+'\n[Begin Action 7102]\nClsn1: 1\n Clsn1[0] = -200,-200,200,60\n0,0,0,0,-1\n')
+        open(D31+f'/{nome}.def','w').write(open(D+'/sonda.def').read().replace('sonda',nome))
+        c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+f'''[Statedef 7000]
+type={'A' if aria else 'S'}
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=time<200
+x=ifelse(teamside=1,-20,20)
+y={-60 if aria else 0}
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=200
+value=7010
+[Statedef 7010]
+type=S
+movetype=A
+physics=N
+anim=7102
+ctrl=0
+velset=0,0
+[State 7010, prima]
+type=Projectile
+trigger1=time=1 && {k}=9
+projid=5
+projanim=7102
+projhits=99
+projmisstime=60
+projremovetime=300
+damage=0
+hitflag=MAFD
+attr=S,SP
+pausetime=0,0
+air.velocity=0,-2
+ground.velocity=0,-2
+[State 7010, uccide]
+type=HitDef
+trigger1=time=5
+attr=S,HA
+hitflag=MAFD
+damage=2000
+pausetime=0,{pausa}
+ground.hittime=12
+ground.velocity={vx},{vy}
+air.velocity={vx},{vy}
+fall={cade}
+[State 7010, dopo]
+type=HitDef
+trigger1={k}=0 && time=45
+attr=S,HA
+hitflag=MAFD
+damage=1
+pausetime=0,0
+air.velocity=0,-2
+[State 7010, segna]
+type=VarSet
+trigger1=time=48 && {k}=0
+v=12
+value=60*(movehit>0)
+[State 7010, lancia]
+type=Projectile
+trigger1={k}=1 && time=45
+projid=6
+projanim=7102
+projhits=1
+projremovetime=20
+damage=1
+hitflag=MAFD
+attr=S,SP
+pausetime=0,0
+air.velocity=0,-2
+[State 7010, segna]
+type=VarSet
+trigger1=time=48 && {k}=1
+v=13
+value=60*(projhittime(6)>=0)
+[State 7010, segna]
+type=VarSet
+trigger1=time=100 && {k}=9
+v=14
+value=60*(projhittime(5)>=0 && projhittime(5)<60)
+[State 7010, orizzontale]
+type=VarSet
+trigger1=time={5+quando+pausa}
+v=10
+value=floor({25 if pausa else 10}*abs(enemynear,vel x)+.5)
+[State 7010, verticale]
+type=VarSet
+trigger1=time>=6 && time<={40+pausa} && floor(-10*(enemynear,vel y)+.5)>var(11)
+v=11
+value=floor(-10*(enemynear,vel y)+.5)
+[Statedef -2]
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+'''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>101') for n in range(5))
+        open(D31+f'/{nome}.cns','w').write(c)
+
+# Trentunesima sonda, "serie0".."serie4": come volo0 con velocita' -6,0, ma le cinque righe sono la stessa misura presa 1, 2, 4, 7 e 11 fotogrammi dopo il colpo:
+# 0 = 20+10*vel x, 1 = 20-10*vel y, 2 = stato-4990, 3 = 20+tempo*4, 4 = 20+spostamento x/2 rispetto al colpo
+SERIE=['20+floor(10*abs(enemynear,vel x)+.5)','20+floor(-10*(enemynear,vel y)+.5)','(enemynear,stateno)-4990','20+4*(enemynear,time)','20+floor((abs(p2dist x)-40)/2)']
+if __name__=='__main__':
+    for k,m in enumerate(SERIE):
+        nome=f'serie{k}'; D32=sys.argv[1]+'/'+nome; os.makedirs(D32,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo20/volo20.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo20',nome.encode())
+            if e=='cns':
+                b=b.decode(); i=b.index('[State 7010, orizzontale]'); j=b.index('[Statedef -2]')
+                b=(b[:i]+''.join(f'[State 7010, m]\ntype=VarSet\ntrigger1=time={5+q}\nv={10+n}\nvalue={m}-20\n' for n,q in enumerate((1,2,4,7,11)))+b[j:]).encode()
+            open(D32+f'/{nome}.{e}','wb').write(b)
