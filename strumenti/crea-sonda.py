@@ -3086,9 +3086,9 @@ if __name__=='__main__':
                 b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>41') for n in range(3))
                 b=b.encode()
             open(D61+f'/{nome}.{e}','wb').write(b)
-# Sessantunesima sonda, "proiev0..17": verso e posto di un proiettile fermo secondo "postype". Si misura dal colpo:
+# Sessantunesima sonda, "proiev0..20": verso e posto di un proiettile fermo secondo "postype". Si misura dal colpo:
 # P2 sta a 30 dal punto dove dovrebbe nascere il proiettile e si guarda da che parte viene spinto (ground.velocity=-4). (postype, spalle: 1 P2, 2 P1; pos; x di P2; velocita')
-PROIEV=[('p1',0,40,20),('p1',2,-40,20),('p2',0,0,20),('p2',1,0,20),('p2',2,0,20),('front',0,-20,130),('front',2,-20,-130),('back',0,20,-130),('left',0,20,-130),('left',2,20,-130),('right',0,-20,130),('right',2,-20,130),('p2',0,-60,20,5),('p2',0,-60,20,-5),('p2',1,-60,20,5),('p2',1,-60,20,-5),('back',0,20,-60,5),('p1',2,60,-120,5)]
+PROIEV=[('p1',0,40,20),('p1',2,-40,20),('p2',0,0,20),('p2',1,0,20),('p2',2,0,20),('front',0,-20,130),('front',2,-20,-130),('back',0,20,-130),('left',0,20,-130),('left',2,20,-130),('right',0,-20,130),('right',2,-20,130),('p2',0,-60,20,5),('p2',0,-60,20,-5),('p2',1,-60,20,5),('p2',1,-60,20,-5),('back',0,20,-60,5),('p1',2,60,-120,5),('p2',2,0,20),('back',2,20,60,5),('p2',3,-60,20,5)]
 if __name__=='__main__':
     for k,(posto,spalle,dove,xp2,*vel) in enumerate(PROIEV):
         nome=f'proiev{k}'; D62=sys.argv[1]+'/'+nome; os.makedirs(D62,exist_ok=True)
@@ -3104,7 +3104,29 @@ if __name__=='__main__':
                 b+='[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
                 b+=capo40(7010).replace('7102','0')+f'[State 7010, lancia]\ntype=Projectile\ntrigger1=time=3\nprojid=5\nprojanim=7191\npostype={posto}\noffset={dove},0\nvelocity={vel[0] if vel else 0},0\nprojhits=1\nprojremovetime=30\nprojremove=1\ndamage=1\nhitflag=MAFD\nattr=S,SP\npausetime=0,0\nground.velocity=-4,0\nground.hittime=20\nground.slidetime=10\n'
                 b+='[State 7010, colpito]\ntype=VarSet\ntrigger1=time=40\nv=10\nvalue=20*((enemynear,lifemax)-(enemynear,life))\n[State 7010, spinto]\ntype=VarSet\ntrigger1=time=40\nv=11\nvalue=floor((enemynear,pos x)+.5)\n'
-                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
-                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>41') for n in range(2))
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n[State -2, spinta]\ntype=VarSet\ntrigger1=movetype=H\nv=13\nvalue=floor(10*gethitvar(xvel)*facing)\n[State -2, porta]\ntype=VarSet\ntrigger1=teamside=1\nv=12\nvalue=enemynear,var(13)\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>41') for n in range(3))
                 b=b.encode()
             open(D62+f'/{nome}.{e}','wb').write(b)
+# Sessantaduesima sonda, "nasce0..16": dove appare e da che parte va un proiettile secondo "postype" (camera ferma, P1 in 0, P2 in 20). Il proiettile stesso e' il segno:
+# in alto uno fermo, in basso uno che avanza di 10 punti (velocita' 5 che si dimezza). (postype, P1 girato a sinistra, pos; proj.doscale, yscale, lanciato da un aiutante)
+NASCE=[('p1',0,-40),('p1',1,-40),('p2',0,-40),('p2',1,-40),('front',0,-40),('front',1,-40),('back',0,40),('back',1,40),('left',0,40),('left',1,40),('right',0,-40),('right',1,-40),
+    ('p1',0,-40,1,2,0),('p1',0,-40,0,2,0),('p1',0,-40,0,1,1),('p1',0,-40,1,2,1),('p2',0,-40,0,1,1)]
+if __name__=='__main__':
+    for k,(posto,girato,dove,*altro) in enumerate(NASCE):
+        conscala,grande,daaiuto=altro or (0,1,0)
+        nome=f'nasce{k}'; D63=sys.argv[1]+'/'+nome; os.makedirs(D63,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')].replace('proj.doscale=0',f'proj.doscale={conscala}').replace('yscale=1',f'yscale={grande}')
+                b+='[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,0,20)\ny=0\n'
+                if girato: b+='[State 7000, spalle]\ntype=Turn\ntrigger1=teamside=1 && facing=1\n'
+                b+='[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'+capo40(7010).replace('7102','0')
+                if daaiuto: b+='[State 7010, aiuto]\ntype=Helper\ntrigger1=time=1\nid=77\nstateno=7011\npos=0,0\npostype=p1\n'+capo40(7011).replace('7102','0')
+                for m,(alto,vel) in enumerate([(-110,0),(-50,5)]):
+                    b+=f'[State 7010, lancia{m}]\ntype=Projectile\ntrigger1=time=3\nprojid=5\nprojanim=7001\nprojscale=1,8\npostype={posto}\noffset={dove},{alto}\nvelocity={vel},0\nvelmul=.5,1\nprojhits=1\nprojremovetime=-1\nprojsprpriority=5\nprojpriority=1\ndamage=1\nhitflag=MAFD\nattr=S,SP\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b=b.encode()
+            open(D63+f'/{nome}.{e}','wb').write(b)

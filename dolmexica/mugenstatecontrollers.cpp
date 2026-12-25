@@ -4888,72 +4888,12 @@ static int handleReversalDefinition(DreamMugenStateController* tController, Drea
 	return 0;
 }
 
+// Per i proiettili MUGEN conosce solo p1 e p2: front, back, left e right valgono come p1. Lo scostamento segue sempre il verso
+// di chi lancia, anche quando si parte dall'avversario (sonda "nasce").
 static Position2D getFinalProjectilePositionFromPositionType(DreamExplodPositionType tPositionType, Position2D mOffset, DreamPlayer* tPlayer) {
-	const auto p1 = getPlayerPosition(tPlayer, getActiveStateMachineCoordinateP());
-
-	if (tPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_P1) {
-		DreamPlayer* target = tPlayer;
-		int isReversed = !getPlayerIsFacingRight(target);
-		if (isReversed) mOffset.x *= -1;
-		return p1 + mOffset;
-	}
-	else if (tPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_P2) {
-		DreamPlayer* target = getPlayerOtherPlayer(tPlayer);
-		const auto p2 = getPlayerPosition(target, getActiveStateMachineCoordinateP());
-		int isReversed = !getPlayerIsFacingRight(target);
-		if (isReversed) mOffset.x *= -1;
-		return p2 + mOffset;
-	}
-	else if (tPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_FRONT) {
-		DreamPlayer* target = tPlayer;
-		const auto p = Vector2D(getPlayerScreenEdgeInFrontX(target, getActiveStateMachineCoordinateP()), p1.y);
-		int isReversed = getPlayerIsFacingRight(target);
-		if (isReversed) mOffset.x *= -1;
-		return p + mOffset;
-	}
-	else if (tPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_BACK) {
-		DreamPlayer* target = tPlayer;
-		const auto p = Vector2D(getPlayerScreenEdgeInBackX(target, getActiveStateMachineCoordinateP()), p1.y);
-		int isReversed = !getPlayerIsFacingRight(target);
-		if (isReversed) mOffset.x *= -1;
-		return p + mOffset;
-	}
-	else if (tPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_LEFT) {
-		if (getPlayerIsFacingRight(tPlayer)) {
-			const auto p = Vector2D(getDreamStageLeftOfScreenBasedOnPlayer(getActiveStateMachineCoordinateP()), p1.y);
-			return p + mOffset;
-		}
-		else {
-			auto p = Vector2D(getDreamStageRightOfScreenBasedOnPlayer(getActiveStateMachineCoordinateP()), p1.y);
-			p.x -= mOffset.x;
-			p.y += mOffset.y;
-			return p;
-		}
-	}
-	else if (tPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_RIGHT) {
-		if (getPlayerIsFacingRight(tPlayer)) {
-			const auto p = Vector2D(getDreamStageRightOfScreenBasedOnPlayer(getActiveStateMachineCoordinateP()), p1.y);
-			return p + mOffset;
-		}
-		else {
-			auto p = Vector2D(getDreamStageLeftOfScreenBasedOnPlayer(getActiveStateMachineCoordinateP()), p1.y);
-			p.x -= mOffset.x;
-			p.y += mOffset.y;
-			return p;
-		}
-	}
-	else if (tPositionType == EXPLOD_POSITION_TYPE_NONE) {
-		const auto p = Vector2D(getDreamGameWidth(getActiveStateMachineCoordinateP()) / 2, p1.y);
-		return p + mOffset;
-	}
-	else {
-		logWarningFormat("Unrecognized position type %d. Defaulting to EXPLOD_POSITION_TYPE_RELATIVE_TO_P1.", tPositionType);
-		DreamPlayer* target = tPlayer;
-		int isReversed = !getPlayerIsFacingRight(target);
-		if (isReversed) mOffset.x *= -1;
-		return p1 + mOffset;
-	}
-
+	const auto partenza = (tPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_P2) ? getPlayerOtherPlayer(tPlayer) : tPlayer;
+	if (!getPlayerIsFacingRight(tPlayer)) mOffset.x *= -1;
+	return getPlayerPosition(partenza, getActiveStateMachineCoordinateP()) + mOffset;
 }
 
 static int handleAfterImageGeneral(AfterImageController* e, DreamPlayer* tPlayer, DreamPlayer* tHelper, int tDefaultDuration, int tDefaultBufferLength) {
@@ -5031,10 +4971,11 @@ static int handleProjectile(DreamMugenStateController* tController, DreamPlayer*
 
 	Position2D offset;
 	evaluateDreamAssignmentAndReturnAsTwoFloatsWithDefaultValues(&e->mOffset, p, &offset.x, &offset.y, 0, 0);
-	int positionType;
-	evaluateDreamAssignmentAndReturnAsOneIntegerWithDefaultValue(&e->mPositionType, p, &positionType, EXPLOD_POSITION_TYPE_RELATIVE_TO_P1);
-	const auto pos = getFinalProjectilePositionFromPositionType((DreamExplodPositionType)positionType, offset, tPlayer);
+	const auto positionType = getPositionTypeFromAssignment(&e->mPositionType, tPlayer); // e' una parola, non un numero (sonda "proiev")
+	const auto pos = getFinalProjectilePositionFromPositionType(positionType, offset, tPlayer);
 	setProjectilePosition(p, pos, getActiveStateMachineCoordinateP());
+	// Con p2 il disegno e la spinta del colpo sono girati se l'avversario guarda a sinistra, ma il cammino resta quello di chi lancia
+	if (positionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_P2 && !getPlayerIsFacingRight(getPlayerOtherPlayer(tPlayer))) giraProiettile(p);
 
 	handleHelperSetOneIntegerElement(&e->mShadow, tPlayer, p, setProjectileShadow, 0);
 	handleHelperSetOneIntegerElement(&e->mSuperMoveTime, tPlayer, p, setProjectileSuperMoveTime, 0);

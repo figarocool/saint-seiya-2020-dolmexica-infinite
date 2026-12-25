@@ -163,10 +163,7 @@ static void updateSingleProjectile(void* tCaller, void* tData) {
 		updateProjectilePhysics(e);
 		updateProjectileMissTime(e);
 		updateProjectileShadow(e);
-		const auto parent = getPlayerParent(e->mPlayer);
-		if (isGeneralPlayer(parent) && getPlayerDoesScaleProjectiles(parent)) {
-			setPlayerTempScaleActive(e->mPlayer, e->mScale);
-		}
+		setPlayerTempScaleActive(e->mPlayer, e->mScale); // "projscale" vale sempre; "proj.doscale" decide solo se si aggiunge la scala del personaggio (sonda "nasce")
 		if (updateProjectileDurationAndReturnIfOver(e)) return;
 		if (updateProjectileBoundsAndReturnIfOver(e)) return;
 	}
@@ -387,6 +384,17 @@ void setProjectileHeightBoundValues(DreamPlayer* p, int tLowerBound, int tUpperB
 	Projectile* e = (Projectile*)int_map_get(&gProjectileData.mProjectileList, p->mProjectileDataID);
 	e->mLowerBound = transformDreamCoordinatesI(tLowerBound, tCoordinateP, getDreamMugenStageHandlerCameraCoordinateP());
 	e->mUpperBound = transformDreamCoordinatesI(tUpperBound, tCoordinateP, getDreamMugenStageHandlerCameraCoordinateP());
+}
+
+void giraProiettile(DreamPlayer* p)
+{
+	assert(int_map_contains(&gProjectileData.mProjectileList, p->mProjectileDataID));
+	Projectile* e = (Projectile*)int_map_get(&gProjectileData.mProjectileList, p->mProjectileDataID);
+	const auto velocita = getPlayerVelocityX(p, getDreamMugenStageHandlerCameraCoordinateP());
+	setPlayerIsFacingRight(p, !getPlayerIsFacingRight(p));
+	setPlayerVelocityX(p, -velocita, getDreamMugenStageHandlerCameraCoordinateP());
+	e->mAcceleration.x *= -1;
+	e->mRemoveVelocity.x *= -1;
 }
 
 void setProjectilePosition(DreamPlayer* p, const Position2D& tPosition, int tCoordinateP)

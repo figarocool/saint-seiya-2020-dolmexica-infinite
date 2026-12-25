@@ -1,7 +1,7 @@
 #!/bin/bash
 # volo.sh schermo caso... : sonda "volo" nel MUGEN vero e nel nostro, dichiarata per il MUGEN vecchio
 s=$1; shift; G=/dev/shm/cavalieri-orig; P=~/Scrivania/sorgenti/cavalieri-vita
-for k in "$@"; do n=$k; T=/dev/shm/cdz-prove/$n; rm -rf $T; mkdir -p $T/n; (cd $P; python3 strumenti/crea-sonda.py $T >/dev/null); sed -i -E 's/^mugenversion.*/mugenversion=04,14,2002/I' $T/$n/*.def
+for k in "$@"; do n=$k; T=/dev/shm/cdz-prove/$n; rm -rf $T; mkdir -p $T/n; (cd $P; python3 strumenti/crea-sonda.py $T >/dev/null); find $T -mindepth 1 -maxdepth 1 -type d ! -name $n ! -name n -exec rm -r {} +; :; sed -i -E 's/^mugenversion.*/mugenversion=04,14,2002/I' $T/$n/*.def
 for d in $G/corto/chars /dev/shm/cdz-prove/mosse; do mkdir -p $d/$n; cp $T/$n/* $d/$n/; done
 export DISPLAY=:$s WINEPREFIX=$G/wine-$s WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="; pgrep -f "Xvfb :$s" >/dev/null || { setsid Xvfb :$s -screen 0 1024x768x24 >/dev/null 2>&1 & sleep 1; }
 cd $G/corto; wine cdz.exe -nosound -p1 "$n\\$n.def" -p2 "$n\\$n.def" -s stage-garde4.def -rounds 1 >/dev/null 2>&1 & if [ -n "$TASTO" ]; then sleep 8; xdotool keydown $TASTO; sleep 8; else sleep ${ATTESA:-16}; fi
