@@ -27,5 +27,6 @@ TASTI PC   giocatore 1: frecce, Z X C = calci, A S D = pugni, Invio = start
            giocatore 2: I J K L, F G H = calci, R T Y = pugni, Maiuscolo destro = start
            Esc = indietro, F11 = schermo intero; i joystick si riconoscono da soli
 TASTI VITA croce/levetta; X, O, R = calci; quadrato, triangolo, L = pugni; START
+           in due serve un secondo controller collegato; senza, il secondo lo guida il computer
 F
 echo "Pronto: $D"; du -sh "$D"

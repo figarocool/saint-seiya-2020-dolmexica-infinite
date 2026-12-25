@@ -5,6 +5,7 @@
 #include <string.h>
 #include <algorithm>
 
+#include <prism/tasti.h>
 #include <prism/file.h>
 #include <prism/physicshandler.h>
 #include <prism/log.h>
@@ -4551,6 +4552,13 @@ void setPlayerHuman(int i, int tCustomControllerUsed)
 	DreamPlayer* p = getRootPlayer(i);
 	p->mAILevel = 0;
 	setDreamCommandInputControllerUsed(i, ((tCustomControllerUsed == -1) ? i : tCustomControllerUsed));
+}
+
+// Il posto del secondo giocatore: se non ha comandi (Vita senza un altro controller) lo guida il computer.
+void setPlayerSecondo(int i)
+{
+	if (secondoGiocatorePresente()) setPlayerHuman(i, 1);
+	else setPlayerArtificial(i, getDifficulty());
 }
 
 void setPlayerArtificial(int i, int tValue)

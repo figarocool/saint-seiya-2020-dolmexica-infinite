@@ -862,7 +862,7 @@ void setGameModeVersus() {
 	setTimerFinite();
 	setPlayersToRealFightMode();
 	setPlayerHuman(0);
-	setPlayerHuman(1);
+	setPlayerSecondo(1);
 	setPlayerPreferredPalette(0, 1);
 	setPlayerPreferredPalette(1, 2);
 	setPlayerStartLifePercentage(0, 1);

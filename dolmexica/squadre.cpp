@@ -1,3 +1,4 @@
+#include <prism/tasti.h>
 #include "squadre.h"
 
 #include <algorithm>
@@ -56,7 +57,7 @@ void preparaCompagni() {
 		const auto lato = posto % 2;
 		const auto capo = getRootPlayer(lato);
 		setPlayerStartLifePercentage(posto, 1);
-		if (posto == 2 && gSquadre.mCooperativa) setPlayerHuman(posto, 1);
+		if (posto == 2 && gSquadre.mCooperativa) setPlayerSecondo(posto);
 		else setPlayerArtificial(posto, isPlayerHuman(capo) ? getDifficulty() : getPlayerAILevel(capo));
 
 		// lo stesso personaggio due volte nella squadra: il compagno cambia colore

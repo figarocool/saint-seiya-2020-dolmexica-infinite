@@ -16,9 +16,19 @@ Prese dalla versione PC di questo porting (sulla Vita il motore grafico è lo st
 | ![Mossa speciale](immagini/mossa1.jpg) | ![Mossa speciale](immagini/mossa2.jpg) |
 
 ## A che punto è
-Non è ancora fedele al 100%. Le mosse di 141 personaggi sono state filmate e confrontate con quelle del MUGEN 1.1 vero:
-arrivano tutte in fondo senza errori, ma 27 hanno ancora differenze evidenti (tempi, posizioni o effetti) e si stanno correggendo.
-La velocità sulla PS Vita vera non è ancora stata misurata.
+Si gioca dall'inizio alla fine su Linux, Windows e PS Vita, in tutte le modalità del menu, finali compresi.
+
+È molto vicino all'originale ma non identico fotogramma per fotogramma. Il confronto si fa filmando le stesse mosse qui e nel MUGEN 1.1 vero:
+- 141 personaggi, tutti arrivano in fondo senza errori; differenza media 14,4 (0 = immagini identiche), 14 personaggi sopra 25.
+  Quelli guardati a mano fanno la stessa scena ma spostata nel tempo, oppure nell'originale scelgono a caso;
+- regole del motore misurate con circa 160 personaggi di prova fatti apposta (`strumenti/crea-sonda.py`).
+
+Differenze note: la scritta K.O. arriva circa un quarto di secondo prima, la barra dell'energia si riempie di colpo invece che gradualmente,
+i riquadri ai lati di Seiya II e III. Le scritte di MUGEN in fondo al menu (versione, F1) sono state lasciate fuori.
+Sulla PS Vita è stato provato con l'emulatore Vita3K: la velocità sulla console vera non è ancora stata misurata.
+
+Su PS Vita le modalità in due usano un secondo controller collegato (PS TV o controller esterno; non ancora provato con controller veri).
+Senza, il primo giocatore sceglie tutti i personaggi e il secondo lo guida il computer.
 
 ## Compilare
 - Linux: `make -f Makefile.pc -j8` → `cavalieri-pc` (servono SDL2, freetype, libpng, zstd)

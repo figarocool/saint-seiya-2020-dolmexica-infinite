@@ -3,6 +3,7 @@
 
 #include <assert.h>
 
+#include <prism/tasti.h>
 #include <prism/mugendefreader.h>
 #include <prism/math.h>
 #include <prism/log.h>
@@ -120,7 +121,7 @@ static void fightFinishedCB() {
 static void versusScreenFinishedCB() {
 	setGameModeSurvival(gSurvivalModeData.mLifePercentage, gSurvivalModeData.mCurrentEnemy+1);
 	setPlayerArtificial(1, calculateAIRampDifficulty(gSurvivalModeData.mCurrentEnemy, getSurvivalAIRampStart(), getSurvivalAIRampEnd()));
-	if (gSurvivalModeData.mComandi) setPlayerHuman(0, gSurvivalModeData.mComandi);
+	if (gSurvivalModeData.mComandi && secondoGiocatorePresente()) setPlayerHuman(0, gSurvivalModeData.mComandi);
 	preparaCompagni();
 	if (isPostoInCampo(2)) setPlayerStartLifePercentage(2, gSurvivalModeData.mVitaCompagno);
 	startFightScreen(fightFinishedCB);

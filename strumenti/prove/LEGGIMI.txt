@@ -5,3 +5,6 @@ temporanea S (scritta in cima ai file) e a /dev/shm; dopo un riavvio vanno ricre
 - giro.sh          filma tutti i 141 personaggi e da' il punteggio di differenza con l'originale; giroparte.sh solo alcuni
 - mossen6.sh, cfr.py, lato.py, tracc.sh, stato.sh  un personaggio: filmato, punteggio, confronto affiancato, traccia, testo di uno stato
 - mossed.sh / mossep.sh  l'originale con le scritte di debug di P2 / P1
+- sca.sh           una o piu' sonde sullo schermo scelto, nel MUGEN vero e da noi (sca.sh 81 presa5)
+- nostre.sh        rigioca solo il nostro sulle sonde gia' registrate e dice quali non coincidono: da fare dopo ogni modifica al motore
+- modo.sh, scegli.sh, surv.sh  le modalita' del menu; massa2.sh una partita per ogni casella della scelta

@@ -66,6 +66,8 @@ namespace prism {
 	bool premutoTastoFunzione(int n) { return gPC.mFunzione == n; }
 	bool joystickAttivo(int g) { return gPC.mJoystickAttivo[g]; }
 	void impostaJoystickAttivo(int g, bool t) { gPC.mJoystickAttivo[g] = t; }
+	bool secondoGiocatorePresente() { return true; }
+	void secondoUsaPrimo(bool) {}
 
 	static void cambiaSchermoIntero() {
 		const bool intero = SDL_GetWindowFlags(gPC.mFinestra) & SDL_WINDOW_FULLSCREEN_DESKTOP;

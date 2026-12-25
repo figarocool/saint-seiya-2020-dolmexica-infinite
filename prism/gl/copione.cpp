@@ -44,6 +44,13 @@ namespace prism {
 		return fine;
 	}
 
+	// Le prove con tasti "2..." si comportano come se il secondo controller fosse collegato.
+	bool secondoNelCopione() {
+		leggiCopione();
+		for (const auto& c : gCopione.mComandi) if (c.mNome[0] == '2') return true;
+		return false;
+	}
+
 	bool premutoDaCopione(int tTasto, int tGiocatore) {
 		static const char* nomi[] = { "a", "b", "x", "y", "l", "r", "sinistra", "destra", "su", "giu", "start" };
 		if (gCopione.mComandi.empty()) return false;

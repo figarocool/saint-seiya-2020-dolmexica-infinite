@@ -18,4 +18,8 @@ namespace prism {
 	// Joystick usato o no, per giocatore (solo PC)
 	bool joystickAttivo(int tGiocatore);
 	void impostaJoystickAttivo(int tGiocatore, bool tAttivo);
+	// Ci sono i comandi per un secondo giocatore? Sul PC sempre (tastiera), sulla Vita solo con un controller collegato.
+	bool secondoGiocatorePresente();
+	// Se il secondo manca, i pulsanti del primo valgono anche per lui (scelta dei personaggi). Parte quando il primo ha lasciato tutti i pulsanti.
+	void secondoUsaPrimo(bool tAttivo);
 }

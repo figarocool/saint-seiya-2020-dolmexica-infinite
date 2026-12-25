@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <string>
 
+#include <prism/tasti.h>
 #include <prism/mugendefreader.h>
 #include <prism/mugenanimationhandler.h>
 #include <prism/screeneffect.h>
@@ -1247,6 +1248,7 @@ static void resetSelectState() {
 }
 
 static void unloadCharacterSelectScreen() {
+	secondoUsaPrimo(false);
 	if (isConSquadre()) for (int k = 0; k < 2; k++) chiudiMenuSquadra(k);
 	unloadMugenDefScript(&gCharacterSelectScreenData.mScript);
 	unloadMugenDefScript(&gCharacterSelectScreenData.mCharacterScript);
@@ -1945,7 +1947,16 @@ static void updateStageSelect() {
 	updateMugenTextBasedOnVector3DI(gCharacterSelectScreenData.mStageSelect.mTextID, fontData);
 }
 
+// Con un solo giocatore ai comandi (Vita senza un altro controller), quando il primo ha finito i suoi pulsanti scelgono anche per il secondo.
+static bool isTurnoSecondoGiocatore() {
+	const auto& d = gCharacterSelectScreenData;
+	if (isSquadreVersus()) return d.mSquadre[0].mFase == FASE_SQUADRA_PRONTA && d.mSquadre[1].mFase != FASE_SQUADRA_PRONTA;
+	if (isConSquadre()) return isSquadreCoop() && d.mSelectors[0].mIsActive && d.mSelectors[0].mOwner == 1;
+	return d.mSelectors[0].mIsActive && d.mSelectors[0].mIsDone && d.mSelectors[1].mIsActive && !d.mSelectors[1].mIsDone && d.mSelectors[1].mOwner == 1;
+}
+
 static void updateCharacterSelectScreen() {
+	secondoUsaPrimo(isTurnoSecondoGiocatore());
 	updateSelections();
 	updateSelectionInputs();
 	updateStageSelect();

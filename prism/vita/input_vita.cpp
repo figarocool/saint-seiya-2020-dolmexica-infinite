@@ -20,6 +20,7 @@ using namespace std;
 namespace prism {
 #ifdef PRISM_GL
 	bool premutoDaCopione(int tTasto, int tGiocatore = 0); // gl/copione.cpp
+	bool secondoNelCopione();
 #endif
 
 	typedef struct {
@@ -27,7 +28,9 @@ namespace prism {
 	} Controller;
 
 	static struct {
-		Controller mController;
+		Controller mController[2]; // il secondo e' un controller esterno, se c'e'
+		int mPortaSecondo; // 0 = nessun secondo controller
+		bool mSecondoUsaPrimo, mSecondoUsaPrimoAttivo;
 		SceTouchData mTouchState;
 		Vector2D mLastTouchPositionDisplay;
 	} gPrismVitaInputData;
@@ -36,7 +39,7 @@ namespace prism {
 
 	static void initControllerState()
 	{
-		memset(&gPrismVitaInputData.mController.mState, 0, sizeof(SceCtrlData));
+		memset(gPrismVitaInputData.mController, 0, sizeof gPrismVitaInputData.mController);
 		memset(&gPrismVitaInputData.mTouchState, 0, sizeof(SceTouchData));
 		gPrismVitaInputData.mLastTouchPositionDisplay = Vector2D(0, 0);
 		updateController();
@@ -44,70 +47,59 @@ namespace prism {
 
 
 	static int evaluateVitaButtonA(int i) {
-		if (i) return 0;
-		return gPrismVitaInputData.mController.mState.buttons & SCE_CTRL_CROSS;
+		return gPrismVitaInputData.mController[i].mState.buttons & SCE_CTRL_CROSS;
 	}
 
 	static int evaluateVitaButtonB(int i) {
-		if (i) return 0;
-		return gPrismVitaInputData.mController.mState.buttons & SCE_CTRL_CIRCLE;
+		return gPrismVitaInputData.mController[i].mState.buttons & SCE_CTRL_CIRCLE;
 	}
 
 	static int evaluateVitaButtonX(int i) {
-		if (i) return 0;
-		return gPrismVitaInputData.mController.mState.buttons & SCE_CTRL_SQUARE;
+		return gPrismVitaInputData.mController[i].mState.buttons & SCE_CTRL_SQUARE;
 	}
 
 	static int evaluateVitaButtonY(int i) {
-		if (i) return 0;
-		return gPrismVitaInputData.mController.mState.buttons & SCE_CTRL_TRIANGLE;
+		return gPrismVitaInputData.mController[i].mState.buttons & SCE_CTRL_TRIANGLE;
 	}
 
 	static int evaluateVitaButtonL(int i) {
-		if (i) return 0;
-		return gPrismVitaInputData.mController.mState.buttons & SCE_CTRL_L1;
+		return gPrismVitaInputData.mController[i].mState.buttons & SCE_CTRL_L1;
 	}
 
 	static int evaluateVitaButtonR(int i) {
-		if (i) return 0;
-		return gPrismVitaInputData.mController.mState.buttons & SCE_CTRL_R1;
+		return gPrismVitaInputData.mController[i].mState.buttons & SCE_CTRL_R1;
 	}
 
 	static int evaluateVitaButtonLeft(int i) {
-		if (i) return 0;
 		int state = 0;
-		state |= gPrismVitaInputData.mController.mState.buttons & SCE_CTRL_LEFT;
+		state |= gPrismVitaInputData.mController[i].mState.buttons & SCE_CTRL_LEFT;
 		state |= (getSingleLeftStickNormalizedX(i) < -0.5);
 		return state;
 	}
 
 	static int evaluateVitaButtonRight(int i) {
-		if (i) return 0;
 		int state = 0;
-		state |= gPrismVitaInputData.mController.mState.buttons & SCE_CTRL_RIGHT;
+		state |= gPrismVitaInputData.mController[i].mState.buttons & SCE_CTRL_RIGHT;
 		state |= (getSingleLeftStickNormalizedX(i) > 0.5);
 		return state;
 	}
 
 	static int evaluateVitaButtonUp(int i) {
-		if (i) return 0;
 		int state = 0;
-		state |= gPrismVitaInputData.mController.mState.buttons & SCE_CTRL_UP;
+		state |= gPrismVitaInputData.mController[i].mState.buttons & SCE_CTRL_UP;
 		state |= (getSingleLeftStickNormalizedY(i) < -0.5);
 		return state;
 	}
 
 	static int evaluateVitaButtonDown(int i) {
-		if (i) return 0;
 		int state = 0;
-		state |= gPrismVitaInputData.mController.mState.buttons & SCE_CTRL_DOWN;
+		state |= gPrismVitaInputData.mController[i].mState.buttons & SCE_CTRL_DOWN;
 		state |= (getSingleLeftStickNormalizedY(i) > 0.5);
 		return state;
 	}
 
 	static int evaluateVitaButtonStart(int i) {
-		if (i) return 0;
-		return gPrismVitaInputData.mController.mState.buttons & SCE_CTRL_START;
+		return gPrismVitaInputData.mController[i].mState.buttons & SCE_CTRL_START;
 	}
 
 	typedef int(*InputEvaluationFunction)(int);
@@ -171,13 +163,37 @@ namespace prism {
 		}
 	}
 
+	// Porta del secondo controller. Sulla console portatile la porta 0 sono i suoi pulsanti e il secondo giocatore e' il primo controller esterno;
+	// su PlayStation TV la porta 0 ripete il primo controller, quindi il secondo giocatore e' il secondo collegato.
+	static int cercaPortaSecondo() {
+		SceCtrlPortInfo porte;
+		memset(&porte, 0, sizeof porte);
+		if (sceCtrlGetControllerPortInfo(&porte) < 0) return 0;
+		int daSaltare = porte.port[0] == SCE_CTRL_TYPE_VIRT ? 1 : 0;
+		for (int k = 1; k < 5; k++) {
+			if (porte.port[k] != SCE_CTRL_TYPE_DS3 && porte.port[k] != SCE_CTRL_TYPE_DS4) continue;
+			if (!daSaltare--) return k;
+		}
+		return 0;
+	}
+
 	static void updateController() {
-		sceCtrlPeekBufferPositive2(0, &gPrismVitaInputData.mController.mState, 1);
+		auto& primo = gPrismVitaInputData.mController[0].mState;
+		auto& secondo = gPrismVitaInputData.mController[1].mState;
+		sceCtrlPeekBufferPositive2(0, &primo, 1);
+		static int attesa = 0;
+		if (attesa-- <= 0) { gPrismVitaInputData.mPortaSecondo = cercaPortaSecondo(); attesa = 60; } // una volta al secondo basta
+		memset(&secondo, 0, sizeof secondo);
+		secondo.lx = secondo.ly = secondo.rx = secondo.ry = 127;
+		if (gPrismVitaInputData.mPortaSecondo) sceCtrlPeekBufferPositive2(gPrismVitaInputData.mPortaSecondo, &secondo, 1);
 #ifdef PRISM_GL
 		// tasti premuti dal copione delle prove
 		static const unsigned int tasti[] = { SCE_CTRL_CROSS, SCE_CTRL_CIRCLE, SCE_CTRL_SQUARE, SCE_CTRL_TRIANGLE, SCE_CTRL_L1, SCE_CTRL_R1,
 			SCE_CTRL_LEFT, SCE_CTRL_RIGHT, SCE_CTRL_UP, SCE_CTRL_DOWN, SCE_CTRL_START };
-		for (int i = 0; i < 11; i++) if (premutoDaCopione(i)) gPrismVitaInputData.mController.mState.buttons |= tasti[i];
+		for (int g = 0; g < 2; g++) for (int i = 0; i < 11; i++) if (premutoDaCopione(i, g)) gPrismVitaInputData.mController[g].mState.buttons |= tasti[i];
+		if (!gPrismVitaInputData.mSecondoUsaPrimo || secondoGiocatorePresente()) gPrismVitaInputData.mSecondoUsaPrimoAttivo = false;
+		else if (!primo.buttons && abs(primo.lx - 127) < 64 && abs(primo.ly - 127) < 64) gPrismVitaInputData.mSecondoUsaPrimoAttivo = true;
+		if (gPrismVitaInputData.mSecondoUsaPrimoAttivo) secondo = primo;
 #endif
 		updateTouch();
 	}
@@ -256,12 +272,12 @@ namespace prism {
 	}
 
 
-	float getSingleLeftStickNormalizedX(int /*i*/) {
-		return (((int)gPrismVitaInputData.mController.mState.lx) - 127) / 128.0;
+	float getSingleLeftStickNormalizedX(int i) {
+		return (((int)gPrismVitaInputData.mController[i].mState.lx) - 127) / 128.0;
 	}
 
-	float getSingleLeftStickNormalizedY(int /*i*/) {
-		return (((int)gPrismVitaInputData.mController.mState.ly) - 127) / 128.0;
+	float getSingleLeftStickNormalizedY(int i) {
+		return (((int)gPrismVitaInputData.mController[i].mState.ly) - 127) / 128.0;
 	}
 
 	float getSingleLNormalized(int i) {
@@ -281,7 +297,7 @@ namespace prism {
 	}
 
 	int isUsingControllerSingle(int i) {
-		return !i;
+		return !i || secondoGiocatorePresente();
 	}
 
 	void addControllerRumbleSingle(int i, Duration tDuration, int tFrequency, float tAmplitude) {
@@ -338,7 +354,7 @@ namespace prism {
 	bool aspettaTastoInCorso() {
 		if (gAttesaGiocatore < 0) return false;
 		int premuto = -1;
-		for (int a = 0; a < AZIONI_TASTI; a++) if (gVitaButtonMapping[a](0)) premuto = a;
+		for (int a = 0; a < AZIONI_TASTI; a++) if (gVitaButtonMapping[a](gAttesaGiocatore)) premuto = a;
 		if (premuto < 0) { gAttesaLiberi = true; return true; } // prima si aspetta che siano tutti rilasciati
 		if (!gAttesaLiberi) return true;
 		impostaCodiceTasto(gAttesaGiocatore, gAttesaAzione, premuto);
@@ -346,7 +362,9 @@ namespace prism {
 		return false;
 	}
 	bool premutoTastoFunzione(int) { return false; }
-	bool joystickAttivo(int g) { return !g; }
+	bool secondoGiocatorePresente() { static const bool copione = secondoNelCopione(); return copione || gPrismVitaInputData.mPortaSecondo; }
+	void secondoUsaPrimo(bool t) { gPrismVitaInputData.mSecondoUsaPrimo = t; }
+	bool joystickAttivo(int g) { return !g || secondoGiocatorePresente(); }
 	void impostaJoystickAttivo(int, bool) {}
 #endif
 

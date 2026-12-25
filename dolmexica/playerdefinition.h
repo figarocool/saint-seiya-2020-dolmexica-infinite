@@ -669,6 +669,7 @@ void setPlayerAttackMultiplier(DreamPlayer* p, float tValue);
 float getPlayerFallDefenseMultiplier(DreamPlayer* p);
 
 void setPlayerHuman(int i, int tCustomControllerUsed = -1);
+void setPlayerSecondo(int i);
 void setPlayerArtificial(int i, int tValue);
 int isPlayerHuman(DreamPlayer* p);
 int getPlayerAILevel(DreamPlayer* p);
