@@ -2,7 +2,7 @@
 // Tasti come nel MUGEN originale:
 //   giocatore 1: frecce, Z X C = calci (a b c), A S D = pugni (x y z), Invio = start
 //   giocatore 2: I J K L = direzioni, F G H = a b c, R T Y = x y z, Maiuscolo destro = start
-//   Esc = indietro, F11 o Alt+Invio = schermo intero. I joystick si riconoscono da soli, anche collegati a gioco aperto.
+//   Esc = indietro, F10 = contorni lisci dei personaggi, F11 o Alt+Invio = schermo intero. I joystick si riconoscono da soli, anche collegati a gioco aperto.
 // CDZ_COPIONE=file fa giocare da solo (vedi copione.cpp).
 // CDZ_VELOCE=1 toglie l'attesa dei 60 fotogrammi al secondo.
 #include <signal.h>
@@ -104,6 +104,8 @@ namespace prism {
 		if (getenv("CDZ_SCHERMO_INTERO")) cambiaSchermoIntero();
 	}
 
+	void cambiaContorniLisci(); // in drawing_gl.cpp
+
 	// Parte della finestra in cui si disegna: sempre 16:9, con bande nere se la finestra ha un'altra forma.
 	void areaSchermo(int* x, int* y, int* tLarghezza, int* tAltezza) {
 		int w, h;
@@ -198,6 +200,7 @@ namespace prism {
 			}
 			if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_DISPLAY_CHANGED) aggiornaPasso();
 			if (e.type == SDL_QUIT) { fflush(NULL); _Exit(0); }
+			if (e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_F10) cambiaContorniLisci();
 			if (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_F11 || (e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT)))) cambiaSchermoIntero();
 			if (e.type == SDL_CONTROLLERDEVICEADDED) {
 				auto* j = SDL_GameControllerOpen(e.cdevice.which);
