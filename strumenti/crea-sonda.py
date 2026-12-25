@@ -2791,3 +2791,39 @@ if __name__=='__main__':
             b+=''.join(punto(n+1,40+14*n,f'160+{"enemynear," if n in (0,1,6,9) else ""}var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && !ishelper && stateno=7010 && time>150') for n in range(10))
             b=b.encode()
         open(D49+f'/{nome}.{e}','wb').write(b)
+# Quarantanovesima sonda, "inizio": cosa succede ai lottatori a inizio incontro. 0 quante volte si entra nello stato 0 (160+20*volte); 1 tempo dello stato 7000 quando roundstate diventa 2 (diviso 2);
+# 2 ctrl in quel momento (160+20*ctrl); 3 tempo del primo 7000 quando roundstate diventa 1 (diviso 2); 4 ultimo tempo visto nel primo 7000 (diviso 2); 5 roundstate quando si rientra in 0 (160+20*rs); 6 gametime al rientro / 4;
+# 7 ctrl 5 fotogrammi dopo l'inizio (160+20*ctrl); 8 gametime a roundstate 2 / 4; 9 gametime a roundstate 1 / 4
+if __name__=='__main__':
+    nome='inizio'; D50=sys.argv[1]+'/'+nome; os.makedirs(D50,exist_ok=True)
+    for e in ['sff','snd','cmd','air','def','cns']:
+        b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+        if e=='def': b=b.replace(b'volo0',nome.encode())
+        if e=='cns':
+            b=b.decode(); b=b[:b.index('[State 7000, via]')]
+            b=b.replace('[State 0, via]','[State 0, conta]\ntype=VarAdd\ntrigger1=1\nv=10\nvalue=20\n[State 0, rs]\ntype=VarSet\ntrigger1=var(10)=40\nv=15\nvalue=20*roundstate\n[State 0, gt]\ntype=VarSet\ntrigger1=var(10)=40\nv=16\nvalue=gametime/4\n[State 0, via]',1)
+            b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+            def set50(v,cond,val): return f'[State -2, segna]\ntype=VarSet\ntrigger1={cond} && var({v})=0\nv={v}\nvalue={val}\n'
+            b+=set50(11,'roundstate=2','time/2')+set50(12,'roundstate=2','20*ctrl')+set50(13,'roundstate=1','time/2')
+            b+='[State -2, ultimo]\ntype=VarSet\ntrigger1=stateno=7000 && var(10)=20 && roundstate<=2\nv=14\nvalue=ifelse(time<300,time/2,var(14))\n'
+            b+='[State -2, dopo]\ntype=VarAdd\ntrigger1=roundstate=2\nv=30\nvalue=1\n'+set50(17,'var(30)=6','20*ctrl')+set50(18,'roundstate=2','gametime/4')+set50(19,'roundstate=1','gametime/4')
+            b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && roundstate=2 && stateno=7000') for n in range(10))
+            b=b.encode()
+        open(D50+f'/{nome}.{e}','wb').write(b)
+# Cinquantesima sonda, "inizio2": 0 fotogrammi di roundstate 2 gia' passati quando si rientra nello stato 0 (160+2*n); 1 tempo del primo 7000 a roundstate 2, meno 100; 2 ultimo tempo del primo 7000 meno 100;
+# 3 roundstate del rientro; 4-8 (stato=7000)*20+ctrl*40 al 1o, 2o, 3o, 6o, 9o fotogramma di roundstate 2; 9 tempo del 7000 quando comincia roundstate 1
+if __name__=='__main__':
+    nome='inizio2'; D51=sys.argv[1]+'/'+nome; os.makedirs(D51,exist_ok=True)
+    for e in ['sff','snd','cmd','air','def','cns']:
+        b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+        if e=='def': b=b.replace(b'volo0',nome.encode())
+        if e=='cns':
+            b=b.decode(); b=b[:b.index('[State 7000, via]')]
+            b=b.replace('[State 0, via]','[State 0, conta]\ntype=VarAdd\ntrigger1=1\nv=20\nvalue=1\n[State 0, rs]\ntype=VarSet\ntrigger1=var(20)=2\nv=13\nvalue=20*roundstate\n[State 0, gt]\ntype=VarSet\ntrigger1=var(20)=2\nv=10\nvalue=2*var(30)\n[State 0, via]',1)
+            b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n[State -2, dopo]\ntype=VarAdd\ntrigger1=roundstate=2\nv=30\nvalue=1\n'
+            val='(var(20)=1)*20+ctrl*40'
+            b+=''.join(f'[State -2, segna]\ntype=VarSet\ntrigger1=var(30)={q}\nv={14+n}\nvalue={val}\n' for n,q in enumerate((1,2,3,6,9)))
+            b+=f'[State -2, segna]\ntype=VarSet\ntrigger1=roundstate=1 && var(19)=0\nv=19\nvalue=time\n[State -2, segna]\ntype=VarSet\ntrigger1=var(30)=1\nv=11\nvalue=time-100\n[State -2, segna]\ntype=VarSet\ntrigger1=var(20)=1\nv=12\nvalue=time-100\n'
+            b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && roundstate=2 && stateno=7000 && var(30)>50') for n in range(10))
+            b=b.encode()
+        open(D51+f'/{nome}.{e}','wb').write(b)
