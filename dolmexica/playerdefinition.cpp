@@ -1739,7 +1739,8 @@ static void setPlayerHitStates(DreamPlayer* p, DreamPlayer* tOtherPlayer, int tH
 
 	int enemyStateBefore = getPlayerState(p);
 	if (getActiveHitDataPlayer1StateNumber(p) != -1) {
-		changePlayerState(tOtherPlayer, getActiveHitDataPlayer1StateNumber(p));
+		// con un proiettile il p1stateno vale per chi lo ha lanciato
+		changePlayerState(isPlayerProjectile(tOtherPlayer) ? tOtherPlayer->mParent : tOtherPlayer, getActiveHitDataPlayer1StateNumber(p));
 	}
 	int enemyStateAfter = getPlayerState(p);
 
