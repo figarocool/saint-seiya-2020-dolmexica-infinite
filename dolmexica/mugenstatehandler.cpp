@@ -239,6 +239,7 @@ RegisteredMugenStateMachine* registerDreamMugenStateMachine(DreamMugenStates * t
 	e.mIsBeingProcessed = 0;
 	e.mHasPendingStateChange = 0;
 	e.mPendingStateChange = 0;
+	e.mIsStatoGiaAssegnato = 0;
 	e.mIsPendingStateChangeToOwnStates = 0;
 	e.mCurrentJugglePoints = 0;
 	e.mTimeDilatationNow = 0.0;
@@ -389,6 +390,8 @@ static void applyRegisteredStateMachineStateChange(RegisteredMugenStateMachine* 
 		}
 	}
 	e->mHasPendingStateChange = 0; // changing state clears pending state changes
+	const auto isGiaAssegnato = e->mIsStatoGiaAssegnato && e->mState == tNewState;
+	e->mIsStatoGiaAssegnato = 0;
 	DreamMugenStates* states = getCurrentStateMachineStates(e);
 	if (!stl_map_contains(states->mStates, tNewState)) {
 		if (!e->mPlayer || e->mIsInStoryMode) {
@@ -408,11 +411,11 @@ static void applyRegisteredStateMachineStateChange(RegisteredMugenStateMachine* 
 
 	logFormat("%d %d->%d", e->mID, e->mState, tNewState);
 
-	e->mPreviousState = e->mState;
+	if (!isGiaAssegnato) e->mPreviousState = e->mState;
 	e->mState = tNewState;
 	
 	DreamMugenState* newState = &states->mStates[e->mState];
-	resetStateControllers(newState);
+	if (!isGiaAssegnato) resetStateControllers(newState);
 
 	if (!e->mPlayer || e->mIsInStoryMode) return;
 
@@ -471,6 +474,25 @@ static void applyRegisteredStateMachineStateChange(RegisteredMugenStateMachine* 
 
 static int isDeferringStateMachineStateChange(RegisteredMugenStateMachine* e) {
 	return e->mIsBeingProcessed && isStateMachineInHitPause(e);
+}
+
+// p1stateno come in MUGEN (misurato su Shina): il numero di stato cambia subito, con tempo -1, ma animazione, velocita' e
+// controlli del nuovo stato partono solo quando chi attacca torna a muoversi. Fino ad allora resta nella posa del colpo.
+void assegnaStatoDaEseguireDopo(RegisteredMugenStateMachine* e, int tNewState)
+{
+	auto states = getCurrentStateMachineStates(e);
+	if (!stl_map_contains(states->mStates, tNewState)) {
+		applyRegisteredStateMachineStateChange(e, tNewState);
+		return;
+	}
+	e->mPreviousState = e->mState;
+	e->mState = tNewState;
+	e->mTimeInState = -1;
+	resetStateControllers(&states->mStates[tNewState]);
+	e->mIsStatoGiaAssegnato = 1;
+	e->mHasPendingStateChange = 1;
+	e->mPendingStateChange = tNewState;
+	e->mIsPendingStateChangeToOwnStates = 0;
 }
 
 void changeDreamHandledStateMachineState(RegisteredMugenStateMachine* e, int tNewState)

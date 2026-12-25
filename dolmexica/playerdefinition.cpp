@@ -1745,6 +1745,8 @@ static void setPlayerHitStatesForPlayerOrNonPlayer(DreamPlayer* p, DreamPlayer* 
 	}
 }
 
+static int getStatoPerChiEMorto(DreamPlayer* p, int tNuovoStato);
+
 static void setPlayerHitStates(DreamPlayer* p, DreamPlayer* tOtherPlayer, int tHasMatchingHitOverride) {
 	setProfilingSectionMarkerCurrentFunction();
 
@@ -1759,7 +1761,8 @@ static void setPlayerHitStates(DreamPlayer* p, DreamPlayer* tOtherPlayer, int tH
 	int enemyStateBefore = getPlayerState(p);
 	if (getActiveHitDataPlayer1StateNumber(p) != -1) {
 		// con un proiettile il p1stateno vale per chi lo ha lanciato
-		changePlayerState(isPlayerProjectile(tOtherPlayer) ? tOtherPlayer->mParent : tOtherPlayer, getActiveHitDataPlayer1StateNumber(p));
+		if (isPlayerProjectile(tOtherPlayer)) changePlayerState(tOtherPlayer->mParent, getActiveHitDataPlayer1StateNumber(p));
+		else assegnaStatoDaEseguireDopo(tOtherPlayer->mRegisteredStateMachine, getStatoPerChiEMorto(tOtherPlayer, getActiveHitDataPlayer1StateNumber(p)));
 	}
 	int enemyStateAfter = getPlayerState(p);
 
@@ -4082,10 +4085,8 @@ float getPlayerBackBodyDistanceToScreen(DreamPlayer* p, int tCoordinateP)
 }
 
 float getPlayerFrontWidth(DreamPlayer* p, int tCoordinateP) {
-	if (p->mCustomSizeData.mHasAttackWidth && getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_ATTACK) {
-		return float(transformDreamCoordinatesI(p->mCustomSizeData.mAttackWidth.y, getPlayerCoordinateP(p), tCoordinateP));
-	}
-	else if (getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR) {
+	// "attack.width" non conta in MUGEN 1.1, nemmeno durante gli attacchi (sonda "spinge").
+	if (getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR) {
 		return float(transformDreamCoordinatesI(p->mCustomSizeData.mAirFrontWidth, getPlayerCoordinateP(p), tCoordinateP));
 	}
 	else {
@@ -4114,10 +4115,8 @@ float getPlayerFrontWidthStage(DreamPlayer* p, int tCoordinateP)
 }
 
 float getPlayerBackWidth(DreamPlayer* p, int tCoordinateP) {
-	if (p->mCustomSizeData.mHasAttackWidth && getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_ATTACK) {
-		return transformDreamCoordinatesI(p->mCustomSizeData.mAttackWidth.x, getPlayerCoordinateP(p), tCoordinateP);
-	}
-	else if (getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR) {
+	// "attack.width" non conta in MUGEN 1.1, nemmeno durante gli attacchi (sonda "spinge").
+	if (getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR) {
 		return float(transformDreamCoordinatesI(p->mCustomSizeData.mAirBackWidth, getPlayerCoordinateP(p), tCoordinateP));
 	}
 	else {

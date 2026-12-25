@@ -1431,3 +1431,104 @@ trigger1=time=79
 value={7010+k+1 if k+1<len(LAMPO) else 7000}
 '''
     open(D24+'/lampo.cns','w').write(c)
+# Ventiquattresima sonda, "spinge": con quali riquadri due lottatori sovrapposti (distanza 10) si spingono, e se lo fanno nella pausa del colpo.
+# (animazione di P1: 7010 nessun riquadro, 7011 solo Clsn1, 7012 solo Clsn2; colpisce; PlayerPush=0 fino al fotogramma; lettura).
+# Righe: 20 + 3 * distanza.
+SPINGE=[(7012,0,0,1),(7012,0,0,8),(7010,0,0,8),(7011,0,0,8),(7011,1,0,4),(7011,1,0,14),(7011,1,30,4),(7011,1,30,14),(7012,0,30,8),(7010,0,4,8)]
+if __name__=='__main__':
+    D25=sys.argv[1]+'/spinge'; os.makedirs(D25,exist_ok=True)
+    for e in ['sff','snd','cmd']: shutil.copy(D+f'/sonda.{e}',D25+f'/spinge.{e}')
+    open(D25+'/spinge.air','w').write(open(D+'/sonda.air').read()+'\n[Begin Action 7010]\n0,0,0,0,-1\n\n[Begin Action 7011]\nClsn1: 1\n Clsn1[0] = -10,-60,30,0\n0,0,0,0,-1\n\n[Begin Action 7012]\nClsn2: 1\n Clsn2[0] = -10,-60,10,0\n0,0,0,0,-1\n')
+    open(D25+'/spinge.def','w').write(open(D+'/sonda.def').read().replace('sonda','spinge'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=time<60
+x=ifelse(teamside=1,-5,5)
+y=0
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=60 && var(1)<10
+value=7010+var(1)
+'''
+    for k,(anim,colpo,senza,leggi) in enumerate(SPINGE):
+        c+=f'''[Statedef {7010+k}]
+type=S
+movetype=A
+physics=N
+anim={anim}
+ctrl=0
+velset=0,0
+'''+(f'''[State {7010+k}, colpo]
+type=HitDef
+trigger1=time=0
+attr=S,HA
+hitflag=MAF
+damage=1,0
+pausetime=10,10
+ground.type=High
+ground.hittime=20
+ground.velocity=0,0
+''' if colpo else '')+f'''[State {7010+k}, niente spinta]
+type=PlayerPush
+trigger1=time<{senza}
+value=0
+[State {7010+k}, misura]
+type=VarSet
+trigger1=1
+trigger1=var(2)>={leggi} && var(3)=0
+ignorehitpause=1
+v={10+k}
+value=floor(3*p2dist x+0.5)
+[State {7010+k}, misurato]
+type=VarSet
+trigger1=var(2)>={leggi}
+ignorehitpause=1
+v=3
+value=1
+[State {7010+k}, conta]
+type=VarAdd
+trigger1=1
+ignorehitpause=1
+v=2
+value=1
+[State {7010+k}, avanti]
+type=VarSet
+trigger1=time=60
+v=1
+value={k+1}
+[State {7010+k}, fine]
+type=ChangeState
+trigger1=time=60
+value=7000
+'''
+    c+='''[Statedef -2]
+[State -2, azzera2]
+type=VarSet
+trigger1=stateno=7000
+v=2
+value=0
+[State -2, azzera3]
+type=VarSet
+trigger1=stateno=7000
+v=3
+value=0
+[State -2, spinta]
+type=PlayerPush
+trigger1=stateno=7000 && teamside=1
+value=0
+[State -2, torna]
+type=SelfState
+trigger1=teamside=2 && enemynear,stateno=7000 && enemynear,time=5
+value=7000
+'''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
+    # attack.width scritto apposta diverso: si vede se conta durante gli attacchi (tutte le prove hanno movetype A)
+    import re
+    c=re.sub(r'(?im)^attack\.width.*\n','',c); c=re.sub(r'(?im)^\[size\]\n','[Size]\nattack.width=4,4\n',c)
+    open(D25+'/spinge.cns','w').write(c)

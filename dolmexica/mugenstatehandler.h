@@ -31,6 +31,7 @@ struct RegisteredMugenStateMachine {
 	int mHasPendingStateChange;
 	int mPendingStateChange;
 	int mIsPendingStateChangeToOwnStates;
+	int mIsStatoGiaAssegnato; // numero gia' cambiato (tempo -1), intestazione dello stato ancora da eseguire
 
 	int mCurrentJugglePoints;
 
@@ -43,6 +44,7 @@ ActorBlueprint getDreamMugenStateHandler();
 RegisteredMugenStateMachine* registerDreamMugenStateMachine(DreamMugenStates* tStates, DreamPlayer* tPlayer, int tIsInSotryMode = 0);
 RegisteredMugenStateMachine* registerDreamMugenStoryStateMachine(DreamMugenStates * tStates, StoryInstance* tInstance);
 void removeDreamRegisteredStateMachine(RegisteredMugenStateMachine* tRegisteredState);
+void assegnaStatoDaEseguireDopo(RegisteredMugenStateMachine* e, int tNewState);
 int isValidDreamRegisteredStateMachine(RegisteredMugenStateMachine* tRegisteredState);
 int getDreamRegisteredStateState(RegisteredMugenStateMachine* tRegisteredState);
 int getDreamRegisteredStatePreviousState(RegisteredMugenStateMachine* tRegisteredState);
