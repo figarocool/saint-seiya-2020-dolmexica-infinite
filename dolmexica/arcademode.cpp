@@ -1,4 +1,5 @@
 #include "arcademode.h"
+#include "squadre.h"
 
 #include <assert.h>
 #include <algorithm>
@@ -26,9 +27,11 @@ typedef struct {
 	char mDefinitionPath[300];
 	char mStagePath[300];
 	char mMusicPath[300];
+	std::vector<std::string> mSquadra; // tutti gli avversari dell'incontro
 } ArcadeCharacter;
 
 static struct {
+	bool mASquadre;
 	int mEnemyAmount;
 	ArcadeCharacter mEnemies[100];
 	int mCurrentEnemy;
@@ -67,7 +70,9 @@ static void versusScreenFinishedCB() {
 
 	int isFinalFight = gArcadeModeData.mCurrentEnemy == gArcadeModeData.mEnemyAmount - 1;
 	setGameModeArcade();
-	setPlayerArtificial(1, calculateAIRampDifficulty(gArcadeModeData.mCurrentEnemy, getArcadeAIRampStart(), getArcadeAIRampEnd()));
+	setPlayerArtificial(1, calculateAIRampDifficulty(gArcadeModeData.mCurrentEnemy,
+		gArcadeModeData.mASquadre ? getSquadreAIRampStart() : getArcadeAIRampStart(), gArcadeModeData.mASquadre ? getSquadreAIRampEnd() : getArcadeAIRampEnd()));
+	preparaCompagni();
 	setFightResultActive(isFinalFight && !gArcadeModeData.mHasEnding);
 	startFightScreen(fightFinishedCB, fightLoseCB);
 }
@@ -155,6 +160,7 @@ static void addArcadeEnemy(SingleArcadeEnemy* tEnemy) {
 	strcpy(e->mDefinitionPath, tEnemy->mDefinitionPath);
 	strcpy(e->mStagePath, tEnemy->mStagePath);
 	strcpy(e->mMusicPath, tEnemy->mMusicPath);
+	e->mSquadra = { tEnemy->mDefinitionPath };
 
 	gArcadeModeData.mEnemyAmount++;
 }
@@ -182,6 +188,29 @@ static void addOrderEnemies(int tOrder, int tAmount, AddEnemyCaller* tCaller) {
 	}
 }
 
+// A squadre ogni incontro prende piu' avversari dello stesso ordine; il livello e' quello del primo.
+static void addOrderSquadre(int tOrder, int tIncontri, int tMembri, AddEnemyCaller* tCaller) {
+	if (!int_map_contains(&tCaller->mOrders, tOrder)) return;
+	Order* order = (Order*)int_map_get(&tCaller->mOrders, tOrder);
+	const auto quanti = vector_size(&order->mEnemies);
+	tIncontri = min(tIncontri, max(1, quanti / tMembri));
+
+	for (int i = 0; i < tIncontri; i++) {
+		for (int k = 0; k < tMembri; k++) {
+			std::vector<SingleArcadeEnemy*> liberi;
+			for (int j = 0; j < quanti; j++) {
+				const auto nemico = (SingleArcadeEnemy*)vector_get(&order->mEnemies, j);
+				if (!nemico->mIsSelected) liberi.push_back(nemico);
+			}
+			// meno personaggi dei posti: qualcuno si ripete
+			const auto scelto = liberi.empty() ? (SingleArcadeEnemy*)vector_get(&order->mEnemies, randfromInteger(0, quanti - 1)) : liberi[randfromInteger(0, int(liberi.size()) - 1)];
+			scelto->mIsSelected = 1;
+			if (!k) addArcadeEnemy(scelto);
+			else gArcadeModeData.mEnemies[gArcadeModeData.mEnemyAmount - 1].mSquadra.push_back(scelto->mDefinitionPath);
+		}
+	}
+}
+
 static int unloadSingleOrder(void* tCaller, void* tData) {
 	(void)tCaller;
 	Order* e = (Order*)tData;
@@ -193,7 +222,10 @@ static void generateEnemies() {
 	MugenDefScript script;
 	loadMugenDefScript(&script, getDolmexicaAssetFolder() + "data/select.def");
 
-	MugenStringVector enemyTypeAmountVector = getMugenDefStringVectorVariable(&script, "options", "arcade.maxmatches");
+	MugenStringVector enemyTypeAmountVector = getMugenDefStringVectorVariable(&script, "options", gArcadeModeData.mASquadre ? "team.maxmatches" : "arcade.maxmatches");
+	ModoSquadra modo = SQUADRA_SINGOLA;
+	int quanti = 1;
+	if (gArcadeModeData.mASquadre) getSquadraAvversaria(&modo, &quanti);
 
 	MugenDefScriptGroup* group = &script.mGroups["characters"];
 	AddEnemyCaller caller;
@@ -204,7 +236,8 @@ static void generateEnemies() {
 	gArcadeModeData.mEnemyAmount = 0;
 	int i;
 	for (i = 0; i < enemyTypeAmountVector.mSize; i++) {
-		addOrderEnemies(i+1, atoi(enemyTypeAmountVector.mElement[i]), &caller);
+		if (gArcadeModeData.mASquadre) addOrderSquadre(i + 1, atoi(enemyTypeAmountVector.mElement[i]), quanti, &caller);
+		else addOrderEnemies(i+1, atoi(enemyTypeAmountVector.mElement[i]), &caller);
 	}
 
 	int_map_remove_predicate(&caller.mOrders, unloadSingleOrder, NULL);
@@ -228,10 +261,17 @@ static void endingScreenFinishedCB() {
 	creditsFinishedCB();
 }
 
+// Intro e finale sono quelli del primo della squadra, anche se in campo e' rimasto un altro.
+static void getPercorsoCapo(char* oPercorso) {
+	const auto& membri = getMembriSquadra(0);
+	if (membri.empty()) getPlayerDefinitionPath(oPercorso, 0);
+	else strcpy(oPercorso, membri[0].c_str());
+}
+
 static void startEnding() {
 	char folder[1024];
 	char path[1024];
-	getPlayerDefinitionPath(path, 0);
+	getPercorsoCapo(path);
 	getPathToFile(folder, path);
 	MugenDefScript script;
 	loadMugenDefScript(&script, path);
@@ -260,6 +300,13 @@ static void startEnding() {
 
 static void victoryQuoteFinishedCB() {
 	setPlayerDefinitionPath(1, gArcadeModeData.mEnemies[gArcadeModeData.mCurrentEnemy].mDefinitionPath);
+	if (gArcadeModeData.mASquadre) {
+		ModoSquadra modo;
+		int quanti;
+		getSquadraAvversaria(&modo, &quanti);
+		impostaSquadra(1, modo, gArcadeModeData.mEnemies[gArcadeModeData.mCurrentEnemy].mSquadra);
+		iniziaLottaSquadre(); // la schermata Next Match mostra il primo di ogni squadra
+	}
 
 	if (!strcmp("random", gArcadeModeData.mEnemies[gArcadeModeData.mCurrentEnemy].mStagePath)) {
 		MugenDefScript script;
@@ -301,7 +348,7 @@ static void characterSelectFinishedCB() {
 
 	char folder[1024];
 	char path[1024];
-	getPlayerDefinitionPath(path, 0);
+	getPercorsoCapo(path);
 	getPathToFile(folder, path);
 	MugenDefScript script; 
 	loadMugenDefScript(&script, path);
@@ -398,16 +445,24 @@ static void loadArcadeModeHeaderFromScript() {
 	unloadMugenDefScript(&script);
 }
 
-void startArcadeMode()
+static void iniziaArcade(const char* tNome, bool tASquadre, bool tCooperativa)
 {
+	azzeraSquadre();
+	impostaCooperativa(tCooperativa);
+	gArcadeModeData.mASquadre = tASquadre;
 	loadArcadeModeHeaderFromScript();
 
-	setCharacterSelectScreenModeName("Arcade");
+	setCharacterSelectScreenModeName(tNome);
 	setCharacterSelectOnePlayer();
+	if (tASquadre) setCharacterSelectSquadre(tCooperativa ? SCELTA_SQUADRE_COOP : SCELTA_SQUADRE_ARCADE);
 	setCharacterSelectStageInactive();
 	setCharacterSelectFinishedCB(characterSelectFinishedCB);
 	setNewScreen(getCharacterSelectScreen());
 }
+
+void startArcadeMode() { iniziaArcade("Arcade", false, false); }
+void startArcadeSquadre() { iniziaArcade("Team Arcade", true, false); }
+void startArcadeCooperativa() { iniziaArcade("Team Cooperative", true, true); }
 
 int getArcadeModeMatchNumber()
 {

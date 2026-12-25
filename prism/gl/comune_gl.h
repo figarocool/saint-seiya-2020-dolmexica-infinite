@@ -26,7 +26,7 @@ namespace prism {
 	void areaSchermo(int* x, int* y, int* tLarghezza, int* tAltezza); // riquadro della finestra in cui si disegna
 	// Copione delle prove (copione.cpp): da chiamare a ogni fotogramma prima di mostrarlo; vero se la prova e' finita.
 	bool finiscePerCopione();
-	bool premutoDaCopione(int tTasto); // tasti nell'ordine A B X Y L R sinistra destra su giu start
+	bool premutoDaCopione(int tTasto, int tGiocatore = 0); // tasti nell'ordine A B X Y L R sinistra destra su giu start
 	// Da chiamare a fine fotogramma, prima di mostrare l'immagine.
 	void presentaSchermo();
 }

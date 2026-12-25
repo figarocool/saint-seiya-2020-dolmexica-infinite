@@ -1,5 +1,7 @@
 #include "versusscreen.h"
 
+#include "squadre.h"
+
 #include <assert.h>
 
 #include <prism/mugenanimationhandler.h>
@@ -39,6 +41,7 @@ typedef struct {
 	MugenAnimation* mAnimation;
 	MugenAnimationHandlerElement* mAnimationElement;
 	int mTextID;
+	Vector2D mPassoNomi; // tra i nomi della stessa squadra
 } VersusPlayer;
 
 typedef struct {
@@ -122,6 +125,27 @@ static void loadPlayerAnimationsAndName(int i) {
 	setMugenTextScale(player->mTextID, transformDreamCoordinates(1, gVersusScreenData.mLocalCoord.x, getScreenSize().x));
 }
 
+static std::string leggiNomePersonaggio(const std::string& tPercorso) {
+	MugenDefScript script;
+	loadMugenDefScript(&script, tPercorso);
+	const auto nome = getSTLMugenDefStringOrDefault(&script, "info", isMugenDefStringVariable(&script, "info", "displayname") ? "displayname" : "name", "");
+	unloadMugenDefScript(&script);
+	return nome;
+}
+
+// I compagni di squadra compaiono solo col nome, sotto a quello del capo.
+static void caricaNomiCompagni(int i) {
+	const auto player = &gVersusScreenData.mHeader.mPlayers[i];
+	const auto& membri = getMembriSquadra(i);
+	if (getModoSquadra(i) == SQUADRA_TURNI) return; // a turni l'originale scrive solo il primo
+	for (size_t k = 1; k < membri.size(); k++) {
+		auto pos = player->mNamePosition + player->mPassoNomi * float(k);
+		pos.z = VERSUS_SCREEN_PLAYER_TEXT_Z;
+		const auto id = addMugenTextMugenStyle(leggiNomePersonaggio(membri[k]).c_str(), pos, player->mNameFont);
+		setMugenTextScale(id, transformDreamCoordinates(1, gVersusScreenData.mLocalCoord.x, getScreenSize().x));
+	}
+}
+
 static void loadVersusPlayer(int i) {
 	VersusPlayer* player = &gVersusScreenData.mHeader.mPlayers[i];
 
@@ -162,8 +186,12 @@ static void loadVersusPlayer(int i) {
 	sprintf(fullVariableName, "%s.name.font", playerName);
 	player->mNameFont = getMugenDefVectorIOrDefault(&gVersusScreenData.mScript, "vs screen", fullVariableName, Vector3DI(-1, 0, 0));
 
+	sprintf(fullVariableName, "%s.name.spacing", playerName);
+	player->mPassoNomi = getMugenDefVector2DOrDefault(&gVersusScreenData.mScript, "vs screen", fullVariableName, Vector2D(0, 14));
+	player->mPassoNomi = transformDreamCoordinatesVector2D(player->mPassoNomi, gVersusScreenData.mLocalCoord.x, getScreenSize().x);
 
 	loadPlayerAnimationsAndName(i);
+	caricaNomiCompagni(i);
 }
 
 static void loadVersusHeader() {

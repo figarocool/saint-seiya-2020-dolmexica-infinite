@@ -132,7 +132,7 @@ namespace prism {
 	}
 
 	void initSystem() {
-		for (int segnale : { SIGSEGV, SIGFPE, SIGILL }) signal(segnale, arrestoImprovviso);
+		for (int segnale : { SIGSEGV, SIGFPE, SIGILL, SIGABRT }) signal(segnale, arrestoImprovviso);
 #ifdef SDL_MAIN_HANDLED
 		SDL_SetMainReady();
 #endif
@@ -221,7 +221,7 @@ namespace prism {
 		const Uint8* stato = SDL_GetKeyboardState(NULL);
 		const bool alt = SDL_GetModState() & KMOD_ALT; // Alt+Invio cambia solo lo schermo
 		for (int g = 0; g < 2; g++) for (int i = 0; i < T_TOTALE; i++) {
-			gPC.mPremuto[g][i] = (stato[tastiera(g)[i]] && !(alt && i == T_START)) || (gPC.mJoystickAttivo[g] && premutoJoystick(gPC.mJoystick[g], i)) || (g == 0 && premutoDaCopione(i));
+			gPC.mPremuto[g][i] = (stato[tastiera(g)[i]] && !(alt && i == T_START)) || (gPC.mJoystickAttivo[g] && premutoJoystick(gPC.mJoystick[g], i)) || premutoDaCopione(i, g);
 		}
 		gPC.mIndietro = stato[SDL_SCANCODE_ESCAPE] || (gPC.mJoystick[0] && SDL_GameControllerGetButton(gPC.mJoystick[0], SDL_CONTROLLER_BUTTON_BACK));
 	}

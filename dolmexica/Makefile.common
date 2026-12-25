@@ -1,4 +1,4 @@
-OBJS = main.o \
+OBJS = main.o squadre.o \
 afterimage.o ai.o arcademode.o boxcursorhandler.o characterselectscreen.o collision.o config.o \
 creditsmode.o dolmexicadebug.o dolmexicastoryscreen.o \
 exhibitmode.o fightdebug.o fightdeterminism.o fightnetplay.o \

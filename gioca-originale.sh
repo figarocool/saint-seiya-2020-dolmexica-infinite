@@ -7,6 +7,7 @@ mkdir -p "$1"; D=$(realpath "$1"); cd $G/gioco || exit 1
 wine cdz.exe -nosound ${OPZIONI} >/dev/null 2>&1 &
 for p in $2; do case $p in
   foto:*) ffmpeg -loglevel error -y -f x11grab -video_size 960x540 -i :$S+32,127 -frames:v 1 "$D/${p#foto:}.png";;
+  tasto:*) xdotool keydown ${p#tasto:}; sleep 0.08; xdotool keyup ${p#tasto:}; sleep 0.15;;
   [0-9]*) sleep $p;;
   *) xdotool keydown $p; sleep 0.08; xdotool keyup $p; sleep 0.15;;
 esac; done

@@ -212,7 +212,7 @@ static void apriTasti() {
 
 static void apriSquadre() {
 	aggiungi(0, 0, "Single VS Simul Advantage", [] { return to_string(getVantaggioSingolo()) + "%"; }, GRIGIO, [](int d) { setVantaggioSingolo(min(300, max(30, getVantaggioSingolo() + d * 10))); });
-	aggiungi(0, 1, "If player KOed", [] { return string(getSquadraPerdeAlKO() ? "AI keeps fighting" : "Team loses"); }, GRIGIO, [](int) { setSquadraPerdeAlKO(!getSquadraPerdeAlKO()); });
+	aggiungi(0, 1, "If player KOed", [] { return string(getCompagnoContinua() ? "AI keeps fighting" : "Team loses"); }, GRIGIO, [](int) { setCompagnoContinua(!getCompagnoContinua()); });
 	aggiungi(0, 2, "Default Values", fisso(""), GRIGIO, nullptr, [] { setOpzioniSquadrePredefinite(); });
 	aggiungi(0, 4, "Return to Options", fisso("(Esc)"), GIALLO, nullptr, [] { apri(PAGINA_GENERALE); });
 }

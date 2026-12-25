@@ -38,7 +38,7 @@
 namespace prism {
 
 	static const int FREQUENZA_USCITA = 48000;
-	static const int CANALI_FISSI = 64;		// canali scelti dai personaggi
+	static const int CANALI_FISSI = 128;		// canali scelti dai personaggi
 	static const int CANALI_LIBERI = 32;	// canali assegnati da soli, come WavChannels di MUGEN
 	static const int CANALI_TOTALI = CANALI_FISSI + CANALI_LIBERI;
 

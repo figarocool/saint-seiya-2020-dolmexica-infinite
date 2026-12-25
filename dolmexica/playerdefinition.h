@@ -113,7 +113,8 @@ struct DreamPlayer {
 	DreamPlayer* mRoot;
 	DreamPlayer* mOtherPlayer;
 	int mPreferredPalette;
-	int mRootID;
+	int mRootID; // lato: 0 a sinistra, 1 a destra
+	int mPosto;  // posto in campo, da 0 a 3 (vedi squadre.h)
 	int mControllerID;
 	int mID;
 	int mIsHelper;
@@ -692,7 +693,10 @@ void setPlayerIsFacingRight(DreamPlayer* p, int tIsFacingRight);
 int getPlayerIsFacingRight(DreamPlayer* p);
 void turnPlayerAround(DreamPlayer* p);
 
-DreamPlayer* getPlayerOtherPlayer(DreamPlayer* p);
+DreamPlayer* getPlayerOtherPlayer(DreamPlayer* p); // l'avversario piu' vicino
+DreamPlayer* getNemicoVicino(DreamPlayer* p, int tIndice);
+DreamPlayer* getNemicoNumero(DreamPlayer* p, int tIndice);
+DreamPlayer* getCompagno(DreamPlayer* p); // NULL se combatte da solo
 
 float getPlayerScaleX(DreamPlayer* p);
 void setPlayerScaleX(DreamPlayer* p, float tScaleX);

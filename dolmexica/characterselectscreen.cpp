@@ -201,6 +201,35 @@ typedef struct {
 
 } SelectCredits;
 
+typedef enum {
+	FASE_SQUADRA_SPENTA,
+	FASE_SQUADRA_MENU,
+	FASE_SQUADRA_MEMBRI,
+	FASE_SQUADRA_PRONTA,
+} FaseSquadra;
+
+typedef struct {
+	FaseSquadra mFase;
+	int mSoloMenu;	// squadra del computer: si sceglie il tipo, non i personaggi
+	int mComandi;	// chi muove il menu
+	int mAppenaAperto;
+	int mVoce;		// ModoSquadra
+	int mMembriTurni;
+	int mLampeggio;
+	std::vector<std::string> mMembri;
+	std::vector<int> mNomi; // scritte dei personaggi gia' scelti
+
+	Position2D mPosizione, mPassoVoci, mPassoIcone, mPassoNomi;
+	Vector3DI mCarattere, mCarattereAttivo, mCarattereAttivo2;
+	Vector2DI mSuonoMossa, mSuonoValore, mSuonoFatto;
+	int mTitolo;
+	int mVoci[3];
+	Position mPosizioneCursore;
+	MugenAnimationHandlerElement* mCursore;
+	std::vector<MugenAnimationHandlerElement*> mIcone[3];
+	std::vector<MugenAnimation*> mAnimazioni;
+} SquadraScelta;
+
 static struct {
 	string mCustomSelectFilePath;
 	MugenDefScript mScript;
@@ -228,6 +257,9 @@ static struct {
 
 	StageSelectData mStageSelect;
 	SelectCredits mCredits;
+
+	SceltaSquadre mSceltaSquadre;
+	SquadraScelta mSquadre[2];
 
 	CharacterSelectScreenType mSelectScreenType;
 
@@ -880,7 +912,137 @@ static void unloadSingleSelector(int i) {
 	gCharacterSelectScreenData.mSelectors[i].mIsActive = 0;
 }
 
+static bool isConSquadre() { return gCharacterSelectScreenData.mSceltaSquadre != SCELTA_SENZA_SQUADRE; }
+static bool isSquadreVersus() { return gCharacterSelectScreenData.mSceltaSquadre == SCELTA_SQUADRE_VERSUS; }
+static bool isSquadreCoop() { return gCharacterSelectScreenData.mSceltaSquadre == SCELTA_SQUADRE_COOP || gCharacterSelectScreenData.mSceltaSquadre == SCELTA_SQUADRE_SOPRAVVIVENZA_COOP; }
+static bool isSquadreSopravvivenza() { return gCharacterSelectScreenData.mSceltaSquadre == SCELTA_SQUADRE_SOPRAVVIVENZA || gCharacterSelectScreenData.mSceltaSquadre == SCELTA_SQUADRE_SOPRAVVIVENZA_COOP; }
+
+static int getMembriVoluti(int i) {
+	const auto& s = gCharacterSelectScreenData.mSquadre[i];
+	return s.mVoce == SQUADRA_SINGOLA ? 1 : s.mVoce == SQUADRA_COPPIA ? 2 : s.mMembriTurni;
+}
+
+static int getVociMenuSquadra(int i) {
+	return isSquadreSopravvivenza() && gCharacterSelectScreenData.mSquadre[i].mSoloMenu ? 2 : 3; // il computer in Survival non va a turni
+}
+
+static void suonaScelta(const Vector2DI& tSuono) {
+	tryPlayMugenSoundAdvanced(&gCharacterSelectScreenData.mSounds, tSuono.x, tSuono.y, parseGameMidiVolumeToPrism(getGameMidiVolume()));
+}
+
+static int scriviMenuSquadra(const std::string& tTesto, const Position2D& tPosizione, const Vector3DI& tCarattere) {
+	const auto id = addMugenTextMugenStyle(tTesto.c_str(), tPosizione.xyz(45.0), tCarattere);
+	setMugenTextScale(id, transformDreamCoordinates(1, gCharacterSelectScreenData.mLocalCoord.x, getScreenSize().x));
+	return id;
+}
+
+static void mostraVoceSquadra(int i) {
+	auto& s = gCharacterSelectScreenData.mSquadre[i];
+	setMugenAnimationPosition(s.mCursore, s.mPosizioneCursore + (s.mPassoVoci * float(s.mVoce)).xyz(0));
+	for (int k = 0; k < getVociMenuSquadra(i); k++) setMugenTextColor(s.mVoci[k], getMugenTextColorFromMugenTextColorIndex((k == s.mVoce ? s.mCarattereAttivo : s.mCarattere).y));
+	for (size_t k = 0; k < s.mIcone[SQUADRA_TURNI].size(); k++) setMugenAnimationVisibility(s.mIcone[SQUADRA_TURNI][k], int(k) < s.mMembriTurni);
+}
+
+static void apriMenuSquadra(int i, int tComandi, int tSoloMenu) {
+	auto& s = gCharacterSelectScreenData.mSquadre[i];
+	const auto script = &gCharacterSelectScreenData.mScript;
+	const std::string p = "p" + std::to_string(i + 1) + ".teammenu.";
+	const auto vettore = [&](const std::string& tNome) {
+		return transformDreamCoordinatesVector2D(getMugenDefVector2DOrDefault(script, "select info", (p + tNome).c_str(), Vector2D(0, 0)), gCharacterSelectScreenData.mLocalCoord.x, getScreenSize().x);
+	};
+	const auto coppia = [&](const std::string& tNome, const Vector2DI& tNormale) { return getMugenDefVector2DIOrDefault(script, "select info", (p + tNome).c_str(), tNormale); };
+	const auto carattere = [&](const std::string& tNome) { return getMugenDefVectorIOrDefault(script, "select info", (p + tNome).c_str(), Vector3DI(-1, 0, 0)); };
+	const auto scala = transformDreamCoordinates(1, gCharacterSelectScreenData.mLocalCoord.x, getScreenSize().x);
+
+	s.mFase = FASE_SQUADRA_MENU;
+	s.mSoloMenu = tSoloMenu;
+	s.mComandi = tComandi;
+	s.mAppenaAperto = 1;
+	s.mLampeggio = 0;
+
+	s.mPosizione = vettore("pos");
+	s.mPassoVoci = vettore("item.spacing");
+	s.mPassoIcone = vettore("value.spacing");
+	s.mCarattere = carattere("item.font");
+	s.mCarattereAttivo = carattere("item.active.font");
+	s.mCarattereAttivo2 = carattere("item.active2.font");
+	s.mSuonoMossa = coppia("move.snd", Vector2DI(100, 0));
+	s.mSuonoValore = coppia("value.snd", Vector2DI(100, 0));
+	s.mSuonoFatto = coppia("done.snd", Vector2DI(100, 1));
+
+	const std::string titolo = tSoloMenu ? "enemytitle" : "selftitle";
+	s.mTitolo = scriviMenuSquadra(getSTLMugenDefStringOrDefault(script, "select info", (p + titolo + ".text").c_str(), "TEAM MODE"), s.mPosizione + vettore(titolo + ".offset"), carattere(titolo + ".font"));
+
+	static const char* chiavi[] = { "single", "simul", "turns" };
+	static const char* nomi[] = { "Single", "Simul", "Turns" };
+	const auto prima = s.mPosizione + vettore("item.offset");
+	const auto icona = coppia("value.icon.spr", Vector2DI(-1, -1));
+	for (int k = 0; k < getVociMenuSquadra(i); k++) {
+		const auto dove = prima + s.mPassoVoci * float(k);
+		s.mVoci[k] = scriviMenuSquadra(getSTLMugenDefStringOrDefault(script, "select info", (std::string("teammenu.itemname.") + chiavi[k]).c_str(), nomi[k]), dove, s.mCarattere);
+		const auto quante = k == SQUADRA_COPPIA ? 2 : k == SQUADRA_TURNI ? 4 : 0;
+		for (int n = 0; n < quante; n++) {
+			const auto animazione = createOneFrameMugenAnimationForSprite(icona.x, icona.y);
+			const auto e = addMugenAnimation(animazione, &gCharacterSelectScreenData.mSprites, (dove + vettore("value.icon.offset") + s.mPassoIcone * float(n)).xyz(45.0));
+			setMugenAnimationBaseDrawScale(e, scala);
+			s.mAnimazioni.push_back(animazione);
+			s.mIcone[k].push_back(e);
+		}
+	}
+	s.mPosizioneCursore = (prima + vettore("item.cursor.offset")).xyz(45.0);
+	s.mCursore = addMugenAnimation(getMugenAnimation(&gCharacterSelectScreenData.mAnimations, getMugenDefIntegerOrDefault(script, "select info", (p + "item.cursor.anim").c_str(), -1)), &gCharacterSelectScreenData.mSprites, s.mPosizioneCursore);
+	setMugenAnimationBaseDrawScale(s.mCursore, scala);
+	mostraVoceSquadra(i);
+}
+
+static void chiudiMenuSquadra(int i) {
+	auto& s = gCharacterSelectScreenData.mSquadre[i];
+	if (s.mFase != FASE_SQUADRA_MENU) return;
+	removeMugenText(s.mTitolo);
+	for (int k = 0; k < getVociMenuSquadra(i); k++) removeMugenText(s.mVoci[k]);
+	removeMugenAnimation(s.mCursore);
+	for (auto& voce : s.mIcone) {
+		for (auto e : voce) removeMugenAnimation(e);
+		voce.clear();
+	}
+	for (auto a : s.mAnimazioni) destroyMugenAnimation(a);
+	s.mAnimazioni.clear();
+}
+
+static Position getPosizioneNomeSquadra(int i, size_t tQuale) {
+	return (gCharacterSelectScreenData.mHeader.mPlayers[i].mNameOffset + gCharacterSelectScreenData.mSquadre[i].mPassoNomi * float(tQuale)).xyz(40.0);
+}
+
+static void iniziaMembriSquadra(int i) {
+	auto& s = gCharacterSelectScreenData.mSquadre[i];
+	s.mFase = FASE_SQUADRA_MEMBRI;
+	loadSingleSelector(i, s.mComandi);
+}
+
+static void iniziaSquadre() {
+	const auto sopravvivenza = isSquadreSopravvivenza();
+	for (int i = 0; i < 2; i++) {
+		auto& s = gCharacterSelectScreenData.mSquadre[i];
+		s = SquadraScelta();
+		s.mVoce = sopravvivenza ? SQUADRA_SINGOLA : SQUADRA_COPPIA;
+		s.mMembriTurni = 2;
+		s.mPassoNomi = transformDreamCoordinatesVector2D(getMugenDefVector2DOrDefault(&gCharacterSelectScreenData.mScript, "select info", i ? "p2.name.spacing" : "p1.name.spacing", Vector2D(0, 14)), gCharacterSelectScreenData.mLocalCoord.x, getScreenSize().x);
+	}
+	if (isSquadreCoop()) {
+		gCharacterSelectScreenData.mSquadre[0].mVoce = SQUADRA_COPPIA;
+		iniziaMembriSquadra(0);
+	}
+	else apriMenuSquadra(0, 0, 0);
+	if (isSquadreVersus()) apriMenuSquadra(1, 1, 0);
+}
+
 static void loadSelectors() {
+	if (isConSquadre()) {
+		for (int i = 0; i < 2; i++) gCharacterSelectScreenData.mSelectors[i].mIsActive = 0;
+		gCharacterSelectScreenData.mSelectorAmount = isSquadreVersus() ? 2 : 1;
+		iniziaSquadre();
+		return;
+	}
 
 	int i;
 	for (i = 0; i < 2; i++) {
@@ -1084,6 +1246,7 @@ static void resetSelectState() {
 }
 
 static void unloadCharacterSelectScreen() {
+	if (isConSquadre()) for (int k = 0; k < 2; k++) chiudiMenuSquadra(k);
 	unloadMugenDefScript(&gCharacterSelectScreenData.mScript);
 	unloadMugenDefScript(&gCharacterSelectScreenData.mCharacterScript);
 
@@ -1371,6 +1534,9 @@ static void fadeToNextScreen() {
 }
 
 static void checkFadeToNextScreen() {
+	if (isConSquadre()) {
+		for (int i = 0; i < 2; i++) if (gCharacterSelectScreenData.mSquadre[i].mFase != FASE_SQUADRA_PRONTA) return;
+	}
 	int hasPlayer1Selected = !gCharacterSelectScreenData.mSelectors[0].mIsActive || gCharacterSelectScreenData.mSelectors[0].mIsDone;
 	int hasPlayer2Selected = !gCharacterSelectScreenData.mSelectors[1].mIsActive || gCharacterSelectScreenData.mSelectors[1].mIsDone;
 	int hasStageSelected = !gCharacterSelectScreenData.mStageSelect.mIsUsing || gCharacterSelectScreenData.mStageSelect.mIsDone;
@@ -1497,6 +1663,45 @@ static void checkSetSecondPlayerInactive(int i) {
 	}
 }
 
+// Scelto un personaggio della squadra: vero se ne mancano altri.
+static bool aggiungiMembroSquadra(int i, SelectCharacter* tPersonaggio) {
+	auto& s = gCharacterSelectScreenData.mSquadre[i];
+	auto& selettore = gCharacterSelectScreenData.mSelectors[i];
+	char percorso[1024];
+	getCharacterSelectNamePath(tPersonaggio->mCharacterName, percorso);
+	s.mMembri.push_back(percorso);
+	if (int(s.mMembri.size()) < getMembriVoluti(i)) {
+		// il nome scelto resta al suo posto e quello che si muove scende di una riga
+		const auto player = &gCharacterSelectScreenData.mHeader.mPlayers[i];
+		const auto id = scriviMenuSquadra(tPersonaggio->mDisplayCharacterName, getPosizioneNomeSquadra(i, s.mMembri.size() - 1).xy(), player->mNameFont);
+		setMugenTextTextBoxWidth(id, player->mNameWidth);
+		s.mNomi.push_back(id);
+		setMugenTextPosition(selettore.mNameTextID, getPosizioneNomeSquadra(i, s.mMembri.size()));
+		if (isSquadreCoop()) selettore.mOwner = 1; // il secondo lo sceglie il secondo giocatore
+		return true;
+	}
+
+	s.mFase = FASE_SQUADRA_PRONTA;
+	impostaSquadra(i, ModoSquadra(s.mVoce), s.mMembri);
+	if (!isSquadreVersus()) {
+		selettore.mOwner = 0;
+		apriMenuSquadra(1, 0, 1);
+	}
+	return false;
+}
+
+static void togliUltimoMembroSquadra(int i) {
+	auto& s = gCharacterSelectScreenData.mSquadre[i];
+	s.mMembri.pop_back();
+	if (s.mNomi.size() > s.mMembri.size()) {
+		removeMugenText(s.mNomi.back());
+		s.mNomi.pop_back();
+	}
+	setMugenTextPosition(gCharacterSelectScreenData.mSelectors[i].mNameTextID, getPosizioneNomeSquadra(i, s.mMembri.size()));
+	s.mFase = FASE_SQUADRA_MEMBRI;
+	gCharacterSelectScreenData.mSelectors[i].mOwner = isSquadreCoop() && !s.mMembri.empty() ? 1 : s.mComandi;
+}
+
 static void setCharacterSelectionFinished(int i) {
 	SelectCharacter* character = getCellCharacter(gCharacterSelectScreenData.mSelectors[i].mSelectedCharacter);
 	if (character->mType == SELECT_CHARACTER_TYPE_EMPTY) return;
@@ -1508,6 +1713,19 @@ static void setCharacterSelectionFinished(int i) {
 
 	if (character->mType == SELECT_CHARACTER_TYPE_RANDOM) {
 		character = gCharacterSelectScreenData.mRealSelectCharacters[gCharacterSelectScreenData.mSelectors[i].mRandom.mCurrentCharacter];
+	}
+
+	if (isConSquadre()) {
+		flashSelection(i);
+		if (aggiungiMembroSquadra(i, character)) {
+			changeMugenAnimation(gCharacterSelectScreenData.mSelectors[i].mSelectorAnimationElement, owner->mActiveCursorAnimation);
+			setMugenAnimationDrawScale(gCharacterSelectScreenData.mSelectors[i].mSelectorAnimationElement, owner->mActiveCursorScale);
+			return;
+		}
+		if (isSquadreVersus()) checkSetStageSelectActive(i);
+		gCharacterSelectScreenData.mSelectors[i].mIsDone = 1;
+		checkFadeToNextScreen();
+		return;
 	}
 
 	if (gCharacterSelectScreenData.mSelectScreenType != CHARACTER_SELECT_SCREEN_TYPE_STORY) {
@@ -1608,7 +1826,94 @@ static void updateSingleSelectionDeselect(int i) {
 	}
 }
 
+static void aggiornaMenuSquadra(int i) {
+	auto& s = gCharacterSelectScreenData.mSquadre[i];
+	s.mLampeggio = (s.mLampeggio + 1) % 4;
+	updateMugenTextBasedOnVector3DI(s.mVoci[s.mVoce], s.mLampeggio < 2 ? s.mCarattereAttivo : s.mCarattereAttivo2);
+	if (s.mAppenaAperto) { // il tasto che ha aperto il menu non deve anche confermarlo
+		s.mAppenaAperto = 0;
+		return;
+	}
+	if (gCharacterSelectScreenData.mIsFadingOut) return;
+
+	const auto voci = getVociMenuSquadra(i);
+	const auto mossa = hasPressedDownFlankSingle(s.mComandi) - hasPressedUpFlankSingle(s.mComandi);
+	const auto valore = hasPressedRightFlankSingle(s.mComandi) - hasPressedLeftFlankSingle(s.mComandi);
+	if (mossa) {
+		s.mVoce = (s.mVoce + mossa + voci) % voci;
+		suonaScelta(s.mSuonoMossa);
+		mostraVoceSquadra(i);
+	}
+	else if (valore && s.mVoce == SQUADRA_TURNI) {
+		const auto nuovo = min(4, max(2, s.mMembriTurni + valore));
+		if (nuovo != s.mMembriTurni) suonaScelta(s.mSuonoValore);
+		s.mMembriTurni = nuovo;
+		mostraVoceSquadra(i);
+	}
+
+	if (hasPressedAFlankSingle(s.mComandi) || hasPressedStartFlankSingle(s.mComandi)) {
+		suonaScelta(s.mSuonoFatto);
+		chiudiMenuSquadra(i);
+		if (s.mSoloMenu) {
+			s.mFase = FASE_SQUADRA_PRONTA;
+			if (gCharacterSelectScreenData.mStageSelect.mIsUsing) setStageSelectActive(0);
+			checkFadeToNextScreen();
+		}
+		else iniziaMembriSquadra(i);
+	}
+	else if (hasPressedBFlankSingle(s.mComandi)) {
+		if (s.mSoloMenu) {
+			chiudiMenuSquadra(i);
+			s.mFase = FASE_SQUADRA_SPENTA;
+			deselectSelection(0, 1);
+			togliUltimoMembroSquadra(0);
+		}
+		else if (!gCharacterSelectScreenData.mIsReturnDisabled) fadeToTitleScreen();
+	}
+}
+
+// Tasto indietro nelle modalita' a squadre: si torna al passo precedente.
+static void aggiornaIndietroSquadra(int i) {
+	auto& s = gCharacterSelectScreenData.mSquadre[i];
+	auto& selettore = gCharacterSelectScreenData.mSelectors[i];
+	if (gCharacterSelectScreenData.mIsFadingOut || !selettore.mIsActive || !hasPressedBFlankSingle(selettore.mOwner)) return;
+
+	if (selettore.mIsDone) {
+		if (isSquadreVersus()) {
+			const auto livelloScelto = gCharacterSelectScreenData.mStageSelect.mIsActive && gCharacterSelectScreenData.mStageSelect.mIsDone;
+			deselectSelection(i, 1);
+			if (!livelloScelto) togliUltimoMembroSquadra(i);
+		}
+		else if (gCharacterSelectScreenData.mStageSelect.mIsActive) {
+			setStageSelectInactive();
+			apriMenuSquadra(1, 0, 1);
+		}
+	}
+	else if (!s.mMembri.empty()) togliUltimoMembroSquadra(i);
+	else if (isSquadreCoop()) fadeToTitleScreen();
+	else {
+		unloadSingleSelector(i);
+		apriMenuSquadra(i, s.mComandi, 0);
+	}
+}
+
+static void aggiornaSceltaSquadre() {
+	const auto menuAvversario = !isSquadreVersus() && gCharacterSelectScreenData.mSquadre[1].mFase == FASE_SQUADRA_MENU;
+	for (int i = 0; i < 2; i++) {
+		if (gCharacterSelectScreenData.mSquadre[i].mFase == FASE_SQUADRA_MENU) aggiornaMenuSquadra(i);
+		else if (!menuAvversario && !gCharacterSelectScreenData.mIsFadingOut) {
+			updateSingleSelectionConfirmation(i);
+			aggiornaIndietroSquadra(i);
+		}
+	}
+}
+
 static void updateSelectionInputs() {
+	if (isConSquadre()) {
+		gCharacterSelectScreenData.mCanSelectThisFrame = 1;
+		aggiornaSceltaSquadre();
+		return;
+	}
 	gCharacterSelectScreenData.mCanSelectThisFrame = 1;
 	int i;
 	for (i = 0; i < 2; i++) {
@@ -1666,6 +1971,7 @@ void setCharacterSelectStageInactive()
 
 void setCharacterSelectOnePlayer()
 {
+	gCharacterSelectScreenData.mSceltaSquadre = SCELTA_SENZA_SQUADRE;
 	for (int i = 0; i < 2; i++) {
 		gCharacterSelectScreenData.mControllerUsed[i] = i;
 	}
@@ -1674,6 +1980,7 @@ void setCharacterSelectOnePlayer()
 
 void setCharacterSelectOnePlayerSelectAll()
 {
+	gCharacterSelectScreenData.mSceltaSquadre = SCELTA_SENZA_SQUADRE;
 	for (int i = 0; i < 2; i++) {
 		gCharacterSelectScreenData.mControllerUsed[i] = i;
 	}
@@ -1682,6 +1989,7 @@ void setCharacterSelectOnePlayerSelectAll()
 
 void setCharacterSelectTwoPlayers()
 {
+	gCharacterSelectScreenData.mSceltaSquadre = SCELTA_SENZA_SQUADRE;
 	for (int i = 0; i < 2; i++) {
 		gCharacterSelectScreenData.mControllerUsed[i] = i;
 	}
@@ -1691,6 +1999,7 @@ void setCharacterSelectTwoPlayers()
 
 void setCharacterSelectNetplay(int isHost)
 {
+	gCharacterSelectScreenData.mSceltaSquadre = SCELTA_SENZA_SQUADRE;
 	gCharacterSelectScreenData.mControllerUsed[0] = isHost ? 0 : 1;
 	gCharacterSelectScreenData.mControllerUsed[1] = isHost ? 1 : 0;
 	gCharacterSelectScreenData.mSelectScreenType = CHARACTER_SELECT_SCREEN_TYPE_TWO_PLAYER_MODE;
@@ -1698,6 +2007,7 @@ void setCharacterSelectNetplay(int isHost)
 
 void setCharacterSelectCredits()
 {
+	gCharacterSelectScreenData.mSceltaSquadre = SCELTA_SENZA_SQUADRE;
 	for (int i = 0; i < 2; i++) {
 		gCharacterSelectScreenData.mControllerUsed[i] = i;
 	}
@@ -1706,10 +2016,22 @@ void setCharacterSelectCredits()
 
 void setCharacterSelectStory()
 {
+	gCharacterSelectScreenData.mSceltaSquadre = SCELTA_SENZA_SQUADRE;
 	for (int i = 0; i < 2; i++) {
 		gCharacterSelectScreenData.mControllerUsed[i] = i;
 	}
 	gCharacterSelectScreenData.mSelectScreenType = CHARACTER_SELECT_SCREEN_TYPE_STORY;
+}
+
+void setCharacterSelectSquadre(SceltaSquadre tScelta)
+{
+	gCharacterSelectScreenData.mSceltaSquadre = tScelta;
+}
+
+void getSquadraAvversaria(ModoSquadra* oModo, int* oMembri)
+{
+	*oModo = ModoSquadra(gCharacterSelectScreenData.mSquadre[1].mVoce);
+	*oMembri = getMembriVoluti(1);
 }
 
 void setCharacterSelectDisableReturnOneTime()

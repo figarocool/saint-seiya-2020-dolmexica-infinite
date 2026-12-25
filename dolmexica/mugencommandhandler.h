@@ -35,4 +35,5 @@ void setDreamButtonStartActiveForPlayer(int tControllerIndex);
 
 void updateCommandNetplayReceive(int tID);
 void updateCommandNetplaySend(int tID);
+int isPulsantePremutoDaLottatore(int tPosto); // un pulsante qualsiasi di chi guida quel posto
 void setDreamCommandInputControllerUsed(int i, int tControllerIndex);

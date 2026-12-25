@@ -1184,6 +1184,29 @@ static void insertLinkedTextureIntoSpriteFile2(MugenSpriteFile* tDst, SFFSprite2
 	insertTextureIntoSpriteFile(tDst, e, tSprite->mGroupNo, tSprite->mItemNo);
 }
 
+// Un'immagine collegata ripete i dati di un'altra, ma puo' avere una tavolozza sua: in quel caso
+// non basta riusare la texture gia' fatta e servono i dati veri.
+static int prendiDatiSeCambiaTavolozza(SFFHeader2* tHeader, SFFSprite2* tSprite) {
+	auto& lettore = gPrismMugenSpriteFileReaderData.mReader;
+	const auto ritorno = lettore.mGetCurrentOffset(&lettore);
+	SFFSprite2 origine = *tSprite;
+	for (uint32_t passi = 0; !origine.mDataLength && origine.mIndex < tHeader->mSpriteTotal && passi < tHeader->mSpriteTotal; passi++) {
+		lettore.mSeek(&lettore, tHeader->mSpriteOffset + uint32_t(origine.mIndex) * sizeof(SFFSprite2));
+		lettore.mRead(&lettore, &origine, sizeof(SFFSprite2));
+	}
+	lettore.mSeek(&lettore, ritorno);
+	if (!origine.mDataLength || origine.mPaletteIndex == tSprite->mPaletteIndex) return 0;
+
+	tSprite->mWidth = origine.mWidth;
+	tSprite->mHeight = origine.mHeight;
+	tSprite->mFormat = origine.mFormat;
+	tSprite->mColorDepth = origine.mColorDepth;
+	tSprite->mDataOffset = origine.mDataOffset;
+	tSprite->mDataLength = origine.mDataLength;
+	tSprite->mFlags = origine.mFlags;
+	return 1;
+}
+
 static int gBancoFont = -1;
 
 static void loadSingleSprite2(SFFHeader2* tHeader, MugenSpriteFile* tDst, int tHasPalette) {
@@ -1199,7 +1222,7 @@ static void loadSingleSprite2(SFFHeader2* tHeader, MugenSpriteFile* tDst, int tH
 		return;
 	}
 
-	if (!sprite.mDataLength) {
+	if (!sprite.mDataLength && !prendiDatiSeCambiaTavolozza(tHeader, &sprite)) {
 		insertLinkedTextureIntoSpriteFile2(tDst, &sprite);
 		return;
 	}

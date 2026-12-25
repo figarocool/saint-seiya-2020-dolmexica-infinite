@@ -1,4 +1,5 @@
 #include "playerdefinition.h"
+#include "squadre.h"
 
 #include <assert.h>
 #include <string.h>
@@ -52,8 +53,8 @@ using namespace std;
 #define PLAYER_DEBUG_TEXT_Z 79
 
 static struct {
-	DreamPlayerHeader mPlayerHeader[2];
-	DreamPlayer mPlayers[2];
+	DreamPlayerHeader mPlayerHeader[POSTI_MASSIMI];
+	DreamPlayer mPlayers[POSTI_MASSIMI];
 	int mUniqueIDCounter;
 	int mIsInTrainingMode;
 	int mIsCollisionDebugActive;
@@ -68,7 +69,7 @@ static struct {
 
 static std::pair<int, int> getPlayerStableOrderKey(const DreamPlayer* p)
 {
-	return std::make_pair(p->mHelperIDInStore, p->mRootID);
+	return std::make_pair(p->mHelperIDInStore, p->mPosto);
 }
 
 bool DreamPlayerTargetStableOrder::operator()(const std::pair<int, DreamPlayer*>& a, const std::pair<int, DreamPlayer*>& b) const
@@ -110,12 +111,12 @@ static void loadOptionalStateFiles(MugenDefScript* tScript, char* tPath, DreamPl
 static void setPlayerFaceDirection(DreamPlayer* p, FaceDirection tDirection);
 
 static void setPlayerExternalDependencies(DreamPlayer* tPlayer) {
-	tPlayer->mPhysicsElement = addToPhysicsHandler(getDreamPlayerStartingPositionInCameraCoordinates(tPlayer->mRootID).xyz(0.0));
+	tPlayer->mPhysicsElement = addToPhysicsHandler(getDreamPlayerStartingPositionInCameraCoordinates(tPlayer->mPosto).xyz(0.0));
 	setPlayerPhysics(tPlayer, MUGEN_STATE_PHYSICS_STANDING);
 	setPlayerStateMoveType(tPlayer, MUGEN_STATE_MOVE_TYPE_IDLE);
 	setPlayerStateType(tPlayer, MUGEN_STATE_TYPE_STANDING);
 
-	const auto p = getDreamStageCoordinateSystemOffset(getDreamMugenStageHandlerCameraCoordinateP()).xyz(calculateSpriteZFromSpritePriority(0, tPlayer->mRootID, 0));
+	const auto p = getDreamStageCoordinateSystemOffset(getDreamMugenStageHandlerCameraCoordinateP()).xyz(calculateSpriteZFromSpritePriority(0, tPlayer->mPosto, 0));
 	tPlayer->mActiveAnimations = &tPlayer->mHeader->mFiles.mAnimations;
 	tPlayer->mAnimationElement = addMugenAnimation(getMugenAnimation(&tPlayer->mHeader->mFiles.mAnimations, 0), gPlayerDefinition.mIsLoading ? NULL : &tPlayer->mHeader->mFiles.mSprites, p);
 	setMugenAnimationDrawScale(tPlayer->mAnimationElement, tPlayer->mHeader->mFiles.mConstants.mSizeData.mScale * getPlayerToCameraScale(tPlayer));
@@ -396,6 +397,10 @@ static void loadPlayerState(DreamPlayer* p) {
 
 static void loadPlayerStateWithConstantsLoaded(DreamPlayer* p) {
 	p->mHeader->mFiles.mConstants.mHeader.mLife = (int)(p->mHeader->mFiles.mConstants.mHeader.mLife * getLifeStartPercentage());
+	// chi e' da solo contro una coppia ha piu' vita (Team.1VS2Life)
+	if (getModoSquadra(p->mRootID) != SQUADRA_COPPIA && getModoSquadra(p->mRootID ^ 1) == SQUADRA_COPPIA) {
+		p->mHeader->mFiles.mConstants.mHeader.mLife = p->mHeader->mFiles.mConstants.mHeader.mLife * getVantaggioSingolo() / 100;
+	}
 	p->mLife = (int)(p->mHeader->mFiles.mConstants.mHeader.mLife * p->mStartLifePercentage);
 	p->mAirJugglePoints = p->mHeader->mFiles.mConstants.mHeader.mAirJugglePoints;
 	setPlayerDrawOffsetX(p, 0, getPlayerCoordinateP(p));
@@ -473,16 +478,16 @@ void loadPlayers(MemoryStack* tMemoryStack) {
 	gPlayerDefinition.mHelperStore.clear();
 	gPlayerDefinition.mAllPlayers = new_list();
 	gPlayerDefinition.mAllProjectiles.clear();
-	list_push_back(&gPlayerDefinition.mAllPlayers, &gPlayerDefinition.mPlayers[0]);
-	list_push_back(&gPlayerDefinition.mAllPlayers, &gPlayerDefinition.mPlayers[1]);
+	for (int i : getPostiInCampo()) list_push_back(&gPlayerDefinition.mAllPlayers, &gPlayerDefinition.mPlayers[i]);
+	for (auto& p : gPlayerDefinition.mPlayers) p.mPhysicsElement = NULL; // non ancora in campo
 
 	gPlayerDefinition.mMemoryStack = tMemoryStack;
-	int i = 0;
-	for (i = 0; i < 2; i++) {
+	for (int i : getPostiInCampo()) {
 		gPlayerDefinition.mPlayers[i].mHeader = &gPlayerDefinition.mPlayerHeader[i];
 		gPlayerDefinition.mPlayers[i].mRoot = &gPlayerDefinition.mPlayers[i];
-		gPlayerDefinition.mPlayers[i].mOtherPlayer = &gPlayerDefinition.mPlayers[i ^ 1];
-		gPlayerDefinition.mPlayers[i].mRootID = i;
+		gPlayerDefinition.mPlayers[i].mOtherPlayer = &gPlayerDefinition.mPlayers[(i ^ 1) % 2];
+		gPlayerDefinition.mPlayers[i].mRootID = i % 2;
+		gPlayerDefinition.mPlayers[i].mPosto = i;
 		gPlayerDefinition.mPlayers[i].mControllerID = i;
 		loadSinglePlayerFromMugenDefinition(&gPlayerDefinition.mPlayers[i]);
 	}
@@ -491,8 +496,11 @@ void loadPlayers(MemoryStack* tMemoryStack) {
 	gPlayerDefinition.mHasLoadedSprites = 0;
 }
 
+// Tavolozze della scheda video: 2 e' del livello e 3 delle barre.
+static int getTavolozzaPosto(int tPosto) { return tPosto < 2 ? tPosto : tPosto + 2; }
+
 static void loadSinglePlayerSprites(DreamPlayer* tPlayer) {
-	setMugenSpriteFileReaderToUsePalette(tPlayer->mRootID);
+	setMugenSpriteFileReaderToUsePalette(getTavolozzaPosto(tPlayer->mPosto));
 	tPlayer->mHeader->mFiles.mSprites = loadMugenSpriteFile(tPlayer->mHeader->mFiles.mSpritePath, tPlayer->mHeader->mFiles.mHasPalettePath, tPlayer->mHeader->mFiles.mPalettePath);
 	setMugenSpriteFileReaderToNotUsePalette();
 	logMemoryState();
@@ -503,8 +511,7 @@ static void loadSinglePlayerSprites(DreamPlayer* tPlayer) {
 }
 
 void loadPlayerSprites() {
-	int i;
-	for (i = 0; i < 2; i++) {
+	for (int i : getPostiInCampo()) {
 		loadSinglePlayerSprites(&gPlayerDefinition.mPlayers[i]);
 	}
 
@@ -552,8 +559,7 @@ static void unloadPlayerHeader(int i) {
 void unloadPlayers() {
 	setProfilingSectionMarkerCurrentFunction();
 
-	int i;
-	for (i = 0; i < 2; i++) {
+	for (int i : getPostiInCampo()) {
 		unloadPlayerHeader(i);
 		unloadSinglePlayer(&gPlayerDefinition.mPlayers[i], &gPlayerDefinition.mPlayerHeader[i]);
 	}
@@ -607,8 +613,7 @@ static void resetSinglePlayer(DreamPlayer* p) {
 
 void resetPlayers()
 {
-	resetSinglePlayer(&gPlayerDefinition.mPlayers[0]);
-	resetSinglePlayer(&gPlayerDefinition.mPlayers[1]);
+	for (int i : getPostiInCampo()) resetSinglePlayer(&gPlayerDefinition.mPlayers[i]);
 	removeAllExplods();
 }
 
@@ -622,13 +627,12 @@ static void resetSinglePlayerEntirely(DreamPlayer* p) {
 void resetPlayersEntirely()
 {
 	resetPlayers();
-	resetSinglePlayerEntirely(&gPlayerDefinition.mPlayers[0]);
-	resetSinglePlayerEntirely(&gPlayerDefinition.mPlayers[1]);
+	for (int i : getPostiInCampo()) resetSinglePlayerEntirely(&gPlayerDefinition.mPlayers[i]);
 }
 
 void resetPlayerPosition(DreamPlayer* p)
 {
-	setPlayerPosition(p, getDreamPlayerStartingPositionInCameraCoordinates(p->mRootID), getDreamMugenStageHandlerCameraCoordinateP());
+	setPlayerPosition(p, getDreamPlayerStartingPositionInCameraCoordinates(p->mPosto), getDreamMugenStageHandlerCameraCoordinateP());
 }
 
 static int isPlayerGuarding(DreamPlayer* p);
@@ -779,7 +783,7 @@ static void updateGettingUp(DreamPlayer* p) {
 	}
 
 	p->mLyingDownTime++;
-	if (hasPressedAnyButtonFlankSingle(p->mRootID)) p->mLyingDownTime++;
+	if (isPulsantePremutoDaLottatore(p->mPosto)) p->mLyingDownTime++;
 	if (p->mLyingDownTime >= p->mHeader->mFiles.mConstants.mHeader.mLiedownTime) {
 		p->mIsLyingDown = 0;
 		changePlayerState(p, 5120);
@@ -1357,8 +1361,7 @@ static int updateSinglePlayer(DreamPlayer* p) {
 void updatePlayers()
 {
 	setProfilingSectionMarkerCurrentFunction();
-	int i;
-	for (i = 0; i < 2; i++) {
+	for (int i : getPostiInCampo()) {
 		updateSinglePlayer(&gPlayerDefinition.mPlayers[i]);
 	}
 }
@@ -1447,8 +1450,7 @@ static void updatePlayersPreStateMachine(void* tData) {
 	(void)tData;
 	setProfilingSectionMarkerCurrentFunction();
 
-	int i;
-	for (i = 0; i < 2; i++) {
+	for (int i : getPostiInCampo()) {
 		updateSinglePlayerPreStateMachine(&gPlayerDefinition.mPlayers[i]);
 	}
 
@@ -1501,8 +1503,7 @@ void drawPlayers() {
 	setProfilingSectionMarkerCurrentFunction();
 	if (!gPlayerDefinition.mIsCollisionDebugActive) return;
 
-	int i;
-	for (i = 0; i < 2; i++) {
+	for (int i : getPostiInCampo()) {
 		drawSinglePlayer(&gPlayerDefinition.mPlayers[i]);
 	}
 }
@@ -3305,16 +3306,19 @@ int getPlayerAnimationTimeWhenStepStarts(DreamPlayer* p, int tStep) {
 	return getMugenAnimationTimeWhenStepStarts(p->mAnimationElement, tStep);
 }
 
+// A parita' di priorita' il compagno sta dietro al suo caposquadra.
+static const float ORDINE_POSTI[] = { 0, 1, -1, 0.5f };
+
 float calculateSpriteZFromSpritePriority(int tPriority, int tRootID, int tIsExplod)
 {
 	tPriority = clamp(tPriority, SPRITE_PRIORITY_MIN, SPRITE_PRIORITY_MAX);
-	return (float)(PLAYER_Z + tPriority * PLAYER_Z_PRIORITY_DELTA + tRootID * PLAYER_Z_PLAYER_2_OFFSET - tIsExplod * EXPLOD_SPRITE_Z_OFFSET);
+	return (float)(PLAYER_Z + tPriority * PLAYER_Z_PRIORITY_DELTA + ORDINE_POSTI[tRootID] * PLAYER_Z_PLAYER_2_OFFSET - tIsExplod * EXPLOD_SPRITE_Z_OFFSET);
 }
 
 void setPlayerSpritePriority(DreamPlayer* p, int tPriority)
 {
 	Position pos = getMugenAnimationPosition(p->mAnimationElement);
-	pos.z = calculateSpriteZFromSpritePriority(tPriority, p->mRootID, 0);
+	pos.z = calculateSpriteZFromSpritePriority(tPriority, p->mPosto, 0);
 	setMugenAnimationPosition(p->mAnimationElement, pos);
 }
 
@@ -3926,7 +3930,7 @@ void setPlayerPaletteEffect(DreamPlayer* p, int tDuration, const Vector3D& tAddi
 
 void remapPlayerPalette(DreamPlayer* p, const Vector2DI& tSource, const Vector2DI& tDestination)
 {
-	remapMugenSpriteFilePalette(getPlayerSprites(p), tSource, tDestination, p->mRootID);
+	remapMugenSpriteFilePalette(getPlayerSprites(p), tSource, tDestination, getTavolozzaPosto(p->mPosto));
 }
 
 int getPlayerTimeLeftInHitPause(DreamPlayer* p)
@@ -4220,24 +4224,23 @@ static void increaseSinglePlayerRoundsExisted(DreamPlayer* p)
 
 void increasePlayerRoundsExisted()
 {
-	increaseSinglePlayerRoundsExisted(&gPlayerDefinition.mPlayers[0]);
-	increaseSinglePlayerRoundsExisted(&gPlayerDefinition.mPlayers[1]);
+	for (int i : getPostiInCampo()) increaseSinglePlayerRoundsExisted(&gPlayerDefinition.mPlayers[i]);
 }
 
 
 void increasePlayerRoundsWon(DreamPlayer* p)
 {
-	p->mRoundsWon++;
+	for (int i : getPostiInCampo()) if (i % 2 == p->mRootID) gPlayerDefinition.mPlayers[i].mRoundsWon++; // vince tutta la squadra
 }
 
 int hasPlayerWonByKO(DreamPlayer* p)
 {
-	return isDreamRoundKO() && (getPlayerLife(getPlayerRoot(p)) > getPlayerLife(getPlayerOtherPlayer(p))) && !isTimerFinished();
+	return isDreamRoundKO() && (getVitaLato(p->mRootID) > getVitaLato(p->mRootID ^ 1)) && !isTimerFinished();
 }
 
 int hasPlayerLostByKO(DreamPlayer* p)
 {
-	return isDreamRoundKO() && (getPlayerLife(getPlayerRoot(p)) < getPlayerLife(getPlayerOtherPlayer(p)));
+	return isDreamRoundKO() && (getVitaLato(p->mRootID) < getVitaLato(p->mRootID ^ 1));
 }
 
 int hasPlayerWonPerfectly(DreamPlayer* p)
@@ -4247,12 +4250,12 @@ int hasPlayerWonPerfectly(DreamPlayer* p)
 
 int hasPlayerWonByTime(DreamPlayer* p)
 {
-	return isDreamRoundKO() && (getPlayerLife(getPlayerRoot(p)) > getPlayerLife(getPlayerOtherPlayer(p))) && isTimerFinished();
+	return isDreamRoundKO() && (getVitaLato(p->mRootID) > getVitaLato(p->mRootID ^ 1)) && isTimerFinished();
 }
 
 int hasPlayerWon(DreamPlayer* p)
 {
-	return p->mRoundsWon == getRoundsToWin(); 
+	return getPlayerRoot(p)->mRoundsWon >= getVittorieNecessarie(p->mRootID); 
 }
 
 int hasPlayerLost(DreamPlayer* p)
@@ -4389,7 +4392,7 @@ void setPlayerArtificial(int i, int tValue)
 {
 	DreamPlayer* p = getRootPlayer(i);
 	p->mAILevel = tValue;
-	setDreamCommandInputControllerUsed(i, i);
+	setDreamCommandInputControllerUsed(i, isGiocoASquadre() ? -1 : i); // i compagni guidati dal computer non ascoltano i comandi
 }
 
 int isPlayerHuman(DreamPlayer* p) {
@@ -4581,8 +4584,39 @@ void turnPlayerAround(DreamPlayer* p)
 	setPlayerIsFacingRight(p, !getPlayerIsFacingRight(p));
 }
 
+// Avversari dal piu' vicino al piu' lontano; chi e' gia' sconfitto viene per ultimo.
+DreamPlayer* getNemicoVicino(DreamPlayer* p, int tIndice) {
+	const auto primo = &gPlayerDefinition.mPlayers[p->mRootID ^ 1];
+	const auto indiceCompagno = (p->mRootID ^ 1) + 2;
+	if (!isPostoInCampo(indiceCompagno)) return tIndice ? NULL : primo;
+	if (tIndice > 1) return NULL;
+	const auto secondo = &gPlayerDefinition.mPlayers[indiceCompagno];
+	auto vicino = primo;
+	if (p->mPhysicsElement && primo->mPhysicsElement && secondo->mPhysicsElement) {
+		const auto coordinataP = getDreamMugenStageHandlerCameraCoordinateP();
+		const auto x = getPlayerPositionX(p, coordinataP);
+		const auto distanza1 = std::fabs(getPlayerPositionX(primo, coordinataP) - x);
+		const auto distanza2 = std::fabs(getPlayerPositionX(secondo, coordinataP) - x);
+		if (primo->mIsAlive != secondo->mIsAlive) vicino = primo->mIsAlive ? primo : secondo;
+		else if (distanza2 < distanza1) vicino = secondo;
+	}
+	return (vicino == primo) == (tIndice == 0) ? primo : secondo;
+}
+
+// Avversario (o compagno) numero tIndice nell'ordine della squadra, NULL se non c'e'.
+DreamPlayer* getNemicoNumero(DreamPlayer* p, int tIndice) {
+	const auto posto = (p->mRootID ^ 1) + tIndice * 2;
+	return tIndice >= 0 && isPostoInCampo(posto) ? &gPlayerDefinition.mPlayers[posto] : NULL;
+}
+
+DreamPlayer* getCompagno(DreamPlayer* p) {
+	const auto posto = getPlayerRoot(p)->mPosto;
+	return getModoSquadra(p->mRootID) == SQUADRA_COPPIA ? &gPlayerDefinition.mPlayers[(posto + 2) % 4] : NULL;
+}
+
 DreamPlayer* getPlayerOtherPlayer(DreamPlayer* p) {
-	return p->mOtherPlayer;
+	if (!isPostoInCampo((p->mRootID ^ 1) + 2)) return p->mOtherPlayer;
+	return getNemicoVicino(p, 0);
 }
 
 float getPlayerScaleX(DreamPlayer* p)
@@ -5398,7 +5432,7 @@ int parsePlayerSoundEffectChannel(int tChannel, DreamPlayer* tPlayer) {
 	static const auto CHANNEL_AMOUNT = 64;
 	static const auto STEREO_CHANNEL_FACTOR = 2;
 	static const auto CHANNEL_AMOUNT_PER_PLAYER = (CHANNEL_AMOUNT / STEREO_CHANNEL_FACTOR) / 2;
-	return (CHANNEL_AMOUNT_PER_PLAYER * tPlayer->mRootID + tChannel) * STEREO_CHANNEL_FACTOR;
+	return (CHANNEL_AMOUNT_PER_PLAYER * tPlayer->mPosto + tChannel) * STEREO_CHANNEL_FACTOR;
 }
 
 float getPlayerVolumeModifier(DreamPlayer* tPlayer)

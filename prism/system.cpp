@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include "prism/system.h"
 
 #include "prism/wrapper.h"
@@ -11,6 +12,8 @@ namespace prism {
 
 	void recoverFromError()
 	{
+		// nelle prove col copione un errore deve fermare tutto, non finire nella schermata di errore
+		if (getenv("CDZ_COPIONE")) abortSystem();
 		if (isUsingWrapper()) {
 			recoverWrapperError();
 		}

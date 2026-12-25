@@ -1,4 +1,5 @@
 #include "fightscreen.h"
+#include "squadre.h"
 
 #include <stdio.h>
 
@@ -81,7 +82,7 @@ static void loadFightScreen() {
 
 	logMemoryState();
 	logg("create mem stack");
-	gFightScreenData.mMemoryStack = createMemoryStack(1024 * 1024 * 3);
+	gFightScreenData.mMemoryStack = createMemoryStack(1024 * 1024 * 3 / 2 * int(getPostiInCampo().size()));
 	
 	logMemoryState();
 	logg("init evaluators");
@@ -168,10 +169,10 @@ static void loadFightScreen() {
 	setFightScreenGameSpeed();
 
 	logg("[Fightscreen] Set initial player states");
-	changePlayerState(getRootPlayer(0), 5900);
-	changePlayerState(getRootPlayer(1), 5900);
-	setPlayerStatemachineToUpdateAgain(getRootPlayer(0));
-	setPlayerStatemachineToUpdateAgain(getRootPlayer(1));
+	for (int i : getPostiInCampo()) {
+		changePlayerState(getRootPlayer(i), 5900);
+		setPlayerStatemachineToUpdateAgain(getRootPlayer(i));
+	}
 	logg("[Fightscreen] Fight screen loaded");
 
 	
@@ -220,13 +221,15 @@ static void exitFightScreenCB(void* /*tCaller*/) {
 void startFightScreen(void(*tWinCB)(), void(*tLoseCB)()) {
 	gFightScreenData.mWinCB = tWinCB;
 	gFightScreenData.mLoseCB = tLoseCB;
+	iniziaLottaSquadre();
 	setWrapperBetweenScreensCB(loadFightFonts, NULL);
 	setNewScreen(getDreamFightScreen());
 }
 
 void reloadFightScreen()
 {
-	startFightScreen(gFightScreenData.mWinCB, gFightScreenData.mLoseCB);
+	setWrapperBetweenScreensCB(loadFightFonts, NULL);
+	setNewScreen(getDreamFightScreen());
 }
 
 void stopFightScreenWin() {

@@ -37,6 +37,8 @@ namespace prism {
 		float v[16];
 	};
 
+	static const int TAVOLOZZE = 6; // quattro lottatori, livello e barre
+
 	struct Figura {
 		float mZ;
 		GLuint mTexture;
@@ -55,9 +57,9 @@ namespace prism {
 		StatoDisegno mStato;
 		int mDisattivato = 0;
 		GLuint mProgramma = 0;
-		GLuint mPalette[4] = { 0, 0, 0, 0 };
-		uint32_t mColoriPalette[4][256];
-		bool mPaletteCambiata[4] = { false, false, false, false };
+		GLuint mPalette[TAVOLOZZE] = {};
+		uint32_t mColoriPalette[TAVOLOZZE][256];
+		bool mPaletteCambiata[TAVOLOZZE] = {};
 		std::vector<Figura> mFigure;
 		std::vector<Vertice> mVertici;
 		std::vector<uint16_t> mIndici;
@@ -153,7 +155,7 @@ namespace prism {
 		apriSchermo();
 		creaProgramma();
 		memset(gDisegno.mColoriPalette, 0, sizeof gDisegno.mColoriPalette);
-		for (int i = 0; i < 4; i++) gDisegno.mPalette[i] = creaTextureGL(gDisegno.mColoriPalette[i], 256, 1, 0);
+		for (int i = 0; i < TAVOLOZZE; i++) gDisegno.mPalette[i] = creaTextureGL(gDisegno.mColoriPalette[i], 256, 1, 0);
 		for (int i = 0; i < MASSIMO_FIGURE_GRUPPO; i++) {
 			for (int k : { 0, 1, 2, 2, 3, 0 }) gDisegno.mIndici.push_back(uint16_t(i * 4 + k));
 		}
@@ -244,7 +246,7 @@ namespace prism {
 		gDisegno.mVertici.resize(figure.size() * 4);
 		for (size_t i = 0; i < figure.size(); i++) memcpy(&gDisegno.mVertici[i * 4], figure[i].mVertici, sizeof figure[i].mVertici);
 
-		for (int i = 0; i < 4; i++) {
+		for (int i = 0; i < TAVOLOZZE; i++) {
 			if (!gDisegno.mPaletteCambiata[i]) continue;
 			glActiveTexture(GL_TEXTURE1);
 			glBindTexture(GL_TEXTURE_2D, gDisegno.mPalette[i]);

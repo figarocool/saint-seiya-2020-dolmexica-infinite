@@ -34,7 +34,7 @@ typedef struct {
 	int mMidiVolume;
 	int mVolumi[3] = { 100, 70, 80 }; // generale, effetti, musica
 	int mVantaggioSingolo = 150;
-	int mSquadraPerdeAlKO = 0;
+	int mCompagnoContinua = 0;
 } ConfigOptionsResettableData;
 
 typedef struct {
@@ -92,6 +92,8 @@ typedef struct {
 
 	Vector3DI mArcadeAIRampStart;
 	Vector3DI mArcadeAIRampEnd;
+	Vector3DI mSquadreAIRampStart;
+	Vector3DI mSquadreAIRampEnd;
 	Vector3DI mSurvivalAIRampStart;
 	Vector3DI mSurvivalAIRampEnd;
 } ConfigArcadeData;
@@ -121,7 +123,7 @@ static void loadConfigOptions(MugenDefScript* tScript) {
 	gConfigData.mOptions.mDefault.mMidiVolume = getMugenDefIntegerOrDefault(tScript, "options", "midivolume", 50);
 	
 	gConfigData.mOptions.mDefault.mVantaggioSingolo = getMugenDefIntegerOrDefault(tScript, "options", "team.1vs2life", 150);
-	gConfigData.mOptions.mDefault.mSquadraPerdeAlKO = getMugenDefIntegerOrDefault(tScript, "options", "team.loseonko", 0);
+	gConfigData.mOptions.mDefault.mCompagnoContinua = getMugenDefIntegerOrDefault(tScript, "options", "team.loseonko", 0);
 	gConfigData.mOptions.mMotif = getSTLMugenDefStringOrDefault(tScript, "options", "motif", "data/system.def");
 }
 
@@ -210,6 +212,8 @@ static void loadConfigArcade(MugenDefScript* tScript) {
 	
 	gConfigData.mArcade.mArcadeAIRampStart = getMugenDefVectorIOrDefault(tScript, "arcade", "arcade.airamp.start", Vector3DI(2, 0, 0));
 	gConfigData.mArcade.mArcadeAIRampEnd = getMugenDefVectorIOrDefault(tScript, "arcade", "arcade.airamp.end", Vector3DI(4, 3, 0));
+	gConfigData.mArcade.mSquadreAIRampStart = getMugenDefVectorIOrDefault(tScript, "arcade", "team.airamp.start", Vector3DI(1, 0, 0));
+	gConfigData.mArcade.mSquadreAIRampEnd = getMugenDefVectorIOrDefault(tScript, "arcade", "team.airamp.end", Vector3DI(3, 2, 0));
 	gConfigData.mArcade.mSurvivalAIRampStart = getMugenDefVectorIOrDefault(tScript, "arcade", "survival.airamp.start", Vector3DI(0, -3, 0));
 	gConfigData.mArcade.mSurvivalAIRampEnd = getMugenDefVectorIOrDefault(tScript, "arcade", "survival.airamp.end", Vector3DI(16, 4, 0));
 }
@@ -530,11 +534,11 @@ int getVolumeOpzione(TipoVolume tTipo) { return gConfigData.mOptions.mActive.mVo
 void setVolumeOpzione(TipoVolume tTipo, int tValore) { gConfigData.mOptions.mActive.mVolumi[tTipo] = tValore; applicaVolumi(); }
 int getVantaggioSingolo() { return gConfigData.mOptions.mActive.mVantaggioSingolo; }
 void setVantaggioSingolo(int t) { gConfigData.mOptions.mActive.mVantaggioSingolo = t; }
-bool getSquadraPerdeAlKO() { return gConfigData.mOptions.mActive.mSquadraPerdeAlKO != 0; }
-void setSquadraPerdeAlKO(bool t) { gConfigData.mOptions.mActive.mSquadraPerdeAlKO = t; }
+bool getCompagnoContinua() { return gConfigData.mOptions.mActive.mCompagnoContinua != 0; }
+void setCompagnoContinua(bool t) { gConfigData.mOptions.mActive.mCompagnoContinua = t; }
 void setOpzioniSquadrePredefinite() {
 	gConfigData.mOptions.mActive.mVantaggioSingolo = gConfigData.mOptions.mDefault.mVantaggioSingolo;
-	gConfigData.mOptions.mActive.mSquadraPerdeAlKO = gConfigData.mOptions.mDefault.mSquadraPerdeAlKO;
+	gConfigData.mOptions.mActive.mCompagnoContinua = gConfigData.mOptions.mDefault.mCompagnoContinua;
 }
 
 // Le scelte del giocatore stanno in un file a parte: i dati originali del gioco non si toccano.
@@ -549,7 +553,7 @@ bool salvaOpzioni() {
 	if (!f) return false;
 	const auto& o = gConfigData.mOptions.mActive;
 	fprintf(f, "difficolta %d\nvita %d\ntempo %d\nvelocita %d\n", o.mDifficulty, o.mLifeStartPercentageNumber, o.mIsTimerInfinite ? -1 : o.mTimerDuration, o.mGameSpeed);
-	fprintf(f, "generale %d\neffetti %d\nmusica %d\nvantaggio %d\nperdeko %d\n", o.mVolumi[0], o.mVolumi[1], o.mVolumi[2], o.mVantaggioSingolo, o.mSquadraPerdeAlKO);
+	fprintf(f, "generale %d\neffetti %d\nmusica %d\nvantaggio %d\ncompagno %d\n", o.mVolumi[0], o.mVolumi[1], o.mVolumi[2], o.mVantaggioSingolo, o.mCompagnoContinua);
 	for (int g = 0; g < 2; g++) {
 		fprintf(f, "joystick%d %d\n", g + 1, int(joystickAttivo(g)));
 		for (int a = 0; a < AZIONI_TASTI; a++) fprintf(f, "tasto%d_%d %d\n", g + 1, a, codiceTasto(g, a));
@@ -574,7 +578,7 @@ bool caricaOpzioni() {
 		else if (n == "effetti") o.mVolumi[1] = tra(v, 0, 100);
 		else if (n == "musica") o.mVolumi[2] = tra(v, 0, 100);
 		else if (n == "vantaggio") o.mVantaggioSingolo = tra(v, 30, 300);
-		else if (n == "perdeko") o.mSquadraPerdeAlKO = v != 0;
+		else if (n == "compagno") o.mCompagnoContinua = v != 0;
 		else if (sscanf(nome, "joystick%d", &g) == 1 && g >= 1 && g <= 2) impostaJoystickAttivo(g - 1, v != 0);
 		else if (sscanf(nome, "tasto%d_%d", &g, &a) == 2 && g >= 1 && g <= 2 && a >= 0 && a < AZIONI_TASTI) impostaCodiceTasto(g - 1, a, v);
 	}
@@ -709,6 +713,9 @@ Vector3DI getArcadeAIRampEnd()
 {
 	return gConfigData.mArcade.mArcadeAIRampEnd;
 }
+
+Vector3DI getSquadreAIRampStart() { return gConfigData.mArcade.mSquadreAIRampStart; }
+Vector3DI getSquadreAIRampEnd() { return gConfigData.mArcade.mSquadreAIRampEnd; }
 
 Vector3DI getSurvivalAIRampStart()
 {

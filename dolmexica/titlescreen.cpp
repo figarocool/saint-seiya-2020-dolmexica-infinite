@@ -1,4 +1,5 @@
 #include "titlescreen.h"
+#include "squadre.h"
 
 #include <assert.h>
 
@@ -118,6 +119,15 @@ static void gotoVersusMode(void* tCaller) {
 static void versusCB() {
 	addFadeOut(gTitleScreenData.mHeader.mFadeOutTime, gotoVersusMode, NULL);
 }
+
+static void gotoSquadreArcade(void*) { startArcadeSquadre(); }
+static void squadreArcadeCB() { addFadeOut(gTitleScreenData.mHeader.mFadeOutTime, gotoSquadreArcade, NULL); }
+static void gotoSquadreVersus(void*) { startVersusSquadre(); }
+static void squadreVersusCB() { addFadeOut(gTitleScreenData.mHeader.mFadeOutTime, gotoSquadreVersus, NULL); }
+static void gotoCooperativa(void*) { startArcadeCooperativa(); }
+static void cooperativaCB() { addFadeOut(gTitleScreenData.mHeader.mFadeOutTime, gotoCooperativa, NULL); }
+static void gotoSopravvivenzaCoop(void*) { startSurvivalCooperativa(); }
+static void sopravvivenzaCoopCB() { addFadeOut(gTitleScreenData.mHeader.mFadeOutTime, gotoSopravvivenzaCoop, NULL); }
 
 static void gotoTrainingMode(void* tCaller) {
 	(void)tCaller;
@@ -389,6 +399,8 @@ static void loadTitleScreen() {
 	
 	gTitleScreenData.mLocalCoord = getMugenDefVectorIOrDefault(&gTitleScreenData.mScript, "info", "localcoord", Vector3DI(320, 240, 0)).xy();
 
+	azzeraSquadre(); // le modalita' a squadre le rimettono da sole
+
 	loadMenuHeader();
 	loadDemoHeader();
 	loadScriptBackground(&gTitleScreenData.mScript, &gTitleScreenData.mSprites, &gTitleScreenData.mAnimations, "titlebgdef", "titlebg", gTitleScreenData.mLocalCoord);
@@ -401,11 +413,11 @@ static void loadTitleScreen() {
 	if (isOnWindows()) {
 		addMenuPoint("menu.itemname.netplay", netplayCB);
 	}
-	addMenuPoint("menu.itemname.teamarcade", arcadeCB);
-	addMenuPoint("menu.itemname.teamversus", arcadeCB);
-	addMenuPoint("menu.itemname.teamcoop", arcadeCB);
+	addMenuPoint("menu.itemname.teamarcade", squadreArcadeCB);
+	addMenuPoint("menu.itemname.teamversus", squadreVersusCB);
+	addMenuPoint("menu.itemname.teamcoop", cooperativaCB);
 	addMenuPoint("menu.itemname.survival", survivalCB);
-	addMenuPoint("menu.itemname.survivalcoop", arcadeCB);
+	addMenuPoint("menu.itemname.survivalcoop", sopravvivenzaCoopCB);
 	addMenuPoint("menu.itemname.training", trainingCB);
 	addMenuPoint("menu.itemname.watch", watchCB);
 	addMenuPoint("menu.itemname.superwatch", superWatchCB);

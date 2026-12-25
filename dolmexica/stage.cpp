@@ -1,4 +1,5 @@
 #include "stage.h"
+#include "squadre.h"
 
 #include <stdio.h>
 #include <assert.h>
@@ -630,7 +631,8 @@ static void updateCameraMovement() {
 	const auto altezza = larghezza * sz.y / sz.x;
 
 	float minX = INF, maxX = -INF, minY = INF, maxY = -INF;
-	for (int i = 0; i < (c.mSoloPrimo ? 1 : 2); i++) {
+	for (int i : getPostiInCampo()) {
+		if (c.mSoloPrimo && i) continue;
 		const auto p = getRootPlayer(i);
 		if (p->mIsCameraFollowing.x) {
 			const auto x = getPlayerPositionX(p, int(larghezza)) - larghezza / 2;
@@ -767,11 +769,14 @@ float parseDreamCoordinatesToLocalCoordinateSystem(float tCoordinate, int tOther
 	return tCoordinate*fac;
 }
 
+static const float DISTANZA_COMPAGNO = 24; // misurata sull'originale
+
 Position2D getDreamPlayerStartingPositionInCameraCoordinates(int i)
 {
 	Position2D ret;
-	if (!i) ret = gStageData.mPlayerInfo.mP1Start;
+	if (i % 2 == 0) ret = gStageData.mPlayerInfo.mP1Start;
 	else ret = gStageData.mPlayerInfo.mP2Start;
+	if (i >= 2) ret.x += (i == 2 ? -1 : 1) * DISTANZA_COMPAGNO * gStageData.mStageInfo.mLocalCoordinates.x / 320.0f; // il compagno sta dietro
 
 	ret = ret + Vector2D(gStageData.mStageInfo.mLocalCoordinates.x / 2, 0);
 	return ret * (getDreamMugenStageHandlerCameraCoordinateP() / (float)gStageData.mStageInfo.mLocalCoordinates.x);
@@ -790,7 +795,7 @@ Position2D getDreamStageCoordinateSystemOffset(int tCoordinateP)
 
 int doesDreamPlayerStartFacingLeft(int i)
 {
-	if (!i) return gStageData.mPlayerInfo.mP1Facing == -1;
+	if (i % 2 == 0) return gStageData.mPlayerInfo.mP1Facing == -1;
 	else return gStageData.mPlayerInfo.mP2Facing == -1;
 }
 

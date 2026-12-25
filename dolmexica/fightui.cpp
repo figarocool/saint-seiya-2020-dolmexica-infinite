@@ -16,6 +16,7 @@
 
 #include "stage.h"
 #include "playerdefinition.h"
+#include "squadre.h"
 #include "mugenstagehandler.h"
 #include "mugenanimationutilities.h"
 #include "config.h"
@@ -484,6 +485,13 @@ typedef struct {
 	int mTime;
 } Over;
 
+typedef struct {
+	int mSconfitto;
+	Position mPosizione;
+	MugenSpriteFile mImmagini;
+	std::vector<MugenAnimation*> mAnimazioni;
+} Compagno;
+
 static struct {
 	MugenSpriteFile mFightSprites;
 	MugenAnimations mFightAnimations;
@@ -495,10 +503,11 @@ static struct {
 	MugenAnimations mFightFXAnimations;
 
 	FightFX mFightFX;
-	HealthBar mHealthBars[2];
+	HealthBar mHealthBars[POSTI_MASSIMI];
 	PowerBar mPowerBars[2];
-	Face mFaces[2];
-	DisplayName mDisplayName[2];
+	Face mFaces[POSTI_MASSIMI];
+	DisplayName mDisplayName[POSTI_MASSIMI];
+	std::vector<Compagno> mCompagni; // volti piccoli delle squadre a turni
 	TimeCounter mTime;
 	Combo mCombos[2];
 	Round mRound;
@@ -599,7 +608,8 @@ static void loadFightFX(MugenDefScript* tScript) {
 static float leggiProfonditaBarre(MugenDefScript* tScript, const char* tGruppo, const char* tNome, float tZ, float tBase) {
 	char nome[1024];
 	sprintf(nome, "%s.layerno", tNome);
-	const std::string gruppo = tGruppo;
+	std::string gruppo = tGruppo;
+	for (const char* squadra : { "simul ", "turns " }) if (!gruppo.compare(0, 6, squadra)) gruppo = gruppo.substr(6);
 	const auto haLivello = isMugenDefNumberVariable(tScript, tGruppo, nome);
 	if (!haLivello && gruppo != "lifebar" && gruppo != "powerbar" && gruppo != "face" && gruppo != "name" && gruppo != "time") return tZ;
 	const auto livello = haLivello ? getMugenDefIntegerOrDefault(tScript, tGruppo, nome, 0) : 0;
@@ -615,6 +625,13 @@ static bool isSingleUIAnimComponent(MugenDefScript* tScript, const char* tGroupN
 
 	sprintf(name, "%s.spr", tComponentName);
 	return (isMugenDefStringVariable(tScript, tGroupName, name));
+}
+
+// Le squadre hanno i loro gruppi nel file delle barre: "Simul Lifebar", "Turns Face"...
+static std::string gruppoSquadra(MugenDefScript* tScript, int tPosto, const char* tGruppo) {
+	const auto modo = getModoSquadra(tPosto % 2);
+	const auto nome = (modo == SQUADRA_COPPIA ? "simul " : modo == SQUADRA_TURNI ? "turns " : "") + std::string(tGruppo);
+	return tScript->mGroups.count(nome) ? nome : tGruppo;
 }
 
 static int loadSingleUIComponentWithFullComponentNameForStorageAndReturnIfLegit(MugenDefScript* tScript, MugenAnimations* tAnimations, const Position& tBasePosition, const char* tGroupName, const char* tComponentName, float tZ, MugenAnimation** oAnimation, int* oOwnsAnimation, Position* oPosition, int* oFaceDirection, Vector2D* oScale, float tCoordinateScale) {
@@ -734,24 +751,25 @@ static void loadSingleUIText(int i, MugenDefScript* tScript, const Position& tBa
 
 static void loadSingleHealthBar(int i, MugenDefScript* tScript) {
 	char name[1024];
+	const auto gruppo = gruppoSquadra(tScript, i, "lifebar");
 
 	HealthBar* bar = &gFightUIData.mHealthBars[i];
 
 	const auto coordinateScale = getScreenSize().x / float(getDreamUICoordinateP());
 	Position basePosition;
 	sprintf(name, "p%d.pos", i + 1);
-	basePosition = getMugenDefVectorOrDefault(tScript, "lifebar", name, Vector3D(0,0,0));
+	basePosition = getMugenDefVectorOrDefault(tScript, gruppo.c_str(), name, Vector3D(0,0,0));
 	basePosition *= coordinateScale;
 	basePosition.z = UI_BASE_Z;
 
-	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "lifebar", "bg0", 1, &bar->mBG0Animation, &bar->mOwnsBG0Animation, &bar->mBG0AnimationElement, &bar->mBG0Position, coordinateScale, 1.0);
-	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "lifebar", "bg1", 2, &bar->mBG1Animation, &bar->mOwnsBG1Animation, &bar->mBG1AnimationElement, &bar->mBG1Position, coordinateScale, 1.0);
-	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "lifebar", "bg2", 2.5f, &bar->mBG2Animation, &bar->mOwnsBG2Animation, &bar->mBG2AnimationElement, &bar->mBG2Position, coordinateScale, 1.0);
-	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "lifebar", "mid", 3, &bar->mMidAnimation, &bar->mOwnsMidAnimation,  &bar->mMidAnimationElement, &bar->mMidPosition, coordinateScale, 1.0);
-	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "lifebar", "front", 4, &bar->mFrontAnimation, &bar->mOwnsFrontAnimation, &bar->mFrontAnimationElement, &bar->mFrontPosition, coordinateScale, 1.0);
+	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, gruppo.c_str(), "bg0", 1, &bar->mBG0Animation, &bar->mOwnsBG0Animation, &bar->mBG0AnimationElement, &bar->mBG0Position, coordinateScale, 1.0);
+	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, gruppo.c_str(), "bg1", 2, &bar->mBG1Animation, &bar->mOwnsBG1Animation, &bar->mBG1AnimationElement, &bar->mBG1Position, coordinateScale, 1.0);
+	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, gruppo.c_str(), "bg2", 2.5f, &bar->mBG2Animation, &bar->mOwnsBG2Animation, &bar->mBG2AnimationElement, &bar->mBG2Position, coordinateScale, 1.0);
+	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, gruppo.c_str(), "mid", 3, &bar->mMidAnimation, &bar->mOwnsMidAnimation,  &bar->mMidAnimationElement, &bar->mMidPosition, coordinateScale, 1.0);
+	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, gruppo.c_str(), "front", 4, &bar->mFrontAnimation, &bar->mOwnsFrontAnimation, &bar->mFrontAnimationElement, &bar->mFrontPosition, coordinateScale, 1.0);
 
 	sprintf(name, "p%d.range.x", i + 1);
-	bar->mHealthRangeX = getMugenDefVector2DOrDefault(tScript, "lifebar", name, Vector2D(0, 0));
+	bar->mHealthRangeX = getMugenDefVector2DOrDefault(tScript, gruppo.c_str(), name, Vector2D(0, 0));
 
 	bar->mPercentage = 1;
 	bar->mFrontPercentage = 1;
@@ -794,44 +812,61 @@ static void loadSinglePowerBar(int i, MugenDefScript* tScript) {
 	bar->mLevel = 0;
 }
 
+static const auto VOLTO_COMPAGNO = Vector3D(-34, 145, 0);
+
 static void loadSingleFace(int i, MugenDefScript* tScript) {
 	char name[1024];
+	const auto gruppo = gruppoSquadra(tScript, i, "face");
 
 	Face* face = &gFightUIData.mFaces[i];
 
 	const auto coordinateScale = getScreenSize().x / float(getDreamUICoordinateP());
 	Position basePosition;
 	sprintf(name, "p%d.pos", i + 1);
-	basePosition = getMugenDefVectorOrDefault(tScript, "face", name, Vector3D(0, 0, 0));
+	// il file delle barre non dice dove va il volto del compagno: posizione misurata sull'originale
+	const auto predefinita = i == 2 ? VOLTO_COMPAGNO : Vector3D(float(getDreamUICoordinateP()) - VOLTO_COMPAGNO.x, VOLTO_COMPAGNO.y, 0);
+	basePosition = getMugenDefVectorOrDefault(tScript, gruppo.c_str(), name, i < 2 ? Vector3D(0, 0, 0) : predefinita);
 	basePosition *= coordinateScale;
 	basePosition.z = UI_BASE_Z;
 
 	const auto playerScale = getDreamUICoordinateP() / float(getPlayerCoordinateP(getRootPlayer(i)));
 	DreamPlayer* p = getRootPlayer(i);
-	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "face", "bg", 1, &face->mBGAnimation, &face->mOwnsBGAnimation, &face->mBGAnimationElement, &face->mBGPosition, coordinateScale, 1.0);
-	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "face", "bg0", 1, &face->mBG0Animation, &face->mOwnsBG0Animation, &face->mBG0AnimationElement, &face->mBG0Position, coordinateScale, 1.0);
-	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "face", "bg1", 2, &face->mBG1Animation, &face->mOwnsBG1Animation, &face->mBG1AnimationElement, &face->mBG1Position, coordinateScale, 1.0);
-	loadSingleUIComponent(i, tScript, NULL, getPlayerAnimations(p), basePosition, "face", "face", 3, &face->mFaceAnimation, &face->mOwnsFaceAnimation, &face->mFaceAnimationElement, &face->mFacePosition, coordinateScale, playerScale);
+	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, gruppo.c_str(), "bg", 1, &face->mBGAnimation, &face->mOwnsBGAnimation, &face->mBGAnimationElement, &face->mBGPosition, coordinateScale, 1.0);
+	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, gruppo.c_str(), "bg0", 1, &face->mBG0Animation, &face->mOwnsBG0Animation, &face->mBG0AnimationElement, &face->mBG0Position, coordinateScale, 1.0);
+	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, gruppo.c_str(), "bg1", 2, &face->mBG1Animation, &face->mOwnsBG1Animation, &face->mBG1AnimationElement, &face->mBG1Position, coordinateScale, 1.0);
+	loadSingleUIComponent(i, tScript, NULL, getPlayerAnimations(p), basePosition, gruppo.c_str(), "face", 3, &face->mFaceAnimation, &face->mOwnsFaceAnimation, &face->mFaceAnimationElement, &face->mFacePosition, coordinateScale, playerScale);
+	if (i >= 2) {
+		static const auto SPRITE_VOLTO = 9000;
+		if (face->mOwnsFaceAnimation) destroyMugenAnimation(face->mFaceAnimation);
+		removeMugenAnimation(face->mFaceAnimationElement);
+		face->mFaceAnimation = createOneFrameMugenAnimationForSprite(SPRITE_VOLTO, 0);
+		face->mOwnsFaceAnimation = 1;
+		face->mFaceAnimationElement = addMugenAnimation(face->mFaceAnimation, NULL, Vector3D(0, 0, 0));
+		setMugenAnimationBasePosition(face->mFaceAnimationElement, &face->mFacePosition);
+		setMugenAnimationBaseDrawScale(face->mFaceAnimationElement, coordinateScale * playerScale);
+		if (i == 3) setMugenAnimationFaceDirection(face->mFaceAnimationElement, 0);
+	}
 
 }
 
 static void loadSingleName(int i, MugenDefScript* tScript) {
 	char name[1024];
+	const auto gruppo = gruppoSquadra(tScript, i, "name");
 
 	DisplayName* displayName = &gFightUIData.mDisplayName[i];
 
 	const auto coordinateScale = getScreenSize().x / float(getDreamUICoordinateP());
 	Position basePosition;
 	sprintf(name, "p%d.pos", i + 1);
-	basePosition = getMugenDefVectorOrDefault(tScript, "name", name, Vector3D(0, 0, 0));
+	basePosition = getMugenDefVectorOrDefault(tScript, gruppo.c_str(), name, Vector3D(0, 0, 0));
 	basePosition *= coordinateScale;
 	basePosition.z = UI_BASE_Z;
 
-	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, "name", "bg", 0, &displayName->mBGAnimation, &displayName->mOwnsBGAnimation, &displayName->mBGAnimationElement, &displayName->mBGPosition, coordinateScale, 1.0);
+	loadSingleUIComponent(i, tScript, &gFightUIData.mFightSprites, &gFightUIData.mFightAnimations, basePosition, gruppo.c_str(), "bg", 0, &displayName->mBGAnimation, &displayName->mOwnsBGAnimation, &displayName->mBGAnimationElement, &displayName->mBGPosition, coordinateScale, 1.0);
 
 	char displayNameText[1024];
 	sprintf(displayNameText, "%s", getPlayerDisplayName(getRootPlayer(i)));
-	loadSingleUIText(i, tScript, basePosition, "name", "name", 10, &displayName->mTextID, &displayName->mTextPosition, 0, displayNameText, &displayName->mFont, coordinateScale);
+	loadSingleUIText(i, tScript, basePosition, gruppo.c_str(), "name", 10, &displayName->mTextID, &displayName->mTextPosition, 0, displayNameText, &displayName->mFont, coordinateScale);
 }
 
 static void loadSingleWinIconType(WinIconType* oType, int i, MugenDefScript* tScript, const char* tName, char* tBuffer) {
@@ -952,17 +987,79 @@ static void loadSingleCombo(int i, MugenDefScript* tScript) {
 
 static void setBarToPercentage(MugenAnimationHandlerElement* tAnimationElement, const Vector2D& tRange, float tPercentage);
 
+static void aggiornaBarraVita(int i) {
+	HealthBar* vita = &gFightUIData.mHealthBars[i];
+	vita->mFrontPercentage = vita->mDisplayedPercentage = vita->mPercentage;
+	if (vita->mFrontAnimationElement) setBarToPercentage(vita->mFrontAnimationElement, vita->mHealthRangeX, vita->mFrontPercentage);
+	if (vita->mMidAnimationElement) setBarToPercentage(vita->mMidAnimationElement, vita->mHealthRangeX, vita->mDisplayedPercentage);
+}
+
 // Porta subito le barre al valore vero, senza scorrere (inizio del round).
 void allineaBarre() {
 	for (int i = 0; i < 2; i++) {
-		HealthBar* vita = &gFightUIData.mHealthBars[i];
-		vita->mFrontPercentage = vita->mDisplayedPercentage = vita->mPercentage;
-		if (vita->mFrontAnimationElement) setBarToPercentage(vita->mFrontAnimationElement, vita->mHealthRangeX, vita->mFrontPercentage);
-		if (vita->mMidAnimationElement) setBarToPercentage(vita->mMidAnimationElement, vita->mHealthRangeX, vita->mDisplayedPercentage);
+		aggiornaBarraVita(i);
+		if (isPostoInCampo(i + 2)) aggiornaBarraVita(i + 2);
 		PowerBar* energia = &gFightUIData.mPowerBars[i];
 		energia->mFrontPercentage = energia->mPercentage;
 		if (energia->mFrontAnimationElement) setBarToPercentage(energia->mFrontAnimationElement, energia->mPowerRangeX, energia->mFrontPercentage);
 	}
+}
+
+// Squadre a turni: accanto alla barra i volti piccoli di chi deve ancora combattere e di chi ha gia' perso.
+static void loadCompagniTurni(int tLato, MugenDefScript* tScript) {
+	if (getModoSquadra(tLato) != SQUADRA_TURNI) return;
+	const auto gruppo = gruppoSquadra(tScript, tLato, "face");
+	const auto scala = getScalaBarre();
+	const auto p = "p" + std::to_string(tLato + 1) + ".teammate.";
+	auto posizione = getMugenDefVectorOrDefault(tScript, gruppo.c_str(), (p + "pos").c_str(), Vector3D(0, 0, 0)) * scala;
+	const auto passo = getMugenDefVectorOrDefault(tScript, gruppo.c_str(), (p + "spacing").c_str(), Vector3D(0, 0, 0)) * scala;
+	const auto& membri = getMembriSquadra(tLato);
+	const auto turno = getTurno(tLato);
+	for (int k = 1; k < int(membri.size()); k++) {
+		const auto chi = (turno + k) % int(membri.size()); // prima i prossimi, poi gli sconfitti
+		gFightUIData.mCompagni.emplace_back();
+		auto& c = gFightUIData.mCompagni.back();
+		c.mSconfitto = chi < turno;
+		c.mPosizione = posizione;
+		c.mPosizione.z = UI_BASE_Z;
+		c.mPosizione.z = leggiProfonditaBarre(tScript, gruppo.c_str(), (p + "bg0").c_str(), 1, 0);
+
+		MugenDefScript script;
+		loadMugenDefScript(&script, membri[chi]);
+		std::string cartella;
+		getPathToFile(cartella, membri[chi].c_str());
+		const auto immagini = cartella + getSTLMugenDefStringOrDefault(&script, "files", "sprite", "");
+		const auto larghezza = getMugenDefVectorIOrDefault(&script, "info", "localcoord", Vector3DI(320, 240, 0)).x;
+		unloadMugenDefScript(&script);
+		c.mImmagini = loadMugenSpriteFilePortraits(immagini.c_str(), 0, "");
+
+		const auto aggiungi = [&](MugenAnimation* tAnimazione, int tPosseduta, MugenSpriteFile* tImmagini, const std::string& tNome, float tZ, float tScalaExtra) {
+			auto dove = getMugenDefVectorOrDefault(tScript, gruppo.c_str(), (p + tNome + ".offset").c_str(), Vector3D(0, 0, 0)) * scala;
+			dove.x += c.mPosizione.x;
+			dove.y += c.mPosizione.y;
+			dove.z = c.mPosizione.z + tZ * 0.1f;
+			const auto e = addMugenAnimation(tAnimazione, tImmagini, dove);
+			setMugenAnimationBaseDrawScale(e, scala * tScalaExtra);
+			setMugenAnimationDrawScale(e, getMugenDefVector2DOrDefault(tScript, gruppo.c_str(), (p + tNome + ".scale").c_str(), Vector2D(1, 1)));
+			if (getMugenDefIntegerOrDefault(tScript, gruppo.c_str(), (p + tNome + ".facing").c_str(), 1) == -1) setMugenAnimationFaceDirection(e, 0);
+			if (tPosseduta) c.mAnimazioni.push_back(tAnimazione);
+		};
+		const auto sfondo = getMugenDefVector2DIOrDefault(tScript, gruppo.c_str(), (p + "bg0.spr").c_str(), Vector2DI(-1, -1));
+		aggiungi(createOneFrameMugenAnimationForSprite(sfondo.x, sfondo.y), 1, &gFightUIData.mFightSprites, "bg0", 0, 1);
+		const auto volto = getMugenDefVector2DIOrDefault(tScript, gruppo.c_str(), (p + "face.spr").c_str(), Vector2DI(9000, 0));
+		aggiungi(createOneFrameMugenAnimationForSprite(volto.x, volto.y), 1, &c.mImmagini, "face", 1, getDreamUICoordinateP() / float(larghezza));
+		const auto ko = getMugenDefIntegerOrDefault(tScript, gruppo.c_str(), (p + "ko.anim").c_str(), -1);
+		if (c.mSconfitto && ko >= 0) aggiungi(getMugenAnimation(&gFightUIData.mFightAnimations, ko), 0, &gFightUIData.mFightSprites, "ko", 2, 1);
+		posizione = posizione + passo;
+	}
+}
+
+static void unloadCompagniTurni() {
+	for (auto& c : gFightUIData.mCompagni) {
+		for (auto a : c.mAnimazioni) destroyMugenAnimation(a);
+		unloadMugenSpriteFile(&c.mImmagini);
+	}
+	gFightUIData.mCompagni.clear();
 }
 
 static void loadPlayerUIs(MugenDefScript* tScript) {
@@ -976,6 +1073,14 @@ static void loadPlayerUIs(MugenDefScript* tScript) {
 		loadSingleWinIcon(i, tScript);
 		setDreamLifeBarPercentage(getRootPlayer(i), getPlayerLifePercentage(getRootPlayer(i)));
 		setDreamPowerBarPercentage(getRootPlayer(i), 0, 0);
+		loadCompagniTurni(i, tScript);
+	}
+	for (i = 2; i < POSTI_MASSIMI; i++) {
+		if (!isPostoInCampo(i)) continue;
+		loadSingleHealthBar(i, tScript);
+		loadSingleFace(i, tScript);
+		loadSingleName(i, tScript);
+		setDreamLifeBarPercentage(getRootPlayer(i), getPlayerLifePercentage(getRootPlayer(i)));
 	}
 	allineaBarre();
 }
@@ -1354,6 +1459,13 @@ static void unloadPlayerUIs() {
 		unloadSingleName(i);
 		unloadSingleWinIcon(i);
 	}
+	for (i = 2; i < POSTI_MASSIMI; i++) {
+		if (!isPostoInCampo(i)) continue;
+		unloadSingleHealthBar(i);
+		unloadSingleFace(i);
+		unloadSingleName(i);
+	}
+	unloadCompagniTurni();
 }
 
 static void unloadTimer() {
@@ -1541,6 +1653,7 @@ static void updateUISide() {
 		updateSingleHealthBar(i);
 		updateSinglePowerBar(i);
 		updateSingleCombo(i);
+		if (isPostoInCampo(i + 2)) updateSingleHealthBar(i + 2);
 	}
 }
 
@@ -1881,8 +1994,7 @@ static void updateControlCountdown() {
 
 	gFightUIData.mControl.mNow++;
 	if (gFightUIData.mControl.mNow >= gFightUIData.mControl.mControlReturnTime) {
-		setPlayerControl(getRootPlayer(0), 1);
-		setPlayerControl(getRootPlayer(1), 1);
+		for (int i : getPostiInCampo()) setPlayerControl(getRootPlayer(i), 1);
 		gFightUIData.mControl.mIsCountingDownControl = 0;
 	}
 }
@@ -2074,13 +2186,14 @@ void addDreamDustCloud(const Position& tPositionCameraSpace, int tIsFacingRight)
 
 void setDreamLifeBarPercentage(DreamPlayer* tPlayer, float tPercentage)
 {
-	HealthBar* bar = &gFightUIData.mHealthBars[tPlayer->mRootID];
+	HealthBar* bar = &gFightUIData.mHealthBars[tPlayer->mPosto];
 
 	bar->mPercentage = tPercentage; // le strisce la inseguono in updateSingleHealthBar
 }
 
 void setDreamPowerBarPercentage(DreamPlayer* tPlayer, float tPercentage, int tValue)
 {
+	if (tPlayer->mPosto >= 2) return; // la barra dell'energia e' quella del caposquadra
 	PowerBar* bar = &gFightUIData.mPowerBars[tPlayer->mRootID];
 	bar->mPercentage = tPercentage; // la striscia la insegue in updateSinglePowerBar
 	if (!bar->mFrontAnimationElement) return;
@@ -2372,7 +2485,21 @@ void setDreamBarInvisibleForOneFrame()
 			}
 		}
 		setSingleUITextInvisibleForOneFrame(gFightUIData.mDisplayName[i].mTextID);
+	}	for (i = 2; i < POSTI_MASSIMI; i++) {
+		if (!isPostoInCampo(i)) continue;
+		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mHealthBars[i].mBG0AnimationElement);
+		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mHealthBars[i].mBG1AnimationElement);
+		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mHealthBars[i].mBG2AnimationElement);
+		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mHealthBars[i].mMidAnimationElement);
+		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mHealthBars[i].mFrontAnimationElement);
+		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mFaces[i].mBGAnimationElement);
+		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mFaces[i].mBG0AnimationElement);
+		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mFaces[i].mBG1AnimationElement);
+		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mFaces[i].mFaceAnimationElement);
+		setSingleUIComponentInvisibleForOneFrame(gFightUIData.mDisplayName[i].mBGAnimationElement);
+		setSingleUITextInvisibleForOneFrame(gFightUIData.mDisplayName[i].mTextID);
 	}
+
 
 	setSingleUIComponentInvisibleForOneFrame(gFightUIData.mTime.mBGAnimationElement);
 	setSingleUITextInvisibleForOneFrame(gFightUIData.mTime.mTextID);
@@ -2412,7 +2539,20 @@ void setDreamBarPaletteEffects(int tDuration, const Vector3D& tAddition, const V
 				setSingleUIComponentPaletteEffects(gFightUIData.mWinIcons[i].mPerfectIconAnimationElements[j], tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
 			}
 		}
+	}	for (i = 2; i < POSTI_MASSIMI; i++) {
+		if (!isPostoInCampo(i)) continue;
+		setSingleUIComponentPaletteEffects(gFightUIData.mHealthBars[i].mBG0AnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
+		setSingleUIComponentPaletteEffects(gFightUIData.mHealthBars[i].mBG1AnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
+		setSingleUIComponentPaletteEffects(gFightUIData.mHealthBars[i].mBG2AnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
+		setSingleUIComponentPaletteEffects(gFightUIData.mHealthBars[i].mMidAnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
+		setSingleUIComponentPaletteEffects(gFightUIData.mHealthBars[i].mFrontAnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
+		setSingleUIComponentPaletteEffects(gFightUIData.mFaces[i].mBGAnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
+		setSingleUIComponentPaletteEffects(gFightUIData.mFaces[i].mBG0AnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
+		setSingleUIComponentPaletteEffects(gFightUIData.mFaces[i].mBG1AnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
+		setSingleUIComponentPaletteEffects(gFightUIData.mFaces[i].mFaceAnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
+		setSingleUIComponentPaletteEffects(gFightUIData.mDisplayName[i].mBGAnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
 	}
+
 
 	setSingleUIComponentPaletteEffects(gFightUIData.mTime.mBGAnimationElement, tDuration, tAddition, tMultiplier, tSineAmplitude, tSinePeriod, tInvertAll, tColorFactor);
 }
@@ -2615,8 +2755,7 @@ void stopKOAndWinAnimation()
 }
 
 void setUIFaces() {
-	setMugenAnimationSprites(gFightUIData.mFaces[0].mFaceAnimationElement, getPlayerSprites(getRootPlayer(0)));
-	setMugenAnimationSprites(gFightUIData.mFaces[1].mFaceAnimationElement, getPlayerSprites(getRootPlayer(1)));
+	for (int i : getPostiInCampo()) setMugenAnimationSprites(gFightUIData.mFaces[i].mFaceAnimationElement, getPlayerSprites(getRootPlayer(i)));
 }
 
 void setComboUIDisplay(int i, int tAmount)

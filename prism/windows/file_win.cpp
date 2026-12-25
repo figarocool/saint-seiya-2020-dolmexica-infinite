@@ -262,6 +262,14 @@ namespace prism {
 			}
 		}
 #endif
+#ifdef __linux__
+		// su Linux si "apre" anche una cartella: per il gioco non e' un file (nei .def ci sono nomi vuoti)
+		struct stat dati;
+		if (ret && !fstat(fileno(ret), &dati) && S_ISDIR(dati.st_mode)) {
+			fclose(ret);
+			ret = NULL;
+		}
+#endif
 #ifdef VITA
 		// di suo la libreria legge 1 KB alla volta: con una scorta piu' grande i caricamenti sono molto piu' rapidi
 		if (ret && tFlags == O_RDONLY) setvbuf(ret, NULL, _IOFBF, 128 * 1024);

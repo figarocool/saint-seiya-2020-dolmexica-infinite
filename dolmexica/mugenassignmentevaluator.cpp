@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "mugenassignmentevaluator.h"
+#include "squadre.h"
 
 #include <assert.h>
 #include <sstream>
@@ -614,6 +615,8 @@ static AssignmentReturnValue* evaluateTimeModAssignment(AssignmentReturnValue* t
 static AssignmentReturnValue* numTargetArrayFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic);
 static AssignmentReturnValue* helperFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic);
 static AssignmentReturnValue* enemyNearFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic);
+static AssignmentReturnValue* enemyIndexFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic);
+static AssignmentReturnValue* partnerIndexFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic);
 static AssignmentReturnValue* playerIDFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic);
 
 static DreamPlayer* getRegularPlayerFromFirstVectorPartOrNullIfNonexistant(DreamMugenAssignment** a, DreamPlayer* tPlayer, int* tIsStatic) {
@@ -623,12 +626,18 @@ static DreamPlayer* getRegularPlayerFromFirstVectorPartOrNullIfNonexistant(Dream
 	if ((*a)->mType == MUGEN_ASSIGNMENT_TYPE_RAW_VARIABLE)
 	{
 		auto rawVar = (DreamMugenRawVariableAssignment*)(*a);
-		if (strlen(text) >= PLAYER_TEXT_BUFFER_SIZE) return NULL;
+		if (strlen(rawVar->mName) >= PLAYER_TEXT_BUFFER_SIZE) return NULL;
 		strcpy(text, rawVar->mName);
 	}
 	else if ((*a)->mType == MUGEN_ASSIGNMENT_TYPE_ARRAY) {
 		auto arrayVar = (DreamMugenArrayAssignment*)(*a);
-		if (arrayVar->mFunc == numTargetArrayFunction) {
+		if (arrayVar->mFunc == enemyIndexFunction) {
+			strcpy(text, "enemy");
+		}
+		else if (arrayVar->mFunc == partnerIndexFunction) {
+			strcpy(text, "partner");
+		}
+		else if (arrayVar->mFunc == numTargetArrayFunction) {
 			strcpy(text, "target");
 		}
 		else if (arrayVar->mFunc == helperFunction) {
@@ -665,10 +674,13 @@ static DreamPlayer* getRegularPlayerFromFirstVectorPartOrNullIfNonexistant(Dream
 			return ret;
 		}
 	else if (!strcmp("enemy", text)) {
-		return getPlayerOtherPlayer(tPlayer);
+		return getNemicoNumero(tPlayer, max(0, id));
 	}
 	else if (!strcmp("enemynear", text)) {
-		return getPlayerOtherPlayer(tPlayer);
+		return getNemicoVicino(tPlayer, max(0, id));
+	}
+	else if (!strcmp("partner", text)) {
+		return id > 0 ? NULL : getCompagno(tPlayer);
 	}
 	else if (!strcmp("root", text)) {
 		return getPlayerRoot(tPlayer);
@@ -755,11 +767,10 @@ static int isPlayerAccessVectorAssignment(DreamMugenAssignment** a, DreamPlayer*
 }
 
 static AssignmentReturnValue* evaluateTeamModeAssignment(AssignmentReturnValue* tCommand, DreamPlayer* tPlayer, int* tIsStatic) {
-	(void)tPlayer;
-
+	static const char* nomi[] = { "single", "simul", "turns" };
 	string test;
 	convertAssignmentReturnToString(test, tCommand); 
-	int ret = test == "single";
+	int ret = test == nomi[getModoSquadra(tPlayer ? tPlayer->mRootID : 0)];
 
 	(void)tIsStatic;
 	return makeBooleanAssignmentReturn(ret); 
@@ -1848,10 +1859,10 @@ static AssignmentReturnValue* moveHitFunction(DreamPlayer* tPlayer) { return mak
 //static AssignmentReturnValue* moveTypeFunction(DreamPlayer* tPlayer) { return makeBooleanAssignmentReturn(0); }
 static AssignmentReturnValue* moveReversedFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getPlayerMoveReversed(tPlayer)); }
 static AssignmentReturnValue* nameFunction(DreamPlayer* tPlayer) { return makeStringAssignmentReturn(getPlayerName(tPlayer)); }
-static AssignmentReturnValue* numEnemyFunction(DreamPlayer* /*tPlayer*/) { return makeNumberAssignmentReturn(1); }
+static AssignmentReturnValue* numEnemyFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getNemicoNumero(tPlayer, 1) ? 2 : 1); }
 static AssignmentReturnValue* numExplodFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getExplodAmount(tPlayer)); }
 static AssignmentReturnValue* numHelperFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getPlayerHelperAmount(tPlayer)); }
-static AssignmentReturnValue* numPartnerFunction(DreamPlayer* /*tPlayer*/) { return makeNumberAssignmentReturn(0); }
+static AssignmentReturnValue* numPartnerFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getCompagno(tPlayer) ? 1 : 0); }
 static AssignmentReturnValue* numProjFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getPlayerProjectileAmount(tPlayer)); }
 static AssignmentReturnValue* numTargetFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getPlayerTargetAmount(tPlayer)); }
 static AssignmentReturnValue* p1NameFunction(DreamPlayer* tPlayer) { return nameFunction(tPlayer); }
@@ -1864,8 +1875,8 @@ static AssignmentReturnValue* p2LifeFunction(DreamPlayer* tPlayer) { return make
 static AssignmentReturnValue* p2NameFunction(DreamPlayer* tPlayer) { return makeStringAssignmentReturn(getPlayerName(getPlayerOtherPlayer(tPlayer))); }
 static AssignmentReturnValue* p2StateNoFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getPlayerState(getPlayerOtherPlayer(tPlayer))); }
 //static AssignmentReturnValue* p2StateTypeFunction(DreamPlayer* tPlayer) { return makeBooleanAssignmentReturn(0); }
-static AssignmentReturnValue* p3NameFunction(DreamPlayer* /*tPlayer*/) { return makeStringAssignmentReturn(""); }
-static AssignmentReturnValue* p4NameFunction(DreamPlayer* /*tPlayer*/) { return makeStringAssignmentReturn(""); }
+static AssignmentReturnValue* p3NameFunction(DreamPlayer* tPlayer) { const auto p = getCompagno(tPlayer); return makeStringAssignmentReturn(p ? getPlayerName(p) : ""); }
+static AssignmentReturnValue* p4NameFunction(DreamPlayer* tPlayer) { const auto p = getNemicoVicino(tPlayer, 1); return makeStringAssignmentReturn(p ? getPlayerName(p) : ""); }
 static AssignmentReturnValue* palNoFunction(DreamPlayer* tPlayer) { return makeNumberAssignmentReturn(getPlayerPaletteNumber(tPlayer)); }
 static AssignmentReturnValue* parentDistXFunction(DreamPlayer* tPlayer) { return makeFloatAssignmentReturn(getPlayerDistanceToParentX(tPlayer, getActiveStateMachineCoordinateP())); }
 static AssignmentReturnValue* parentDistYFunction(DreamPlayer* tPlayer) { return makeFloatAssignmentReturn(getPlayerDistanceToParentY(tPlayer, getActiveStateMachineCoordinateP())); }
@@ -2690,6 +2701,8 @@ static AssignmentReturnValue* numExplodArrayFunction(DreamMugenAssignment** tInd
 static AssignmentReturnValue* isHelperArrayFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic) { return evaluateIsHelperArrayAssignment(evaluateAssignmentDependency(tIndexAssignment, tPlayer, tIsStatic), tPlayer, tIsStatic); }
 static AssignmentReturnValue* helperFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic) { return evaluateTargetArrayAssignment(evaluateAssignmentDependency(tIndexAssignment, tPlayer, tIsStatic), "helper"); }
 static AssignmentReturnValue* enemyNearFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic) { return evaluateTargetArrayAssignment(evaluateAssignmentDependency(tIndexAssignment, tPlayer, tIsStatic), "enemynear"); }
+static AssignmentReturnValue* enemyIndexFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic) { return evaluateTargetArrayAssignment(evaluateAssignmentDependency(tIndexAssignment, tPlayer, tIsStatic), "enemy"); }
+static AssignmentReturnValue* partnerIndexFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic) { return evaluateTargetArrayAssignment(evaluateAssignmentDependency(tIndexAssignment, tPlayer, tIsStatic), "partner"); }
 static AssignmentReturnValue* playerIDFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic) { return evaluateTargetArrayAssignment(evaluateAssignmentDependency(tIndexAssignment, tPlayer, tIsStatic), "playerid"); }
 static AssignmentReturnValue* playerIDExistFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic) { return evaluatePlayerIDExistArrayAssignment(evaluateAssignmentDependency(tIndexAssignment, tPlayer, tIsStatic), tPlayer, tIsStatic); }
 static AssignmentReturnValue* numProjIDFunction(DreamMugenAssignment** tIndexAssignment, DreamPlayer* tPlayer, int* tIsStatic) { return evaluateNumberOfProjectilesWithIDArrayAssignment(evaluateAssignmentDependency(tIndexAssignment, tPlayer, tIsStatic), tPlayer, tIsStatic); }
@@ -2738,7 +2751,8 @@ static void setupArrayAssignments() {
 	gVariableHandler.mArrays["s"] = externalFileFunctionS;
 	gVariableHandler.mArrays["numtarget"] = numTargetArrayFunction;
 	gVariableHandler.mArrays["target"] = numTargetArrayFunction;
-	gVariableHandler.mArrays["enemy"] = numTargetArrayFunction;
+	gVariableHandler.mArrays["enemy"] = enemyIndexFunction;
+	gVariableHandler.mArrays["partner"] = partnerIndexFunction;
 	gVariableHandler.mArrays["numhelper"] = numHelperArrayFunction;
 	gVariableHandler.mArrays["numexplod"] = numExplodArrayFunction;
 	gVariableHandler.mArrays["ishelper"] = isHelperArrayFunction;

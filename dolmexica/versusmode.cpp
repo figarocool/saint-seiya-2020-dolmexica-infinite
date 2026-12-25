@@ -1,5 +1,7 @@
 #include "versusmode.h"
 
+#include "squadre.h"
+
 #include "characterselectscreen.h"
 #include "titlescreen.h"
 #include "fightscreen.h"
@@ -11,10 +13,13 @@
 #include "fightresultdisplay.h"
 
 
+static bool gVersusASquadre = false;
+
 static void fightFinishedCB();
 
 static void versusScreenFinishedCB() {
 	setGameModeVersus();
+	preparaCompagni();
 	startFightScreen(fightFinishedCB);
 }
 
@@ -25,8 +30,10 @@ static void characterSelectFinishedCB() {
 }
 
 static void fightFinishedCB() {
-	setCharacterSelectScreenModeName("Versus Mode");
+	azzeraSquadre();
+	setCharacterSelectScreenModeName(gVersusASquadre ? "Team Versus" : "Versus Mode");
 	setCharacterSelectTwoPlayers();
+	if (gVersusASquadre) setCharacterSelectSquadre(SCELTA_SQUADRE_VERSUS);
 	setCharacterSelectStageActive();
 	setCharacterSelectFinishedCB(characterSelectFinishedCB);
 	setNewScreen(getCharacterSelectScreen());
@@ -34,5 +41,12 @@ static void fightFinishedCB() {
 
 void startVersusMode()
 {
+	gVersusASquadre = false;
+	fightFinishedCB();
+}
+
+void startVersusSquadre()
+{
+	gVersusASquadre = true;
 	fightFinishedCB();
 }

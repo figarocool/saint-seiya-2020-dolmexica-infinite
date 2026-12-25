@@ -1,4 +1,5 @@
 #include "mugencommandhandler.h"
+#include "squadre.h"
 
 #include <assert.h>
 #include <algorithm>
@@ -59,15 +60,15 @@ static struct {
 	vector<RegisteredMugenCommand> mRegisteredCommands;
 	int mRegisteredCommandAmount;
 
-	uint32_t mHeldMask[2];
-	uint32_t mPreviousHeldMask[2];
-	uint32_t mOverrideMask[2];
+	uint32_t mHeldMask[POSTI_MASSIMI];
+	uint32_t mPreviousHeldMask[POSTI_MASSIMI];
+	uint32_t mOverrideMask[POSTI_MASSIMI];
 
 	int mOsuInputAllowedFlag[2];
-	int mControllerUsed[2];
+	int mControllerUsed[POSTI_MASSIMI]; // -1: nessuno
 } gMugenCommandHandler;
 
-#define MAXIMUM_REGISTERED_COMMAND_AMOUNT 2
+#define MAXIMUM_REGISTERED_COMMAND_AMOUNT POSTI_MASSIMI
 
 static void loadMugenCommandHandler(void* tData) {
 	(void)tData;
@@ -616,6 +617,7 @@ static void updateSingleInputMaskEntry(int i, uint32_t tMask, int tHoldValue) {
 static void updateInputMaskGeneral(int i, int tButtonPrecondition) {
 	gMugenCommandHandler.mPreviousHeldMask[i] = gMugenCommandHandler.mHeldMask[i];
 	gMugenCommandHandler.mHeldMask[i] = 0;
+	if (gMugenCommandHandler.mControllerUsed[i] < 0) return;
 
 	updateSingleInputMaskEntry(i, MASK_A, tButtonPrecondition && hasPressedASingle(gMugenCommandHandler.mControllerUsed[i]));
 	updateSingleInputMaskEntry(i, MASK_B, tButtonPrecondition && hasPressedBSingle(gMugenCommandHandler.mControllerUsed[i]));
@@ -645,8 +647,7 @@ static void updateInputMask(int i) {
 }
 
 static void updateInputMasks() {
-	int i;
-	for (i = 0; i < 2; i++) {
+	for (int i : getPostiInCampo()) {
 		updateInputMask(i);
 	}
 	updateFightDeterminismInputHook(gMugenCommandHandler.mHeldMask);
@@ -700,6 +701,12 @@ void setDreamButtonZActiveForPlayer(int tControllerIndex)
 void setDreamButtonStartActiveForPlayer(int tControllerIndex)
 {
 	gMugenCommandHandler.mOverrideMask[tControllerIndex] |= MASK_START;
+}
+
+int isPulsantePremutoDaLottatore(int tPosto)
+{
+	const auto comando = gMugenCommandHandler.mControllerUsed[tPosto];
+	return comando >= 0 && hasPressedAnyButtonFlankSingle(comando);
 }
 
 void setDreamCommandInputControllerUsed(int i, int tControllerIndex)

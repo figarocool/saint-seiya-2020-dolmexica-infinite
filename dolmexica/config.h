@@ -41,8 +41,8 @@ void setVolumeOpzione(TipoVolume tTipo, int tValore);
 // Opzioni delle squadre
 int getVantaggioSingolo(); // vita, in percentuale, di chi combatte da solo contro una coppia
 void setVantaggioSingolo(int tPercentuale);
-bool getSquadraPerdeAlKO();
-void setSquadraPerdeAlKO(bool tPerde);
+bool getCompagnoContinua();
+void setCompagnoContinua(bool tContinua);
 void setOpzioniSquadrePredefinite();
 // Opzioni e tasti scelti dal giocatore (opzioni.txt)
 bool salvaOpzioni();
@@ -72,6 +72,8 @@ int getArcadeAIRandomColor();
 int getArcadeAICheat();
 Vector3DI getArcadeAIRampStart();
 Vector3DI getArcadeAIRampEnd();
+Vector3DI getSquadreAIRampStart();
+Vector3DI getSquadreAIRampEnd();
 Vector3DI getSurvivalAIRampStart();
 Vector3DI getSurvivalAIRampEnd();
 int calculateAIRampDifficulty(int tCurrentFightZeroIndexed, const Vector3DI& tAIRampStart, const Vector3DI& tAIRampEnd);

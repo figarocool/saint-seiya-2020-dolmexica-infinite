@@ -44,11 +44,12 @@ namespace prism {
 		return fine;
 	}
 
-	bool premutoDaCopione(int tTasto) {
+	bool premutoDaCopione(int tTasto, int tGiocatore) {
 		static const char* nomi[] = { "a", "b", "x", "y", "l", "r", "sinistra", "destra", "su", "giu", "start" };
 		if (gCopione.mComandi.empty()) return false;
 		for (const auto& c : gCopione.mComandi) {
-			if (c.mNome != nomi[tTasto] || gCopione.mFotogramma < c.mFotogramma) continue;
+			const bool secondo = c.mNome[0] == '2'; // "2a", "2destra"... = tasti del secondo giocatore
+			if (secondo != (tGiocatore == 1) || c.mNome.compare(secondo ? 1 : 0, std::string::npos, nomi[tTasto]) || gCopione.mFotogramma < c.mFotogramma) continue;
 			const int durata = c.mValore.empty() ? 6 : atoi(c.mValore.c_str());
 			if (gCopione.mFotogramma < c.mFotogramma + durata) return true;
 		}

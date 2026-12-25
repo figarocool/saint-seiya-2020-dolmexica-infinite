@@ -1,4 +1,5 @@
 #include "gamelogic.h"
+#include "squadre.h"
 
 #include <algorithm>
 
@@ -69,7 +70,7 @@ static struct {
 	int mIsDisplayingWinPose;
 
 	int mTimeSinceKO;
-	int mTornatoLibero[2]; // dopo il KO il lottatore ha riavuto il controllo
+	int mTornatoLibero[POSTI_MASSIMI]; // dopo il KO il lottatore ha riavuto il controllo
 	int mTempoFineRound;
 
 	int mRoundNotOverFlag;
@@ -156,17 +157,15 @@ static void startRound() {
 	gGameLogicData.mRoundWinner = nullptr;
 	gGameLogicData.mRoundStateNumber = ROUND_STATE_FADE_IN;
 	gGameLogicData.mTimeSinceKO = 0;
-	gGameLogicData.mTornatoLibero[0] = gGameLogicData.mTornatoLibero[1] = 0;
+	for (auto& e : gGameLogicData.mTornatoLibero) e = 0;
 	gGameLogicData.mTempoFineRound = -1;
 	gGameLogicData.mIsDisplayingIntro = 0;
 	gGameLogicData.mIsDisplayingWinPose = 0;
-	setPlayerControl(getRootPlayer(0), 0);
-	setPlayerControl(getRootPlayer(1), 0);
-	if (hasLoadedPlayerSprites()) {
-		changePlayerState(getRootPlayer(0), 5900);
-		changePlayerState(getRootPlayer(1), 5900);
-		setPlayerStatemachineToUpdateAgain(getRootPlayer(0));
-		setPlayerStatemachineToUpdateAgain(getRootPlayer(1));
+	for (int i : getPostiInCampo()) {
+		setPlayerControl(getRootPlayer(i), 0);
+		if (!hasLoadedPlayerSprites()) continue;
+		changePlayerState(getRootPlayer(i), 5900);
+		setPlayerStatemachineToUpdateAgain(getRootPlayer(i));
 	}
 	allineaBarre();
 	startWait(&gGameLogicData.mIntroWait); // start.waittime conta gia' durante la dissolvenza
@@ -214,12 +213,11 @@ static void setRoundOver() {
 }
 
 static void setRoundWinner() {
-	if (getPlayerLife(getRootPlayer(0)) >= getPlayerLife(getRootPlayer(1))) {
-		gGameLogicData.mRoundWinner = getRootPlayer(0);
-	}
-	else {
-		gGameLogicData.mRoundWinner = getRootPlayer(1);
-	}
+	int lato;
+	if (isLatoSconfitto(0) != isLatoSconfitto(1)) lato = isLatoSconfitto(0) ? 1 : 0;
+	else lato = getVitaLato(0) >= getVitaLato(1) ? 0 : 1;
+	gGameLogicData.mRoundWinner = getRootPlayer(lato);
+	if (!isPlayerAlive(gGameLogicData.mRoundWinner) && isPostoInCampo(lato + 2)) gGameLogicData.mRoundWinner = getRootPlayer(lato + 2);
 
 	setWinIcon();
 	setRoundOver();
@@ -238,7 +236,7 @@ static void scrittaFinitaCB() {} // il seguito del round non dipende dalla durat
 
 static void timerFinishedCB() {
 	disableDreamTimer();
-	if (getPlayerLife(getRootPlayer(0)) == getPlayerLife(getRootPlayer(1))) {
+	if (getVitaLato(0) == getVitaLato(1)) {
 		setRoundOver();
 	}
 	else {
@@ -256,9 +254,10 @@ static void loadGameLogic(void* tData) {
 	setDreamTimeDisplayFinishedCB(timerFinishedCB);
 
 	gGameLogicData.mGameTime = 0;
-	gGameLogicData.mRoundNumber = gGameLogicData.mStartRound;
+	gGameLogicData.mRoundNumber = isRipresaTurni() ? getRoundRipresa() : gGameLogicData.mStartRound;
 	stopSlowdown();
 	stopAllWaits();
+	riprendiTurni();
 	startRound();
 }
 
@@ -270,13 +269,8 @@ static void updateIntro() {
 		return;
 	}
 	
-	int isAFinished = !isPlayerInIntro(getRootPlayer(0));
-	int isBFinished = !isPlayerInIntro(getRootPlayer(1));
-
-	if (isAFinished && isBFinished) {
-
-		introFinished();
-	}
+	for (int i : getPostiInCampo()) if (isPlayerInIntro(getRootPlayer(i))) return;
+	introFinished();
 }
 
 static void goToNextScreen(void* tCaller) {
@@ -296,6 +290,13 @@ static void continueAnimationFinishedCB() {
 
 static void resetGameLogic(void* tCaller) {
 	(void)tCaller;
+
+	// continua con una squadra a turni: si ricomincia dal primo di ogni squadra
+	if (getModoSquadra(0) == SQUADRA_TURNI || getModoSquadra(1) == SQUADRA_TURNI) {
+		iniziaLottaSquadre();
+		reloadFightScreen();
+		return;
+	}
 
 	gotoNextRound(NULL);
 	removeAllWinIcons();
@@ -332,15 +333,20 @@ static void vaiAlloStato(DreamPlayer* p, int tStato) {
 
 static void winPoseWaitFinished() {
 	if (isDreamRoundDraw()) {
-		for (int i = 0; i < 2; i++) {
+		for (int i : getPostiInCampo()) {
 			if (isPlayerAlive(getRootPlayer(i))) vaiAlloStato(getRootPlayer(i), 175);
 		}
 		return;
 	}
-	turnPlayerTowardsOtherPlayer(gGameLogicData.mRoundWinner);
-	vaiAlloStato(gGameLogicData.mRoundWinner, 180);
-	const auto perdente = getPlayerOtherPlayer(gGameLogicData.mRoundWinner);
-	if (isPlayerAlive(perdente)) vaiAlloStato(perdente, 170); // sconfitto a tempo scaduto
+	for (int i : getPostiInCampo()) {
+		const auto p = getRootPlayer(i);
+		if (!isPlayerAlive(p)) continue;
+		if (p->mRootID == gGameLogicData.mRoundWinner->mRootID) {
+			turnPlayerTowardsOtherPlayer(p);
+			vaiAlloStato(p, 180);
+		}
+		else vaiAlloStato(p, 170); // sconfitto a tempo scaduto
+	}
 }
 
 static void updateWinPoseWait() {
@@ -358,6 +364,10 @@ static void restoreSurvivalHealth() {
 	if (!isPlayerHuman(gGameLogicData.mRoundWinner)) return;
 
 	addPlayerLife(gGameLogicData.mRoundWinner, gGameLogicData.mRoundWinner, getPlayerLifeMax(gGameLogicData.mRoundWinner) / 2);
+}
+
+static void ricaricaTurnoCB(void*) {
+	reloadFightScreen();
 }
 
 static void nextRoundWaitFinished() {
@@ -386,7 +396,11 @@ static void nextRoundWaitFinished() {
 	}
 	else
 	{
-		addFadeOut(DURATA_DISSOLVENZA, gotoNextRound, NULL);
+		// in una squadra a turni entra il prossimo: la lotta si ricarica con lui
+		if (gGameLogicData.mRoundWinner && preparaProssimoTurno(gGameLogicData.mRoundWinner->mRootID ^ 1, gGameLogicData.mRoundNumber + 1)) {
+			addFadeOut(DURATA_DISSOLVENZA, ricaricaTurnoCB, NULL);
+		}
+		else addFadeOut(DURATA_DISSOLVENZA, gotoNextRound, NULL);
 	}
 }
 
@@ -404,7 +418,7 @@ static void gotoNextRoundWait() {
 static void startSlowdown() {
 	if (gGameLogicData.mSlowdown.mIsActive) return;
 	if (!getSlowTime()) return;
-	if (getPlayerNoKOSlowdownFlag(getRootPlayer(0)) || getPlayerNoKOSlowdownFlag(getRootPlayer(1))) return;
+	for (int i : getPostiInCampo()) if (getPlayerNoKOSlowdownFlag(getRootPlayer(i))) return;
 
 	gGameLogicData.mSlowdown.mNow = 0;
 	gGameLogicData.mSlowdown.mIsActive = 1;
@@ -463,8 +477,9 @@ static void updateScorciatoiaProve() {
 	if (!vinci && !perdi) return;
 	if (++tempo < atoi(vinci ? vinci : perdi)) return;
 	tempo = 0;
-	const auto chi = getRootPlayer(vinci ? 1 : 0);
-	setPlayerLife(chi, chi, 0);
+	for (int i : getPostiInCampo()) {
+		if (i % 2 == (vinci ? 1 : 0)) setPlayerLife(getRootPlayer(i), getRootPlayer(i), 0);
+	}
 }
 
 static void updateWinCondition() {
@@ -474,8 +489,8 @@ static void updateWinCondition() {
 	int i;
 	for (i = 0; i < 2; i++) {
 
-		if (!isPlayerAlive(getRootPlayer(i))) {
-			if (getGameMode() != GAME_MODE_OSU && !isPlayerAlive(getRootPlayer(i ^ 1))) {
+		if (isLatoSconfitto(i)) {
+			if (getGameMode() != GAME_MODE_OSU && isLatoSconfitto(i ^ 1)) {
 				startDKO();
 			}
 			else {
@@ -505,8 +520,7 @@ static void resetRoundData(void* /*tCaller*/) {
 	resetStageForRound();
 	resetDreamTimer();
 	stopKOAndWinAnimation();
-	changePlayerState(getRootPlayer(0), 0);
-	changePlayerState(getRootPlayer(1), 0);
+	for (int i : getPostiInCampo()) changePlayerState(getRootPlayer(i), 0);
 	startRound();
 }
 
@@ -538,10 +552,8 @@ static void updateExhibitMode() {
 
 static void skipIntroFinishedCB(void* tCaller) {
 	(void)tCaller;
-	changePlayerStateIfDifferent(getRootPlayer(0), 0);
-	changePlayerStateIfDifferent(getRootPlayer(1), 0);
-	setPlayerControl(getRootPlayer(0), 1);
-	setPlayerControl(getRootPlayer(1), 1);
+	for (int i : getPostiInCampo()) changePlayerStateIfDifferent(getRootPlayer(i), 0);
+	for (int i : getPostiInCampo()) setPlayerControl(getRootPlayer(i), 1);
 	startFight();
 }
 
@@ -553,10 +565,8 @@ static void skipIntroCB(void* tCaller) {
 		startPlayingOsuSong();
 	}
 	gGameLogicData.mIsDisplayingIntro = 0;
-	changePlayerState(getRootPlayer(0), 0);
-	changePlayerState(getRootPlayer(1), 0);
-	resetPlayerPosition(getRootPlayer(0));
-	resetPlayerPosition(getRootPlayer(1));
+	for (int i : getPostiInCampo()) changePlayerState(getRootPlayer(i), 0);
+	for (int i : getPostiInCampo()) resetPlayerPosition(getRootPlayer(i));
 	removeAllExplods();
 	addFadeIn(10, skipIntroFinishedCB, NULL);
 }
@@ -591,7 +601,7 @@ static void updateTimeSinceKO() {
 	}
 	// da over.waittime in poi si toglie il controllo a chi lo ha o lo riprende
 	if (tempo >= getOverWaitTime()) {
-		for (int i = 0; i < 2; i++) {
+		for (int i : getPostiInCampo()) {
 			if (!getPlayerControl(getRootPlayer(i))) continue;
 			gGameLogicData.mTornatoLibero[i] = 1;
 			setPlayerControl(getRootPlayer(i), 0);
@@ -600,13 +610,12 @@ static void updateTimeSinceKO() {
 	if (tempo < getOverWaitTime() || tempo <= getOverHitTime() || gGameLogicData.mRoundNotOverFlag) return;
 
 	static const auto ATTESA_MASSIMA = 900; // se il vincitore non torna mai libero anche l'originale smette di aspettare (sonda "morteM")
-	if (tempo < ATTESA_MASSIMA && !(isLottatoreAPosto(0) && isLottatoreAPosto(1))) return;
+	if (tempo < ATTESA_MASSIMA) for (int i : getPostiInCampo()) if (!isLottatoreAPosto(i)) return;
 
 	// roundstate 4: da qui contano win.time, over.wintime e over.time
 	gGameLogicData.mRoundStateNumber = ROUND_STATE_WIN_POSE;
 	gGameLogicData.mTempoFineRound = 0;
-	setPlayerControl(getRootPlayer(0), 0);
-	setPlayerControl(getRootPlayer(1), 0);
+	for (int i : getPostiInCampo()) setPlayerControl(getRootPlayer(i), 0);
 	if (isDreamRoundDraw()) playDreamDrawAnimation();
 	else playWinAnimation();
 	startWait(&gGameLogicData.mWinPoseWait);
@@ -731,12 +740,12 @@ int getDreamMatchWinnerIndex()
 }
 
 int isDreamRoundKO() {
-	return gGameLogicData.mRoundStateNumber >= ROUND_STATE_OVER && (getPlayerLife(getRootPlayer(0)) != getPlayerLife(getRootPlayer(1))) && (!isPlayerAlive(getRootPlayer(0)) || !isPlayerAlive(getRootPlayer(1)));
+	return gGameLogicData.mRoundStateNumber >= ROUND_STATE_OVER && (getVitaLato(0) != getVitaLato(1)) && (isLatoSconfitto(0) || isLatoSconfitto(1));
 }
 
 int isDreamRoundDraw()
 {
-	return gGameLogicData.mRoundStateNumber >= ROUND_STATE_OVER && (getPlayerLife(getRootPlayer(0)) == getPlayerLife(getRootPlayer(1)));
+	return gGameLogicData.mRoundStateNumber >= ROUND_STATE_OVER && (getVitaLato(0) == getVitaLato(1));
 }
 
 int getTempoFineRound()

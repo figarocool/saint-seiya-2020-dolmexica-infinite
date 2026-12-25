@@ -1,4 +1,5 @@
 #include "survivalmode.h"
+#include "squadre.h"
 
 #include <assert.h>
 
@@ -25,6 +26,8 @@ static struct {
 	int mRoundsToWin;
 
 	float mLifePercentage;
+	float mVitaCompagno;
+	int mComandi; // in cooperativa puo' restare in piedi solo il secondo giocatore
 } gSurvivalModeData;
 
 static void updateSurvivalResultMessage() {
@@ -58,21 +61,63 @@ static void updateSurvivalResultIsShowingWinPose() {
 static void updateSurvivalEnemy() {
 	MugenDefScript script;
 	loadMugenDefScript(&script, getDolmexicaAssetFolder() + "data/select.def");
-	setCharacterRandomAndReturnIfSuccessful(&script, 1);
+	ModoSquadra modo;
+	int quanti;
+	getSquadraAvversaria(&modo, &quanti);
+	std::vector<std::string> nemici;
+	for (int i = 0; i < quanti; i++) {
+		if (!setCharacterRandomAndReturnIfSuccessful(&script, 1)) break;
+		char percorso[1024];
+		getPlayerDefinitionPath(percorso, 1);
+		nemici.push_back(percorso);
+	}
+	impostaSquadra(1, modo, nemici);
+	unloadMugenDefScript(&script);
 }
 
+
+// Tra un incontro e l'altro chi e' stato sconfitto lascia la squadra.
+static void togliSconfitti() {
+	auto membri = getMembriSquadra(0);
+	const auto modo = getModoSquadra(0);
+	if (modo == SQUADRA_TURNI && getTurno(0) > 0) {
+		membri.erase(membri.begin(), membri.begin() + getTurno(0));
+		impostaSquadra(0, modo, membri);
+	}
+	else if (modo == SQUADRA_COPPIA && gSurvivalModeData.mVitaCompagno <= 0) {
+		impostaSquadra(0, SQUADRA_SINGOLA, { membri[0] });
+	}
+	else if (modo == SQUADRA_COPPIA && gSurvivalModeData.mLifePercentage <= 0) {
+		impostaSquadra(0, SQUADRA_SINGOLA, { membri[1] });
+		gSurvivalModeData.mLifePercentage = gSurvivalModeData.mVitaCompagno;
+		gSurvivalModeData.mComandi = isCooperativa() ? 1 : 0;
+	}
+}
+
+static void versusScreenFinishedCB();
 
 static void fightFinishedCB() {
 	gSurvivalModeData.mCurrentEnemy++;
 	if (gSurvivalModeData.mCurrentEnemy) {
 		gSurvivalModeData.mLifePercentage = getPlayerLifePercentage(getRootPlayer(0));
+		if (isPostoInCampo(2)) gSurvivalModeData.mVitaCompagno = getPlayerLifePercentage(getRootPlayer(2));
+		togliSconfitti();
 	}
 
 	updateSurvivalEnemy();
 	updateSurvivalResultMessage();
 	updateSurvivalResultIsShowingWinPose();
+	setVersusScreenNoMatchNumber();
+	setVersusScreenFinishedCB(versusScreenFinishedCB);
+	setNewScreen(getVersusScreen());
+}
+
+static void versusScreenFinishedCB() {
 	setGameModeSurvival(gSurvivalModeData.mLifePercentage, gSurvivalModeData.mCurrentEnemy+1);
 	setPlayerArtificial(1, calculateAIRampDifficulty(gSurvivalModeData.mCurrentEnemy, getSurvivalAIRampStart(), getSurvivalAIRampEnd()));
+	if (gSurvivalModeData.mComandi) setPlayerHuman(0, gSurvivalModeData.mComandi);
+	preparaCompagni();
+	if (isPostoInCampo(2)) setPlayerStartLifePercentage(2, gSurvivalModeData.mVitaCompagno);
 	startFightScreen(fightFinishedCB);
 }
 
@@ -108,19 +153,27 @@ static void loadSurvivalModeHeaderFromScript() {
 	unloadMugenDefScript(&script);
 }
 
-void startSurvivalMode()
+static void iniziaSopravvivenza(bool tCooperativa)
 {
+	azzeraSquadre();
+	impostaCooperativa(tCooperativa);
+	gSurvivalModeData.mComandi = 0;
+	gSurvivalModeData.mVitaCompagno = 1;
 	gSurvivalModeData.mCurrentEnemy = -1;
 	gSurvivalModeData.mLifePercentage = 1;
 	setPlayerStartLifePercentage(0, 1);
 
 	loadSurvivalModeHeaderFromScript();
-	setCharacterSelectScreenModeName("Survival");
+	setCharacterSelectScreenModeName(tCooperativa ? "Survival Cooperative" : "Survival");
 	setCharacterSelectOnePlayer();
+	setCharacterSelectSquadre(tCooperativa ? SCELTA_SQUADRE_SOPRAVVIVENZA_COOP : SCELTA_SQUADRE_SOPRAVVIVENZA);
 	setCharacterSelectStageActive();
 	setCharacterSelectFinishedCB(fightFinishedCB);
 	setNewScreen(getCharacterSelectScreen());
 }
+
+void startSurvivalMode() { iniziaSopravvivenza(false); }
+void startSurvivalCooperativa() { iniziaSopravvivenza(true); }
 
 int getSurvivalModeMatchNumber()
 {
