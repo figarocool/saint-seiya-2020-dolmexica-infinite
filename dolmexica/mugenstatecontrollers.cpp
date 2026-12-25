@@ -1573,7 +1573,7 @@ static void parseHelperController(DreamMugenStateController* tController, MugenD
 	HelperController* e = (HelperController*)allocMemoryOnMemoryStackOrMemory(sizeof(HelperController));
 
 	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("helpertype", tGroup, &e->mType, "normal");
-	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("name", tGroup, &e->mType, "normal");
+	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("name", tGroup, &e->mName); // il nome non deve coprire il tipo
 	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("id", tGroup, &e->mID);
 	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("pos", tGroup, &e->mPosition);
 	fetchAssignmentFromGroupAndReturnWhetherItExistsDefaultString("postype", tGroup, &e->mPositionType, "p1");
@@ -1603,7 +1603,7 @@ static void unloadHelperController(DreamMugenStateController* tController) {
 	HelperController* e = (HelperController*)tController->mData;
 
 	destroyDreamMugenAssignment(e->mType);
-	freeMemory(&e->mName);
+	destroyDreamMugenAssignment(e->mName);
 	destroyDreamMugenAssignment(e->mID);
 	destroyDreamMugenAssignment(e->mPosition);
 	destroyDreamMugenAssignment(e->mPositionType);
@@ -3102,14 +3102,15 @@ static void handleHitDefinitionSingleAnimationType(DreamMugenAssignment** tAssig
 	string flag;
 	evaluateDreamAssignmentAndReturnAsString(flag, tAssignment, tPlayer);
 
-	if ("light" == flag) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_LIGHT);
-	else if (("medium" == flag) || ("med" == flag)) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_MEDIUM);
-	else if ("hard" == flag) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_HARD);
-	else if ("heavy" == flag) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_HEAVY);
-	else if ("back" == flag) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_BACK);
-	else if ("up" == flag) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_UP);
-	else if ("diagup" == flag) tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_DIAGONAL_UP);
-	else {
+	// Come MUGEN: conta solo la prima lettera, quindi "heavy", "high" e "head" valgono "hard".
+	switch (flag.empty() ? ' ' : flag[0]) {
+	case 'l': tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_LIGHT); break;
+	case 'm': tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_MEDIUM); break;
+	case 'h': tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_HARD); break;
+	case 'b': tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_BACK); break;
+	case 'u': tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_UP); break;
+	case 'd': tFunc(tHelper, MUGEN_HIT_ANIMATION_TYPE_DIAGONAL_UP); break;
+	default:
 		logWarningFormat("Unable to parse hitdef animation type %s. Setting to default", flag);
 		tFunc(tHelper, tDefault);
 	}
@@ -3812,6 +3813,7 @@ static DreamMugenStateMoveType handleStateMoveTypeAssignment(DreamMugenAssignmen
 	evaluateDreamAssignmentAndReturnAsString(text, tAssignment, tPlayer);
 	if ("a" == text) ret = MUGEN_STATE_MOVE_TYPE_ATTACK;
 	else if ("i" == text) ret = MUGEN_STATE_MOVE_TYPE_IDLE;
+	else if ("h" == text) ret = MUGEN_STATE_MOVE_TYPE_BEING_HIT;
 	else {
 		logWarning("Unrecognized state move type");
 		logWarningString(text);
@@ -3842,17 +3844,18 @@ static int handleStateTypeSet(DreamMugenStateController* tController, DreamPlaye
 	return 0;
 }
 
+// Come MUGEN: x e y sono interruttori. Se non sono zero, il personaggio prende la velocita' del colpo ricevuto.
 static int handleHitVelocitySetting(DreamMugenStateController* tController, DreamPlayer* tPlayer) {
 	Set2DPhysicsController* e = (Set2DPhysicsController*)tController->mData;
 
 	if (e->mIsSettingX) {
 		float x = evaluateDreamAssignmentAndReturnAsFloat(&e->x, tPlayer);
-		setActiveHitDataVelocityX(tPlayer, x, getActiveStateMachineCoordinateP());
+		if (x != 0) setPlayerVelocityX(tPlayer, getActiveHitDataVelocityX(tPlayer), getPlayerCoordinateP(tPlayer));
 	}
 
 	if (e->mIsSettingY) {
 		float y = evaluateDreamAssignmentAndReturnAsFloat(&e->y, tPlayer);
-		setActiveHitDataVelocityY(tPlayer, y, getActiveStateMachineCoordinateP());
+		if (y != 0) setPlayerVelocityY(tPlayer, getActiveHitDataVelocityY(tPlayer), getPlayerCoordinateP(tPlayer));
 	}
 
 	return 0;

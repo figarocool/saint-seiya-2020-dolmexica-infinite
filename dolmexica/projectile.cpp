@@ -72,6 +72,8 @@ static void projectileRemoveAnimationFinishedCB(void* tCaller) {
 }
 
 static int changeProjectileAnimation(Projectile* e, int tAnimationNumber, int tShouldBeRemoved = 1) {
+	// Senza animazione d'impatto il proiettile che puo' colpire ancora resta com'e' (Scudo di Atena: 25 colpi).
+	if (tAnimationNumber < 0 && !tShouldBeRemoved) return 0;
 	if (getPlayerAnimationNumber(e->mPlayer) != tAnimationNumber) {
 		changePlayerAnimation(e->mPlayer, tAnimationNumber);
 	}
@@ -196,7 +198,7 @@ void handleProjectileHit(DreamPlayer* tProjectile, int tWasGuarded, int tWasCanc
 {
 	assert(int_map_contains(&gProjectileData.mProjectileList, tProjectile->mProjectileDataID));
 	Projectile* e = (Projectile*)int_map_get(&gProjectileData.mProjectileList, tProjectile->mProjectileDataID);
-	e->mMissHitNow = 0;
+	e->mMissHitNow = 1; // il colpo stesso conta: con projmisstime 4 si colpisce ogni 4 fotogrammi
 
 	DreamPlayer* owner = tProjectile->mParent;
 	owner->mHasLastContactProjectile = 1;

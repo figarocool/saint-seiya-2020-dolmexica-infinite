@@ -1,4 +1,5 @@
 #include "fightui.h"
+#include "pausecontrollers.h"
 
 #include <assert.h>
 #include <algorithm>
@@ -2018,6 +2019,7 @@ static void updateTimeDisplay() {
 	if (!gFightUIData.mTime.mIsActive) return;
 	if (gFightUIData.mTime.mIsInfinite) return;
 	if (gFightUIData.mTime.mIsFinished) return;
+	if (isDreamAnyPauseActive()) return; // le pause delle mosse speciali fermano anche il cronometro
 	if (gFightUIData.mTime.mTimerFreezeFlag) {
 		gFightUIData.mTime.mTimerFreezeFlag = 0;
 		return;

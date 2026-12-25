@@ -631,9 +631,7 @@ static void updateCameraMovement() {
 	const auto altezza = larghezza * sz.y / sz.x;
 
 	float minX = INF, maxX = -INF, minY = INF, maxY = -INF;
-	for (int i : getPostiInCampo()) {
-		if (c.mSoloPrimo && i) continue;
-		const auto p = getRootPlayer(i);
+	const auto inquadra = [&](DreamPlayer* p) {
 		if (p->mIsCameraFollowing.x) {
 			const auto x = getPlayerPositionX(p, int(larghezza)) - larghezza / 2;
 			minX = std::min(minX, x);
@@ -644,7 +642,13 @@ static void updateCameraMovement() {
 			minY = std::min(minY, y);
 			maxY = std::max(maxY, y);
 		}
+	};
+	for (int i : getPostiInCampo()) {
+		if (c.mSoloPrimo && i) continue;
+		inquadra(getRootPlayer(i));
 	}
+	// anche gli aiutanti di tipo "player" restano nell'inquadratura (l'armatura del Sagittario che scende dal cielo)
+	if (!c.mSoloPrimo) for (auto aiutante : getAiutantiInquadrati()) inquadra(aiutante);
 	const auto haX = minX <= maxX;
 	const auto haY = minY <= maxY;
 

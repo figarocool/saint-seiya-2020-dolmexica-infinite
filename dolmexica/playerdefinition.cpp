@@ -1441,6 +1441,21 @@ static void updatePlayerDrawOffset(DreamPlayer* tPlayer) {
 	setMugenAnimationPosition(tPlayer->mAnimationElement, newPos.xyz(pos.z));
 }
 
+static void aggiungiAiutantiInquadrati(void* tCaller, void* tData) {
+	auto& elenco = *(std::vector<DreamPlayer*>*)tCaller;
+	const auto p = (DreamPlayer*)tData;
+	if (p->mIsDestroyed) return;
+	if (p->mIsBoundToScreenForever && p->mIsBoundToScreenForTick) elenco.push_back(p);
+	list_map(&p->mHelpers, aggiungiAiutantiInquadrati, tCaller);
+}
+
+const std::vector<DreamPlayer*>& getAiutantiInquadrati() {
+	static std::vector<DreamPlayer*> elenco;
+	elenco.clear();
+	for (int i : getPostiInCampo()) list_map(&gPlayerDefinition.mPlayers[i].mHelpers, aggiungiAiutantiInquadrati, &elenco);
+	return elenco;
+}
+
 static void updateCameraFollowingFlags(DreamPlayer* p) {
 	p->mIsCameraFollowing.x = p->mIsCameraFollowing.y = 1;
 }
@@ -5142,7 +5157,7 @@ int getPlayerRoundsExisted(DreamPlayer* p)
 
 int getPlayerPaletteNumber(DreamPlayer* p)
 {
-	return p->mPreferredPalette;
+	return gTavolozzaUsata[p->mPosto]; // quella davvero caricata: alcuni personaggi cambiano mosse col colore
 }
 
 void setPlayerScreenBoundForTick(DreamPlayer* p, int tIsBoundToScreen, int tIsCameraFollowingX, int tIsCameraFollowingY)
