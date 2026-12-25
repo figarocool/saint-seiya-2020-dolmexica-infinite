@@ -2132,6 +2132,8 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	setPlayerMoveContactCounterActive(tOtherPlayer);
 
 	if (!isPlayerProjectile(p)) {
+		// Passato over.hittime dal K.O. i colpi vanno ancora a segno e si contano, ma non tolgono piu' vita e non danno energia (misurato sul raggio di Crystal: 29 colpi).
+		if (getDreamTimeSinceKO() > getOverHitTime()) damage = powerUp1 = powerUp2 = 0;
 		addPlayerDamage(getPlayerRoot(p), tOtherPlayer, damage);
 		if (isAbbattutoInParata) p->mCheeseWinFlag = 1;
 	}
@@ -2456,7 +2458,6 @@ void playerHitCB(void* tData, void* tHitData, int /*tOtherCollisionList*/)
 	if (!checkActiveHitDefAttributeSlots(p, otherPlayer)) return;
 	if (isIgnoredBecauseOfHitOverride(p, otherPlayer)) return;
 	if (isIgnoredBecauseOfJuggle(p, otherPlayer, receivedHitData)) return;
-	if (getDreamTimeSinceKO() > getOverHitTime()) return;
 	
 	PlayerHitData copyHitData = *receivedHitData;
 	setReceivedHitDataInactive(tHitData);
