@@ -1137,6 +1137,7 @@ static int sanityCheck() {
 }
 
 static void loadCharacterSelectScreen() {
+	azzeraTavolozzeScelte();
 	setupDreamGlobalAssignmentEvaluator();
 
 	std::string folder;
@@ -1664,12 +1665,25 @@ static void checkSetSecondPlayerInactive(int i) {
 }
 
 // Scelto un personaggio della squadra: vero se ne mancano altri.
+// Tasto di conferma -> tavolozza, come in MUGEN (a b c x y z = 1-6). Il tasto B torna indietro
+// (sulla console non c'e' Esc), quindi il secondo colore si prende con Start.
+static int getTavolozzaConfermata(int tComandi) {
+	if (hasPressedAFlankSingle(tComandi)) return 1;
+	if (hasPressedStartFlankSingle(tComandi)) return 2;
+	if (hasPressedRFlankSingle(tComandi)) return 3;
+	if (hasPressedXFlankSingle(tComandi)) return 4;
+	if (hasPressedYFlankSingle(tComandi)) return 5;
+	if (hasPressedLFlankSingle(tComandi)) return 6;
+	return 0;
+}
+
 static bool aggiungiMembroSquadra(int i, SelectCharacter* tPersonaggio) {
 	auto& s = gCharacterSelectScreenData.mSquadre[i];
 	auto& selettore = gCharacterSelectScreenData.mSelectors[i];
 	char percorso[1024];
 	getCharacterSelectNamePath(tPersonaggio->mCharacterName, percorso);
 	s.mMembri.push_back(percorso);
+	setTavolozzaScelta(i, percorso, getTavolozzaConfermata(selettore.mOwner));
 	if (int(s.mMembri.size()) < getMembriVoluti(i)) {
 		// il nome scelto resta al suo posto e quello che si muove scende di una riga
 		const auto player = &gCharacterSelectScreenData.mHeader.mPlayers[i];
@@ -1732,6 +1746,7 @@ static void setCharacterSelectionFinished(int i) {
 		char path[1024];
 		getCharacterSelectNamePath(character->mCharacterName, path);
 		setPlayerDefinitionPath(i, path);
+		setTavolozzaScelta(i, path, getTavolozzaConfermata(gCharacterSelectScreenData.mSelectors[i].mOwner));
 	}
 	else {
 		setStoryModeStoryPath(character->mCharacterName);
@@ -1797,7 +1812,7 @@ static void updateSingleSelectionConfirmation(int i) {
 	if (gCharacterSelectScreenData.mSelectScreenType == CHARACTER_SELECT_SCREEN_TYPE_CREDITS) return;
 	if (gCharacterSelectScreenData.mSelectScreenType == CHARACTER_SELECT_SCREEN_TYPE_ONE_PLAYER_SELECTS_EVERYTHING && i == 0 && gCharacterSelectScreenData.mSelectors[1].mIsActive) return;
 
-	if (hasPressedAFlankSingle(gCharacterSelectScreenData.mSelectors[i].mOwner) || hasPressedStartFlankSingle(gCharacterSelectScreenData.mSelectors[i].mOwner)) {
+	if (getTavolozzaConfermata(gCharacterSelectScreenData.mSelectors[i].mOwner)) {
 		setSelectionFinished(i);
 		if (gCharacterSelectScreenData.mSelectScreenType == CHARACTER_SELECT_SCREEN_TYPE_ONE_PLAYER_SELECTS_EVERYTHING) {
 			gCharacterSelectScreenData.mCanSelectThisFrame = 0;

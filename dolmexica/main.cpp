@@ -81,7 +81,8 @@ bool avviaLottaDiretta() {
 	setDreamStageMugenDefinition((base + "stages/" + testo.substr(b + 1)).c_str(), "");
 	setPlayerPreferredPalette(0, 1);
 	setPlayerPreferredPalette(1, 1);
-	setGameModeWatch();
+	if (getenv("CDZ_FERMI")) setGameModeVersus(); // nessuno guidato dal computer: per confrontare i livelli
+	else setGameModeWatch();
 	startFightScreen(fineLottaDiretta, fineLottaDiretta);
 	return true;
 }

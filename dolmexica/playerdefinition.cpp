@@ -151,6 +151,46 @@ static int parsePlayerPreferredPalette(int tPalette, MugenDefScript* tScript) {
 	}
 }
 
+// Come in MUGEN, il tasto con cui si conferma il personaggio decide i suoi colori.
+static std::map<std::string, int> gTavolozzeScelte[2];
+static int gTavolozzaUsata[POSTI_MASSIMI];
+
+void azzeraTavolozzeScelte() {
+	for (auto& t : gTavolozzeScelte) t.clear();
+}
+
+void setTavolozzaScelta(int tLato, const char* tPercorso, int tTavolozza) {
+	gTavolozzeScelte[tLato][tPercorso] = tTavolozza;
+}
+
+static bool esisteTavolozza(MugenDefScript* tScript, const char* tCartella, int tTavolozza) {
+	const auto file = getSTLMugenDefStringOrDefault(tScript, "files", ("pal" + std::to_string(tTavolozza)).c_str(), "");
+	return !file.empty() && isFile((std::string(tCartella) + file).c_str());
+}
+
+// Vero se un altro in campo e' lo stesso personaggio con gli stessi colori.
+static bool isTavolozzaOccupata(const char* tPercorso, int tPosto, int tTavolozza) {
+	for (int altro = 0; altro < tPosto; altro++) {
+		if (!isPostoInCampo(altro) || gTavolozzaUsata[altro] != tTavolozza) continue;
+		if (!strcmp(gPlayerDefinition.mPlayerHeader[altro].mFiles.mDefinitionPath, tPercorso)) return true;
+	}
+	return false;
+}
+
+static int getTavolozzaDaUsare(const char* tPercorso, const char* tCartella, DreamPlayer* tPlayer, MugenDefScript* tScript) {
+	const auto posto = tPlayer->mPosto;
+	const auto& scelte = gTavolozzeScelte[posto % 2];
+	const auto scelta = scelte.find(tPercorso);
+	auto tavolozza = scelta != scelte.end() ? scelta->second : parsePlayerPreferredPalette(tPlayer->mPreferredPalette, tScript);
+	if (scelta != scelte.end() && !esisteTavolozza(tScript, tCartella, tavolozza)) tavolozza = 1;
+	for (int k = 1; k < 12 && isTavolozzaOccupata(tPercorso, posto, tavolozza); k++) {
+		const auto altra = (tavolozza - 1 + k) % 12 + 1;
+		if (esisteTavolozza(tScript, tCartella, altra) && !isTavolozzaOccupata(tPercorso, posto, altra)) tavolozza = altra;
+	}
+	gTavolozzaUsata[posto] = tavolozza;
+	return tavolozza;
+}
+
 static void loadPlayerFiles(char* tPath, DreamPlayer* tPlayer, MugenDefScript* tScript) {
 	char file[200];
 	char path[1024];
@@ -210,7 +250,7 @@ static void loadPlayerFiles(char* tPath, DreamPlayer* tPlayer, MugenDefScript* t
 	logMemoryState();
 
 	char palettePath[1024];
-	const auto preferredPalette = parsePlayerPreferredPalette(tPlayer->mPreferredPalette, tScript);
+	const auto preferredPalette = getTavolozzaDaUsare(tPath, path, tPlayer, tScript);
 	sprintf(name, "pal%d", preferredPalette);
 	getMugenDefStringOrDefault(file, tScript, "files", name, "");
 	int hasPalettePath = strcmp("", file);

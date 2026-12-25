@@ -1042,6 +1042,7 @@ static int isVectorTarget(char* tText) {
 	else if (doDreamAssignmentStringsBeginsWithPattern("root", text)) ret = 1;
 	else if (doDreamAssignmentStringsBeginsWithPattern("playerid", text)) ret = 1;
 	else if (doDreamAssignmentStringsBeginsWithPattern("parent", text)) ret = 1;
+	else if (doDreamAssignmentStringsBeginsWithPattern("partner", text)) ret = 1;
 	else ret = 0;
 
 	freeMemory(text);
