@@ -3312,3 +3312,29 @@ if __name__=='__main__':
                 b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>111') for n in range(10))
                 b=b.encode()
             open(D70+f'/{nome}.{e}','wb').write(b)
+# Settantesima sonda, "dopomorte0..9": colpo mortale al tempo 11 e altri colpi, quando P2 e' ancora in piedi. Che animazione, che caduta e che spinta ha?
+# 0 mortale fermo, secondo colpo (animtype light, spinta 0,0) dopo 10 e terzo (medium, 0,-5) dopo altri 10; 1 come 0 ma il mortale spinge -3,0; 2 come 0, pausetime 0,3 (P2 parte prima)
+# 3 come 0 ma tutti "ground.type=low"; 4 come 0 ma senza colpo mortale (confronto); 5 secondo colpo hard; 6 secondo con forcenofall; 7 mortale con fall=1; 8 come 0 con pausetime 0,20 e secondo dopo 30; 9 mortale con spinta 0,-2
+# 10 nessun mortale, il primo ha fall=1 e gli altri no; 11 come 10 ma il secondo ha forcenofall
+# Righe: animazione di P2 (meno 5000) ai tempi 15, 25, 35, 50; gethitvar(fall)*40+stato/5030 al 15 e al 25; 160+10*gethitvar(yvel) al 15, 25, 35; 160+y di P2 al 50
+if __name__=='__main__':
+    for k in range(12):
+        nome=f'dopomorte{k}'; D71=sys.argv[1]+'/'+nome; os.makedirs(D71,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                b+='[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-60,-20)\ny=0\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                pausa=3 if k==2 else 20; tipo='low' if k==3 else 'high'; b+=capo40(7010)
+                secondo=41 if k==8 else 21
+                for t,danno,at,vel,altro in ((11,1 if k in (4,10,11) else 5000,'light','-3,0' if k==1 else '0,-2' if k==9 else '0,0','fall=1\n' if k in (7,10,11) else ''),(secondo,1,'hard' if k==5 else 'light','0,0','forcenofall=1\n' if k in (6,11) else ''),(secondo+10,1,'medium','0,-5','')):
+                    b+=f'[State 7010, colpo]\ntype=HitDef\ntrigger1=time={t}\nattr=S,HA\nhitflag=MAFD\ndamage={danno}\nanimtype={at}\nground.type={tipo}\npausetime=0,{pausa}\nground.hittime=9\nground.slidetime=9\nground.velocity={vel}\nair.velocity=0,-5\n{altro}'
+                for n,t in enumerate((15,25,35,50)): b+=f'[State 7010, a{n}]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=(enemynear,anim)-5000\n'
+                for n,t in ((4,15),(5,25)): b+=f'[State 7010, a{n}]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=(enemynear,gethitvar(fall))*40+ifelse((enemynear,stateno)>=5030,80,0)\n'
+                for n,t in ((6,15),(7,25),(8,35)): b+=f'[State 7010, a{n}]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=floor(10*(enemynear,gethitvar(yvel))+.5)\n'
+                b+='[State 7010, a9]\ntype=VarSet\ntrigger1=time=50\nv=19\nvalue=floor((enemynear,pos y)+.5)\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>51') for n in range(10))
+                b=b.encode()
+            open(D71+f'/{nome}.{e}','wb').write(b)

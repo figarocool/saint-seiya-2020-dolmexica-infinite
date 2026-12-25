@@ -2104,6 +2104,13 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	if (isGiaInCaduta && !isPlayerGuarding(p)) p->mIsFalling = 1;
 	p->mIsFalling = p->mIsFalling && !getActiveHitDataForceNoFall(p);
 
+	// Il colpo che toglie l'ultima vita, e ogni altro dopo, fa sempre cadere: animazione di caduta compresa, anche con forcenofall (sonda "dopomorte").
+	auto dannoPreso = isAbbattutoInParata ? dannoParato : (int)(getActiveHitDataDamage(p) * getPlayerAttackMultiplier(tOtherPlayer) * getInvertedPlayerDefenseMultiplier(p));
+	if (!isAbbattutoInParata && !getActiveHitDataKill(p)) dannoPreso = limitaDannoNonMortale(p, dannoPreso);
+	const auto isMortale = isPlayer(p) && !gPlayerDefinition.mIsInTrainingMode && !isPlayerGuarding(p) && dannoPreso >= getPlayerLife(p);
+	if (isMortale) p->mIsFalling = 1;
+	if (!isPlayerGuarding(p)) setActiveHitDataFall(p, p->mIsFalling); // GetHitVar(fall) dice se si sta davvero cadendo
+
 	if (!isPlayerGuarding(p)) scegliTipoAnimazioneColpo(p, p->mIsFalling, getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR);
 	if (!isPlayerGuarding(p)) {
 		setPlayerHitPosition(p, tOtherPlayer);
@@ -2124,16 +2131,14 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 		hitShakeDuration = getActiveHitDataPlayer2GuardPauseTime(p);
 	}
 	else {
-		damage = (int)(getActiveHitDataDamage(p) * getPlayerAttackMultiplier(tOtherPlayer) * getInvertedPlayerDefenseMultiplier(p));
-		if (isAbbattutoInParata) damage = dannoParato;
-		else if (!getActiveHitDataKill(p)) damage = limitaDannoNonMortale(p, damage);
+		damage = dannoPreso;
 		powerUp1 = getActiveHitDataPlayer2PowerAdded(p);
 		powerUp2 = getActiveHitDataPlayer1PowerAdded(p);
 		hitPauseDuration = getActiveHitDataPlayer1PauseTime(p);
 		hitShakeDuration = getActiveHitDataPlayer2PauseTime(p);
 	}
 
-	if (isPlayer(p) && p->mIsAlive && !gPlayerDefinition.mIsInTrainingMode && !isPlayerGuarding(p) && damage >= getPlayerLife(p)) {
+	if (isMortale) {
 		aggiungiSpintaMortale(p, getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR);
 	}
 
