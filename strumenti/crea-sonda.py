@@ -6,9 +6,9 @@ def pcx(w,h,c):
     if w%2: r+=bytes([0xC1,0])
     bpl=w+(w%2)
     t=struct.pack('<BBBBHHHHHH',10,5,1,8,0,0,w-1,h-1,w,h)+bytes(48)+struct.pack('<BBHH',0,1,bpl,1)+bytes(58)
-    pal=bytearray(768); pal[3:6]=bytes([255,0,255]); pal[6:9]=bytes([0,255,0]); pal[9:12]=bytes([200,100,50]); pal[12:15]=bytes([60,90,120])
+    pal=bytearray(768); pal[3:6]=bytes([255,0,255]); pal[6:9]=bytes([0,255,0]); pal[9:12]=bytes([200,100,50]); pal[12:15]=bytes([60,90,120]); pal[15:18]=bytes([255,0,0])
     return t+r*h+b'\x0c'+bytes(pal)
-S=[(0,0,20,60,2,10,60),(1,0,4,4,1,2,2),(2,0,14,14,3,0,0),(2,1,22,22,4,4,4),(9000,0,25,25,2,0,0),(9000,1,120,140,2,0,0)]
+S=[(0,0,20,60,2,10,60),(1,0,4,4,1,2,2),(2,0,14,14,3,0,0),(2,1,22,22,4,4,4),(2,2,4,4,5,1,2),(9000,0,25,25,2,0,0),(9000,1,120,140,2,0,0)]
 b=bytearray(b'ElecbyteSpr\0'+bytes([0,1,0,1])+struct.pack('<III',4,len(S),512)+struct.pack('<IB',32,0)); b+=bytes(512-len(b))
 for g,i,w,h,c,x,y in S:
     p=pcx(w,h,c); b+=struct.pack('<IIhhHHHB',len(b)+32+len(p),len(p),x,y,g,i,0,0)+bytes(13)+p
@@ -1362,3 +1362,72 @@ trigger1=teamside=2 && stateno!=7000 && enemynear,stateno=7000 && enemynear,time
 value=7000
 '''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
     open(D23+'/scossa.cns','w').write(c)
+# Ventitreesima sonda, "lampo": colore di un quadrato (200,100,50) fotogramma per fotogramma sotto PalFX. Va filmata.
+# Un quadratino magenta segna il primo fotogramma di ogni prova; ogni prova dura 80 fotogrammi.
+LAMPO=['time=60\nsinadd=50,50,50,20','time=60\nsinadd=50,50,50,-20','time=60\ncolor=0','time=60\ncolor=128','time=60\nadd=50,50,50\nmul=128,128,128','time=60\ninvertall=1\nadd=30,30,30\nmul=128,256,256',
+ 'time=60\ninvertall=1\ncolor=0','time=60\nsinadd=50,50,50,0','time=60\nsinadd=50,50,50,10\ncolor=1\nmul=195,225,256\nadd=82,31,184']
+if __name__=='__main__':
+    D24=sys.argv[1]+'/lampo'; os.makedirs(D24,exist_ok=True)
+    for e in ['sff','snd','cmd']: shutil.copy(D+f'/sonda.{e}',D24+f'/lampo.{e}')
+    # il lottatore stesso e' il quadrato
+    a=open(D+'/sonda.air').read().replace('\n0,0,0,0,-1\n','\n2,0,0,0,-1\n')
+    open(D24+'/lampo.air','w').write(a+'\n[Begin Action 7003]\n2,2,0,0,-1\n')
+    open(D24+'/lampo.def','w').write(open(D+'/sonda.def').read().replace('sonda','lampo'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=time<20
+x=ifelse(teamside=1,-40,40)
+y=-40
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=60
+value=7010
+'''
+    for k,p in enumerate(LAMPO):
+        c+=f'''[Statedef {7010+k}]
+type=S
+movetype=I
+physics=N
+anim=0
+ctrl=0
+velset=0,0
+[State {7010+k}, lampo]
+type=PalFX
+trigger1=time=0
+{p}
+[State {7010+k}, segno]
+type=Explod
+trigger1=time=0
+anim=7001
+space=screen
+postype=left
+pos={40+20*k},40
+bindtime=1
+removetime=40
+sprpriority=5
+ontop=1
+ownpal=1
+[State {7010+k}, segno che eredita]
+type=Explod
+trigger1=time=0
+anim=7003
+space=screen
+postype=left
+pos={40+20*k},60
+bindtime=1
+removetime=40
+sprpriority=5
+ontop=1
+[State {7010+k}, fine]
+type=ChangeState
+trigger1=time=79
+value={7010+k+1 if k+1<len(LAMPO) else 7000}
+'''
+    open(D24+'/lampo.cns','w').write(c)

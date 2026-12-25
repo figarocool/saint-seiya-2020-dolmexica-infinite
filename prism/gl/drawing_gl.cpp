@@ -73,6 +73,8 @@ namespace prism {
 
 	static const int MASSIMO_FIGURE_GRUPPO = 1024;
 
+	// Il grigio di PalFX color=0 pesa rosso 0,30, verde 0,45, blu 0,25: misurato su MUGEN 1.1 (sonda "lampo").
+
 #ifdef VITA
 	static const char* VERTICI =
 		"void main(float2 Posizione, float2 UV, float4 Colore, float4 Aggiunta, float4 Opzioni,\n"
@@ -85,7 +87,7 @@ namespace prism {
 		"	uniform sampler2D Immagine, uniform sampler2D Palette) : COLOR {\n"
 		"	float4 t = tex2D(Immagine, uv);\n"
 		"	if (opzioni.x > 0.5f) t = tex2D(Palette, float2((t.a * 255.0f + 0.5f) / 256.0f, 0.5f));\n"
-		"	float grigio = (t.r + t.g + t.b) / 3.0f;\n"
+		"	float grigio = t.r * 0.3f + t.g * 0.45f + t.b * 0.25f;\n"
 		"	t.rgb = lerp(float3(grigio, grigio, grigio), t.rgb, opzioni.w);\n"
 		"	if (opzioni.z > 0.5f) t.rgb = float3(1.0f, 1.0f, 1.0f) - t.rgb;\n"
 		"	float4 c = opzioni.y > 0.5f ? float4(colore.rgb, colore.a * t.a) : colore * float4(aggiunta.rgb + t.rgb, t.a);\n"
@@ -107,7 +109,7 @@ namespace prism {
 		"void main() {\n"
 		"	vec4 t = texture2D(Immagine, uv);\n"
 		"	if (opzioni.x > 0.5) t = texture2D(Palette, vec2((t.a * 255.0 + 0.5) / 256.0, 0.5));\n"
-		"	t.rgb = mix(vec3((t.r + t.g + t.b) / 3.0), t.rgb, opzioni.w);\n"
+		"	t.rgb = mix(vec3(t.r * 0.3 + t.g * 0.45 + t.b * 0.25), t.rgb, opzioni.w);\n"
 		"	if (opzioni.z > 0.5) t.rgb = vec3(1.0) - t.rgb;\n"
 		"	vec4 c = opzioni.y > 0.5 ? vec4(colore.rgb, colore.a * t.a) : colore * vec4(aggiunta.rgb + t.rgb, t.a);\n"
 		"	c.rgb = clamp(c.rgb, 0.0, 1.0);\n"
