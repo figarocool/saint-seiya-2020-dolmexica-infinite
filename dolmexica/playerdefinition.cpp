@@ -1459,6 +1459,18 @@ static void updatePlayerDrawOffset(DreamPlayer* tPlayer) {
 	setMugenAnimationPosition(tPlayer->mAnimationElement, newPos.xyz(pos.z));
 }
 
+static void fermaAlBordo(void* tCaller, void* tData) {
+	const auto p = (DreamPlayer*)tData;
+	if (p->mIsDestroyed) return;
+	updateStageBorderPost(p);
+	list_map(&p->mHelpers, fermaAlBordo, tCaller);
+}
+
+// Prima si fermano tutti al bordo, poi la telecamera si sposta: chi spinge la muove solo di "tension" a fotogramma (sonda "ferma")
+void fermaTuttiAlBordo() {
+	for (int i : getPostiInCampo()) fermaAlBordo(nullptr, &gPlayerDefinition.mPlayers[i]);
+}
+
 static void aggiungiAiutantiInquadrati(void* tCaller, void* tData) {
 	auto& elenco = *(std::vector<DreamPlayer*>*)tCaller;
 	const auto p = (DreamPlayer*)tData;
@@ -1525,6 +1537,8 @@ static void updatePlayersPreStateMachine(void* tData) {
 	(void)tData;
 	setProfilingSectionMarkerCurrentFunction();
 
+	fermaTuttiAlBordo();
+	aggiornaBersaglioTelecamera();
 	for (int i : getPostiInCampo()) {
 		updateSinglePlayerPreStateMachine(&gPlayerDefinition.mPlayers[i]);
 	}

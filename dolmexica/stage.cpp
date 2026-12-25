@@ -611,13 +611,7 @@ static float getDreamCameraTargetPositionX(int tCoordinateP)
 
 // Telecamera di MUGEN 1.1, misurata sull'originale con il personaggio "sonda" (strumenti/crea-sonda.py).
 // Lo zoom fa stare nello schermo i due lottatori piu' il margine "tension"; il centro si sposta il meno possibile.
-// Larghezza inquadrata e posizione si avvicinano al bersaglio di un settimo a fotogramma, piu' un passo minimo.
-static float avvicina(float tValore, float tBersaglio, float tPassoMinimo) {
-	const auto differenza = tBersaglio - tValore;
-	const auto passo = std::fabs(differenza) / 7.0f + tPassoMinimo;
-	if (std::fabs(differenza) <= passo) return tBersaglio;
-	return tValore + (differenza > 0 ? passo : -passo);
-}
+// I due bordi si avvicinano al bersaglio di un settimo a fotogramma, piu' un quarto di punto.
 
 static void applicaZoom(float tEffetto) {
 	const auto coordinataP = getDreamMugenStageHandlerCameraCoordinateP();
@@ -628,25 +622,31 @@ static void applicaZoom(float tEffetto) {
 	setDreamMugenStageHandlerCameraZoom(gStageData.mCamera.mCurrentZoom);
 }
 
-static void updateCameraMovement() {
-	auto& c = gStageData.mCamera;
-	const auto larghezza = float(gStageData.mStageInfo.mLocalCoordinates.x);
-	const auto coordinataP = getDreamMugenStageHandlerCameraCoordinateP();
-	const auto unita = larghezza / 320.0f;
-	const auto sz = getScreenSize();
-	const auto altezza = larghezza * sz.y / sz.x;
-
+// Estremi delle posizioni che la telecamera deve tenere nello schermo.
+struct EstremiInquadrati {
 	float minX = INF, maxX = -INF, minY = INF, maxY = -INF;
+	float versoSinistra = 0, versoDestra = 0; // velocita' con cui il lottatore piu' a sinistra e quello piu' a destra spingono in fuori
+	int haX() const { return minX <= maxX; }
+	int haY() const { return minY <= maxY; }
+};
+
+static EstremiInquadrati getEstremiInquadrati() {
+	EstremiInquadrati e;
+	const auto& c = gStageData.mCamera;
+	const auto larghezza = float(gStageData.mStageInfo.mLocalCoordinates.x);
 	const auto inquadra = [&](DreamPlayer* p) {
 		if (p->mIsCameraFollowing.x) {
 			const auto x = getPlayerPositionX(p, int(larghezza)) - larghezza / 2;
-			minX = std::min(minX, x);
-			maxX = std::max(maxX, x);
+			const auto velocita = getPlayerVelocityX(p, int(larghezza)) * (getPlayerIsFacingRight(p) ? 1 : -1);
+			if (x <= e.minX) e.versoSinistra = std::max(0.0f, -velocita);
+			if (x >= e.maxX) e.versoDestra = std::max(0.0f, velocita);
+			e.minX = std::min(e.minX, x);
+			e.maxX = std::max(e.maxX, x);
 		}
 		if (p->mIsCameraFollowing.y) {
 			const auto y = getPlayerPositionY(p, int(larghezza));
-			minY = std::min(minY, y);
-			maxY = std::max(maxY, y);
+			e.minY = std::min(e.minY, y);
+			e.maxY = std::max(e.maxY, y);
 		}
 	};
 	for (int i : getPostiInCampo()) {
@@ -655,14 +655,29 @@ static void updateCameraMovement() {
 	}
 	// anche gli aiutanti di tipo "player" restano nell'inquadratura (l'armatura del Sagittario che scende dal cielo)
 	if (!c.mSoloPrimo) for (auto aiutante : getAiutantiInquadrati()) inquadra(aiutante);
+	return e;
+}
+
+static float limitaInquadratura(float tX, float tMeta) {
+	const auto& c = gStageData.mCamera;
+	const auto larghezza = float(gStageData.mStageInfo.mLocalCoordinates.x);
+	const auto sinistra = c.mBoundLeft - larghezza / 2 + tMeta;
+	const auto destra = c.mBoundRight + larghezza / 2 - tMeta;
+	return std::max(sinistra, std::min(std::max(sinistra, destra), tX));
+}
+
+// Dove deve arrivare la telecamera. Si ricalcola anche subito dopo il movimento dei lottatori e prima delle loro regole:
+// nell'originale chi corre verso il bordo spinge l'inquadratura e "frontedgebodydist" vede gia' il bordo spostato (Spartan).
+void aggiornaBersaglioTelecamera() {
+	if (gStageData.mIsCameraManual) return;
+	auto& c = gStageData.mCamera;
+	const auto larghezza = float(gStageData.mStageInfo.mLocalCoordinates.x);
+	const auto sz = getScreenSize();
+	const auto altezza = larghezza * sz.y / sz.x;
+	const auto [minX, maxX, minY, maxY, versoSinistra, versoDestra] = getEstremiInquadrati();
+	(void)versoSinistra, (void)versoDestra;
 	const auto haX = minX <= maxX;
 	const auto haY = minY <= maxY;
-
-	auto centro = transformDreamCoordinatesVector2D(*getDreamMugenStageHandlerCameraTargetPositionReference(), coordinataP, int(larghezza));
-	if (centro.x != c.mUltimoCentroX) { // la telecamera e' stata rimessa a posto da fuori (inizio round)
-		c.mCentroBersaglioX = centro.x;
-		c.mLarghezzaInquadrata = 1.0f / c.mStartZoom;
-	}
 
 	// zoom, tenuto come larghezza inquadrata (1 = tutto lo schermo a grandezza naturale)
 	float larghezzaBersaglio = c.mLarghezzaBersaglio;
@@ -674,8 +689,6 @@ static void updateCameraMovement() {
 	}
 	larghezzaBersaglio = std::max(1.0f / c.mZoomIn, std::min(1.0f / c.mZoomOut, larghezzaBersaglio));
 	c.mLarghezzaBersaglio = larghezzaBersaglio;
-	c.mLarghezzaInquadrata = avvicina(c.mLarghezzaInquadrata, larghezzaBersaglio, 0.0018f);
-	c.mZoomBase = 1.0f / c.mLarghezzaInquadrata;
 
 	// spostamento orizzontale
 	const auto meta = larghezza * larghezzaBersaglio / 2;
@@ -685,16 +698,51 @@ static void updateCameraMovement() {
 		if (minimo > massimo) c.mCentroBersaglioX = (minimo + massimo) / 2;
 		else c.mCentroBersaglioX = std::max(minimo, std::min(massimo, c.mCentroBersaglioX));
 	}
-	const auto limita = [&](float tX, float tMeta) {
-		const auto sinistra = c.mBoundLeft - larghezza / 2 + tMeta;
-		const auto destra = c.mBoundRight + larghezza / 2 - tMeta;
-		return std::max(sinistra, std::min(std::max(sinistra, destra), tX));
-	};
-	c.mCentroBersaglioX = limita(c.mCentroBersaglioX, meta);
-	centro.x = limita(avvicina(centro.x, c.mCentroBersaglioX, 0.25f * unita), larghezza * c.mLarghezzaInquadrata / 2);
+	c.mCentroBersaglioX = limitaInquadratura(c.mCentroBersaglioX, meta);
+}
+
+static float avvicina(float tValore, float tBersaglio, float tUnita, const EstremiInquadrati& tEstremi) {
+	const auto differenza = tBersaglio - tValore;
+	const auto spinta = differenza > 0 ? tEstremi.versoDestra : tEstremi.versoSinistra;
+	const auto passo = std::max(std::fabs(differenza) / 7.0f + 0.25f * tUnita, spinta);
+	if (std::fabs(differenza) <= passo) return tBersaglio;
+	return tValore + (differenza > 0 ? passo : -passo);
+}
+
+static void updateCameraMovement() {
+	auto& c = gStageData.mCamera;
+	const auto larghezza = float(gStageData.mStageInfo.mLocalCoordinates.x);
+	const auto coordinataP = getDreamMugenStageHandlerCameraCoordinateP();
+	const auto unita = larghezza / 320.0f;
+
+	auto centro = transformDreamCoordinatesVector2D(*getDreamMugenStageHandlerCameraTargetPositionReference(), coordinataP, int(larghezza));
+	if (centro.x != c.mUltimoCentroX) { // la telecamera e' stata rimessa a posto da fuori (inizio round)
+		c.mCentroBersaglioX = centro.x;
+		c.mLarghezzaInquadrata = 1.0f / c.mStartZoom;
+	}
+
+	fermaTuttiAlBordo();
+	aggiornaBersaglioTelecamera();
+	const auto larghezzaBersaglio = c.mLarghezzaBersaglio;
+
+	// Il bordo sinistro e quello destro inseguono ciascuno il proprio bersaglio: un settimo della distanza piu' un quarto di punto,
+	// ma mai piu' lenti di chi sta spingendo da quella parte correndo (chi viene spostato con PosAdd lascia indietro la telecamera).
+	// Misurato con la sonda "legata" e la sua variante con VelSet.
+	auto estremi = getEstremiInquadrati();
+	const auto metaBersaglio = larghezza * larghezzaBersaglio / 2;
+	const auto meta = larghezza * c.mLarghezzaInquadrata / 2;
+	// chi e' gia' fermo contro il limite del livello non spinge piu' niente
+	if (c.mCentroBersaglioX - metaBersaglio >= centro.x - meta - 0.01f) estremi.versoSinistra = 0;
+	if (c.mCentroBersaglioX + metaBersaglio <= centro.x + meta + 0.01f) estremi.versoDestra = 0;
+	const auto sinistra = avvicina(centro.x - meta, c.mCentroBersaglioX - metaBersaglio, unita, estremi);
+	const auto destra = avvicina(centro.x + meta, c.mCentroBersaglioX + metaBersaglio, unita, estremi);
+	c.mLarghezzaInquadrata = std::max(1.0f / c.mZoomIn, std::min(1.0f / c.mZoomOut, (destra - sinistra) / larghezza));
+	c.mZoomBase = 1.0f / c.mLarghezzaInquadrata;
+	centro.x = limitaInquadratura((sinistra + destra) / 2, larghezza * c.mLarghezzaInquadrata / 2);
 
 	// spostamento verticale: con "tensionhigh" insegue subito, altrimenti valgono verticalfollow e floortension
-	if (haY) {
+	const auto minY = estremi.minY;
+	if (estremi.haY()) {
 		if (c.mHasTensionHigh) {
 			centro.y = std::min(0.0f, minY - c.mTensionHigh + gStageData.mPavimentoFermo * larghezzaBersaglio);
 		}

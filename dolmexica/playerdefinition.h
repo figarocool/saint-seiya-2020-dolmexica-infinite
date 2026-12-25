@@ -309,6 +309,7 @@ void playerReversalHitCB(void* tData, void* tHitData, int tOtherCollisionList);
 void setPlayerDefinitionPath(int i, const char* tDefinitionPath);
 void getPlayerDefinitionPath(char* tDst, int i);
 const std::vector<DreamPlayer*>& getAiutantiInquadrati(); // aiutanti di tipo "player", che la telecamera segue
+void fermaTuttiAlBordo();
 void azzeraTavolozzeScelte();
 void setTavolozzaScelta(int tLato, const char* tPercorso, int tTavolozza); // tasto usato per confermare il personaggio
 void setPlayerPreferredPalette(int i, int tPalette);

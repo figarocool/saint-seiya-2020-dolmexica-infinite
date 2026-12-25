@@ -889,3 +889,148 @@ value=50*numprojid({100+k})
 '''
     c+='[Statedef -2]\n'+''.join(punto(n+1,8+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && stateno=7000 && time>{105+10*n}') for n in range(12))
     open(D15+'/limiti.cns','w').write(c)
+# Sedicesima sonda, "corpo": quanto e' larga la figura (frontedgedist - frontedgebodydist e dietro) in piedi, accucciati, in aria, a terra,
+# sotto colpo e in attacco, con misure tutte diverse. Una riga per prova: 20 + larghezza.
+CORPO=[('S','I','front'),('S','I','back'),('A','I','front'),('A','I','back'),('C','I','front'),('L','I','front'),('A','H','front'),('A','H','back'),('A','A','front'),('S','A','front')]
+if __name__=='__main__':
+    D16=sys.argv[1]+'/corpo'; os.makedirs(D16,exist_ok=True)
+    for e in ['sff','snd','air','cmd']: shutil.copy(D+f'/sonda.{e}',D16+f'/corpo.{e}')
+    open(D16+'/corpo.def','w').write(open(D+'/sonda.def').read().replace('sonda','corpo'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]
+    c=re.sub(r'(?im)^ *(ground|air)\.(front|back) *=.*\n','',c)
+    c=re.sub(r'(?im)^\[size\].*\n','[Size]\nground.front=40\nground.back=70\nair.front=20\nair.back=55\n',c)
+    c+='''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=10 && var(1)<10
+value=7010+var(1)
+'''
+    for k,(tipo,mossa,lato) in enumerate(CORPO):
+        c+=f'''[Statedef {7010+k}]
+type={tipo}
+movetype={mossa}
+physics=N
+anim=0
+ctrl=0
+velset=0,0
+[State {7010+k}, misura]
+type=VarSet
+trigger1=time=5
+v={10+k}
+value=floor({lato}edgedist-{lato}edgebodydist+0.5)
+[State {7010+k}, avanti]
+type=VarSet
+trigger1=time=10
+v=1
+value={k+1}
+[State {7010+k}, fine]
+type=ChangeState
+trigger1=time=10
+value=7000
+'''
+    c+='[Statedef -2]\n'+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
+    open(D16+'/corpo.cns','w').write(c)
+# Diciassettesima sonda, "ferma": in quali pause la telecamera continua a muoversi. P1 spinge il bordo per 10 fotogrammi e mette in pausa
+# per 60; P2 (fermo per tutta la pausa) si segna quanta strada mancava ancora alla telecamera quando e' ripartito: 20 = era arrivata.
+FERMA=[('Pause',0,1),('Pause',50,1),('Pause',10,1),('Pause',0,0),('Pause',10,0),('SuperPause',0,1),('SuperPause',50,1),('SuperPause',10,1),('SuperPause',0,0),('Null',0,1)]
+if __name__=='__main__':
+    D17=sys.argv[1]+'/ferma'; os.makedirs(D17,exist_ok=True)
+    for e in ['sff','snd','air','cmd']: shutil.copy(D+f'/sonda.{e}',D17+f'/ferma.{e}')
+    open(D17+'/ferma.def','w').write(open(D+'/sonda.def').read().replace('sonda','ferma'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=time<40
+x=ifelse(teamside=1,ifelse(var(1)%2,150,-150),ifelse((enemynear,var(1))%2,60,-60))
+y=0
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=60 && var(1)<10
+value=7010+var(1)
+'''
+    for k,(tipo,mossa,sfondo) in enumerate(FERMA):
+        c+=f'''[Statedef {7010+k}]
+type=S
+movetype=I
+physics=N
+anim=0
+ctrl=0
+velset=0,0
+[State {7010+k}, spinge]
+type=PosAdd
+trigger1=time<10
+x=(ifelse(facing=1,{-20 if k%2==0 else 20},{20 if k%2==0 else -20}))
+[State {7010+k}, pausa]
+type={tipo}
+trigger1=time=10
+time=60
+movetime={mossa}
+pausebg={sfondo}
+'''+('anim=-1\ndarken=0\n' if tipo=='SuperPause' else '')+f'''[State {7010+k}, avanti]
+type=VarSet
+trigger1=time=90
+v=1
+value={k+1}
+[State {7010+k}, fine]
+type=ChangeState
+trigger1=time=90
+value=7000
+'''
+    c+='''[Statedef -2]
+[State -2, conta]
+type=VarAdd
+trigger1=teamside=2 && enemynear,stateno>=7010
+v=20
+value=1
+[State -2, azzera]
+type=VarSet
+trigger1=teamside=2 && enemynear,stateno<7010
+v=20
+value=0
+'''
+    for k in range(10): c+=f"""[State -2, prima]
+type=VarSet
+trigger1=teamside=2 && var(20)=13 && enemynear,stateno={7010+k}
+v=21
+value=floor(camerapos x*2)
+[State -2, segna]
+type=VarSet
+trigger1=teamside=2 && var(20)=70 && enemynear,stateno={7010+k}
+v={10+k}
+value=20+abs(var(21)-floor(camerapos x*2))
+"""
+    c+=''.join(punto(n+1,40+14*n,f'var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=2 && var({10+n})>0') for n in range(10))
+    open(D17+'/ferma.cns','w').write(c)
+# Diciottesima sonda, "legata": come la prima, ma coi lottatori fermati dal bordo dello schermo (nella prima ScreenBound li lascia liberi)
+# e tappe fatte di corse (velocita' diverse) invece che di salti.
+if __name__=='__main__':
+    D18=sys.argv[1]+'/legata'; os.makedirs(D18,exist_ok=True)
+    for e in ['sff','snd','air','cmd']: shutil.copy(D+f'/sonda.{e}',D18+f'/legata.{e}')
+    open(D18+'/legata.def','w').write(open(D+'/sonda.def').read().replace('sonda','legata'))
+    c=open(D+'/sonda.cns').read().replace('type=ScreenBound\ntrigger1=1\nvalue=0','type=ScreenBound\ntrigger1=1\nvalue=1')
+    c=re.sub(r'\[State 7000, vaib?\d+\]\ntype=PosSet\n.*\n.*\n.*\n','',c)
+    # (velocita' di P1, velocita' di P2) verso destra, 60 fotogrammi di corsa e 20 fermi
+    CORSE=[(-3,0),(-5,-3),(8,8),(0,2),(-12,-12),(5,17),(-2,3),(3,-2),(-10,0),(10,0),(-17,17),(17,-17)]
+    for n,(a,b) in enumerate(CORSE):
+        q=f'var(1)={n}' if n<len(CORSE)-1 else f'var(1)>={n}'
+        for lato,v in ((1,a),(2,b)): c+=f'\n[State 7000, corsa]\ntype=PosAdd\ntrigger1=teamside={lato} && {q} && var(2)<60\nx={v}*facing\n'
+    c=c.replace('type=ChangeState\ntrigger1=1\nvalue=7000','type=ChangeState\ntrigger1=roundstate=2\nvalue=7000') # si parte tutti e due dallo stesso punto
+    open(D18+'/legata.cns','w').write(c)
+    # variante "legatc": le stesse corse fatte con la velocita' invece che con PosAdd
+    D19=sys.argv[1]+'/legatc'; os.makedirs(D19,exist_ok=True)
+    for e in ['sff','snd','air','cmd']: shutil.copy(D+f'/sonda.{e}',D19+f'/legatc.{e}')
+    open(D19+'/legatc.def','w').write(open(D+'/sonda.def').read().replace('sonda','legatc'))
+    c=re.sub(r'type=PosAdd\n(trigger1=teamside=\d && .*?) && var\(2\)<60\nx=(.*)\*facing',r'type=VelSet\n\1\nx=ifelse(var(2)<60,\2*facing,0)',c)
+    open(D19+'/legatc.cns','w').write(c)

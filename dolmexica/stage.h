@@ -91,3 +91,4 @@ Vector2D getBackgroundAlphaVector(MugenDefScriptGroup* tGroup);
 void resetStageIfNotResetForRound();
 void resetStageForRound();
 void azzeraInquadratura();
+void aggiornaBersaglioTelecamera();

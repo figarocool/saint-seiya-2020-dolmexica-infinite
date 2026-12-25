@@ -273,6 +273,13 @@ static void updateSingleStaticStageElement(StaticStageHandlerElement* e) {
 	updateSingleStaticStageElementSin(e);
 }
 
+static void updateSingleStaticStageElementPosizione(StaticStageHandlerElement* e) {
+	updateSingleStaticStageElementBasePosition(e);
+	updateStageTileCaller caller;
+	caller.e = e;
+	stl_list_map(e->mAnimationReferences, updateSingleStaticStageElementTileCB, &caller);
+}
+
 static void updateSingleStaticStageElementCB(void* tCaller, StaticStageHandlerElement& tData) {
 	(void)tCaller;
 	StaticStageHandlerElement* e = &tData;
@@ -294,6 +301,9 @@ static void updateMugenStageHandler(void* tData) {
 	gMugenStageHandlerData.mTimeDilatationNow += gMugenStageHandlerData.mTimeDilatation;
 	int updateAmount = (int)gMugenStageHandlerData.mTimeDilatationNow;
 	gMugenStageHandlerData.mTimeDilatationNow -= updateAmount;
+	if (!updateAmount) { // in pausa lo sfondo non si anima, ma segue lo stesso la telecamera (sonda "ferma")
+		for (auto& e : gMugenStageHandlerData.mStaticElements) updateSingleStaticStageElementPosizione(&e);
+	}
 	while (updateAmount--) {
 		updateCamera();
 
@@ -315,6 +325,7 @@ void setDreamMugenStageHandlerCameraPositionImmediata(const Position2D& p)
 {
 	gMugenStageHandlerData.mCameraTargetPosition = p;
 	gMugenStageHandlerData.mCameraPositionPreEffects = p;
+	gMugenStageHandlerData.mCameraPosition = (p + gMugenStageHandlerData.mCameraShakeOffset).xyz(0.0); // subito, cosi' va di pari passo con lo zoom
 }
 
 void setDreamMugenStageHandlerTaglioAlto(float tTaglio)
