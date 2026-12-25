@@ -72,6 +72,7 @@ void changeDreamHandledStateMachineStateToOwnStateMachineWithoutChangingState(Re
 void setDreamHandledStateMachineSpeed(RegisteredMugenStateMachine* tRegisteredState, float tSpeed);
 
 void updateDreamSingleStateMachineByID(RegisteredMugenStateMachine* tRegisteredState, int tDoesIncrementTimeInState = 1);
+void setDreamSingleStateMachineInAttesa(RegisteredMugenStateMachine* e);
 void setDreamSingleStateMachineToUpdateAgainByID(RegisteredMugenStateMachine* tRegisteredState);
 void resetDreamRegisteredStateMachineControllerPersistence(RegisteredMugenStateMachine* tRegisteredState);
 

@@ -922,8 +922,9 @@ static void updateBinding(DreamPlayer* p) {
 }
 
 static int isPlayerGuarding(DreamPlayer* p) {
-	(void)p;
-	return getPlayerState(p) >= 120 && getPlayerState(p) <= 155;
+	const auto stato = getPlayerState(p);
+	if (stato == 140 && !isPlayerCommandActive(p, "holdback")) return 0; // chi sta abbassando la guardia puo' essere colpito (sonda "sblocca6")
+	return stato >= 120 && stato <= 155;
 }
 
 
@@ -1303,10 +1304,13 @@ static void updatePlayerHitOver(DreamPlayer* p) {
 	}
 }
 
+static int puoMuoversiInPausa(DreamPlayer* p);
+
 static void updatePlayerHitShake(DreamPlayer* p) {
 	if (!p->mIsHitShakeActive) return;
 
 	p->mHitShakeNow++;
+	if (isDreamAnyPauseActive() && !puoMuoversiInPausa(p)) return; // la fine si vede solo alla ripartenza
 	if (p->mHitShakeNow >= p->mHitShakeDuration) { // esattamente N fotogrammi (sonda "scossa")
 		setPlayerHitShakeOver(p);
 	}
@@ -1314,19 +1318,26 @@ static void updatePlayerHitShake(DreamPlayer* p) {
 
 static void setSinglePlayerSpeed(DreamPlayer* p, float tSpeed);
 
-// Se una pausa ne sostituisce un'altra, chi era fermo ma nella nuova puo' muoversi riparte.
-static void updatePlayerRisveglioInPausa(DreamPlayer* p) {
-	if (!isDreamAnyPauseActive() || getPlayerSpeed(p) != 0) return;
-
+// Durante una pausa: vero per chi ha ancora tempo suo per muoversi.
+static int puoMuoversiInPausa(DreamPlayer* p) {
 	const auto isSuper = isDreamSuperPauseActive();
 	const auto tempo = isSuper ? getDreamSuperPauseTimeSinceStart() : getDreamPauseTimeSinceStart();
 	const auto isProprietario = p == (isSuper ? getDreamSuperPauseOwner() : getDreamPauseOwner());
 	const auto tempoProprietario = isProprietario ? (isSuper ? getDreamSuperPauseMoveTime() : getDreamPauseMoveTime()) : 0;
-	if (std::max(isSuper ? p->mSuperMoveTime : p->mPauseMoveTime, tempoProprietario) > tempo) setSinglePlayerSpeed(p, 1);
+	return std::max(isSuper ? p->mSuperMoveTime : p->mPauseMoveTime, tempoProprietario) > tempo;
+}
+
+// Se una pausa ne sostituisce un'altra, chi era fermo ma nella nuova puo' muoversi riparte.
+// Finche' dura la scossa di un colpo gli stati vanno avanti anche in pausa; a scossa finita si resta li' fino alla ripartenza (Aldebaran, sonda "sblocca").
+static void updatePlayerRisveglioInPausa(DreamPlayer* p) {
+	if (!isDreamAnyPauseActive() || (getPlayerSpeed(p) != 0 && !p->mIsHitShakeActive)) return;
+
+	if (puoMuoversiInPausa(p)) setSinglePlayerSpeed(p, 1);
+	else if (p->mIsHitShakeActive) setSinglePlayerSpeed(p, p->mHitShakeNow < p->mHitShakeDuration ? 1.0f : 0.0f);
 }
 
 static int updatePlayerSuperPauseStopAndReturnIfStopped(DreamPlayer* p) {
-	if(!isDreamSuperPauseActive()) return 0;
+	if(!isDreamSuperPauseActive() || p->mIsHitShakeActive) return 0;
 
 	const auto timeSinceSuperPauseStarted = getDreamSuperPauseTimeSinceStart();
 	const auto owningPlayerMoveTime = (p == getDreamSuperPauseOwner()) ? getDreamSuperPauseMoveTime() : 0;
@@ -1340,7 +1351,7 @@ static int updatePlayerSuperPauseStopAndReturnIfStopped(DreamPlayer* p) {
 }
 
 static int updatePlayerPauseStopAndReturnIfStopped(DreamPlayer* p) {
-	if (!isDreamPauseActive() || isDreamSuperPauseActive()) return 0;
+	if (!isDreamPauseActive() || isDreamSuperPauseActive() || p->mIsHitShakeActive) return 0;
 
 	const auto timeSincePauseStarted = getDreamPauseTimeSinceStart();
 	const auto owningPlayerMoveTime = (p == getDreamPauseOwner()) ? getDreamPauseMoveTime() : 0;
@@ -3331,6 +3342,12 @@ static int getStatoPerChiEMorto(DreamPlayer* p, int tNuovoStato) {
 	return (tNuovoStato == 0 && !p->mIsAlive && isPlayer(p)) ? 5030 : tNuovoStato;
 }
 
+// Chi cambia stato mentre e' fermo per una pausa (colpito o comandato da altri) comincia a eseguirlo solo quando riparte (sonda "sblocca").
+static void eseguiStatoNuovo(DreamPlayer* p) {
+	if (isDreamAnyPauseActive() && getPlayerSpeed(p) == 0 && !p->mIsHitShakeActive) setDreamSingleStateMachineInAttesa(p->mRegisteredStateMachine);
+	else updateDreamSingleStateMachineByID(p->mRegisteredStateMachine, 0);
+}
+
 void changePlayerState(DreamPlayer* p, int mNewState)
 {
 	mNewState = getStatoPerChiEMorto(p, mNewState);
@@ -3344,7 +3361,7 @@ void changePlayerState(DreamPlayer* p, int mNewState)
 		return;
 	}
 	changeDreamHandledStateMachineState(p->mRegisteredStateMachine, mNewState);
-	updateDreamSingleStateMachineByID(p->mRegisteredStateMachine, 0);
+	eseguiStatoNuovo(p);
 }
 
 void changePlayerStateToSelf(DreamPlayer* p, int mNewState)
@@ -3356,7 +3373,7 @@ void changePlayerStateToSelf(DreamPlayer* p, int mNewState)
 void changePlayerStateToOtherPlayerStateMachine(DreamPlayer* p, DreamPlayer * tOtherPlayer, int mNewState)
 {
 	changeDreamHandledStateMachineStateToOtherPlayerStateMachine(p->mRegisteredStateMachine, tOtherPlayer->mRegisteredStateMachine, mNewState);
-	updateDreamSingleStateMachineByID(p->mRegisteredStateMachine, 0);
+	eseguiStatoNuovo(p);
 }
 
 void changePlayerStateToOtherPlayerStateMachineBeforeImmediatelyEvaluatingIt(DreamPlayer* p, DreamPlayer * tOtherPlayer, int mNewState)

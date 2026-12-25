@@ -571,6 +571,14 @@ void updateDreamSingleStateMachineByID(RegisteredMugenStateMachine* e, int tDoes
 	e->mWasUpdatedOutsideHandler = 1;
 }
 
+// Lo stato appena preso si eseguira' al prossimo giro di questo personaggio, partendo dal tempo 0.
+void setDreamSingleStateMachineInAttesa(RegisteredMugenStateMachine* e)
+{
+	e->mTimeInState = 0;
+	e->mIsTempoAvanzato = 1;
+	e->mWasUpdatedOutsideHandler = 0;
+}
+
 void setDreamSingleStateMachineToUpdateAgainByID(RegisteredMugenStateMachine* e)
 {
 	assert(stl_map_contains(gMugenStateHandlerData.mRegisteredStates, e->mID));
