@@ -395,7 +395,11 @@ static void applyRegisteredStateMachineStateChange(RegisteredMugenStateMachine* 
 			logWarningFormat("ID %d trying to change into nonexistant state %d. Ignoring.", e->mID, tNewState);
 		}
 		else {
-			logWarningFormat("Player %d %d trying to change into nonexistant state %d. Ignoring.", e->mPlayer->mRootID, e->mPlayer->mID, tNewState);
+			logWarningFormat("Player %d %d trying to change into nonexistant state %d.", e->mPlayer->mRootID, e->mPlayer->mID, tNewState);
+			// Come MUGEN (sonda "vuoto"): ci si entra lo stesso, in uno stato senza controlli che lascia tutto com'era.
+			e->mTimeInState = 0;
+			e->mPreviousState = e->mState;
+			e->mState = tNewState;
 		}
 		return;
 	}

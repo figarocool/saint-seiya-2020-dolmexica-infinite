@@ -3297,12 +3297,6 @@ void changePlayerStateBeforeImmediatelyEvaluatingIt(DreamPlayer* p, int mNewStat
 		changeDreamHandledStateMachineStateToOwnStateMachineWithoutChangingState(p->mRegisteredStateMachine);
 	}
 
-	if (!hasPlayerState(p, mNewState)) {
-		logWarning("Trying to change into state that does not exist");
-		logWarningInteger(getPlayerState(p));
-		logWarningInteger(mNewState);
-		return;
-	}
 	changeDreamHandledStateMachineState(p->mRegisteredStateMachine, mNewState);
 
 }

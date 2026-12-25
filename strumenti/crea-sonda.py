@@ -714,3 +714,141 @@ value=gethitvar(animtype)
 '''
     c+=''.join(punto(n+1,40+14*n,f'20+4*(enemynear,var({10+n}))').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
     open(D12+'/animtype.cns','w').write(c)
+# Tredicesima sonda, "vuoto": che cosa succede entrando in uno stato che non esiste (7777) da uno stato di attacco in movimento.
+# Righe: 1 stateno (120 = 7777), 2 time dopo 40 fotogrammi (20+t), 3 prevstateno (120 = 7000), 4 movetype (20 I, 60 A, 100 H),
+# 5 velocita' x (20+20*v), 6 statetype (20 S, 60 A), 7 ctrl (20 no, 60 si'), 8 anim (20 = 0, 60 = 5), 9 strada fatta, 10 fisica: velocita' y (20+10*|vy|)
+if __name__=='__main__':
+    D13=sys.argv[1]+'/vuoto'; os.makedirs(D13,exist_ok=True)
+    for e in ['sff','snd','cmd','air']: shutil.copy(D+f'/sonda.{e}',D13+f'/vuoto.{e}')
+    open(D13+'/vuoto.def','w').write(open(D+'/sonda.def').read().replace('sonda','vuoto'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=A
+movetype=A
+physics=N
+anim=5
+velset=2,-1
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=time=0
+x=ifelse(teamside=1,-60,60)
+y=-10
+[State 7000, vuoto]
+type=ChangeState
+trigger1=teamside=1 && roundstate=2 && time>=20
+value=7777
+ctrl=1
+[Statedef -2]
+[State -2, limiti]
+type=ScreenBound
+trigger1=1
+value=0
+movecamera=0,0
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+[State -2, via]
+type=VarSet
+trigger1=roundstate=2 && var(5)=0 && stateno!=7000
+v=5
+value=gametime
+[State -2, posto]
+type=VarSet
+trigger1=roundstate=2 && var(5)=gametime
+v=6
+value=floor(pos x)
+'''
+    valori=['ifelse(stateno=7777,120,20)','20+time','ifelse(prevstateno=7000,120,20)','ifelse(movetype=I,20,ifelse(movetype=A,60,100))','20+20*vel x',
+     'ifelse(statetype=S,20,60)','ifelse(ctrl,60,20)','ifelse(anim=0,20,60)','20+pos x-var(6)','20+10*abs(vel y)']
+    for k,v in enumerate(valori): c+=f'[State -2, segna]\ntype=VarSet\ntrigger1=var(5)>0 && gametime=var(5)+40\nv={10+k}\nvalue=floor({v})\n'
+    c+=''.join(punto(n+1,40+14*n,f'var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && var(10)') for n in range(10))
+    open(D13+'/vuoto.cns','w').write(c)
+# Quattordicesima sonda, "insieme": cinque attacchi da 1, 2, 4, 8, 16 di danno arrivano insieme (o uno per fotogramma); la vita persa
+# dice quali hanno colpito. Una riga per prova: 20 + 4*danno. (cosa, fotogrammi fra un attacco e l'altro, pausa di P2)
+INSIEME=[('Projectile',0,0),('Projectile',0,12),('Projectile',1,12),('Projectile',1,0),('Helper',0,0),('Helper',0,12),('Helper',1,12),('Misto',0,0),('Misto2',0,0)]
+if __name__=='__main__':
+    D14=sys.argv[1]+'/insieme'; os.makedirs(D14,exist_ok=True)
+    for e in ['sff','snd','cmd','air']: shutil.copy(D9+f'/pause.{e}',D14+f'/insieme.{e}')
+    open(D14+'/insieme.def','w').write(open(D+'/sonda.def').read().replace('sonda','insieme'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]
+    colpo=lambda danno,pausa:f'''attr=S,NP
+damage={danno}
+hitflag=MAF
+guardflag=
+pausetime=0,{pausa}
+sparkno=-1
+hitsound=-1
+ground.velocity=0
+air.velocity=0
+air.juggle=0
+'''
+    c+='''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=1
+x=ifelse(teamside=1,-20,20)
+y=0
+[State 7000, attacco]
+type=StateTypeSet
+trigger1=teamside=1
+movetype=A
+'''
+    for k,(cosa,ogni,pausa) in enumerate(INSIEME):
+        for n in range(5):
+            q=15+ogni*n; quando=f'trigger1=teamside=1 && var(1)={k} && var(2)='; tipo=cosa
+            if cosa=='Misto': tipo='HitDef' if n==0 else 'Projectile'
+            if cosa=='Misto2': tipo='HitDef' if n==0 else 'Helper'
+            if tipo=='Projectile': c+=f'[State 7000, colpo]\ntype=Projectile\n{quando}{q}\nprojanim=7100\nprojremovetime=10\nprojhits=1\nvelocity=0\noffset=0,0\n'+colpo(2**n,pausa)
+            elif tipo=='Helper': c+=f'[State 7000, colpo]\ntype=Helper\n{quando}{q}\nstateno={7200+8*(pausa>0)+n}\nid={50+n}\npostype=p1\npos=0,0\n'
+            else: c+=f'[State 7000, pugno]\ntype=ChangeAnim\n{quando}{q}\nvalue=7100\n[State 7000, basta]\ntype=ChangeAnim\n{quando}30\nvalue=0\n[State 7000, colpo]\ntype=HitDef\n{quando}{q}\n'+colpo(2**n,pausa).replace('S,NP','S,NA')
+    for p,pausa in enumerate((0,12)):
+        for n in range(5): c+=f'[Statedef {7200+8*p+n}]\ntype=S\nmovetype=A\nphysics=N\nanim=7100\n[State {7200+8*p+n}, colpo]\ntype=HitDef\ntrigger1=time=0\n'+colpo(2**n,pausa).replace('S,NP','S,NA')+f'[State {7200+8*p+n}, via]\ntype=DestroySelf\ntrigger1=time=12\n'
+    c+='''[Statedef -2]
+[State -2, inizio]
+type=VarSet
+trigger1=roundstate=2 && var(6)=0
+v=6
+value=gametime
+[State -2, passo]
+type=VarSet
+trigger1=roundstate=2
+v=5
+value=gametime-var(6)
+[State -2, prova]
+type=VarSet
+trigger1=1
+v=1
+value=var(5)/120
+[State -2, dentro]
+type=VarSet
+trigger1=1
+v=2
+value=var(5)%120
+[State -2, vita]
+type=LifeSet
+trigger1=teamside=1 || var(2)=2
+value=1000
+[State -2, limiti]
+type=ScreenBound
+trigger1=1
+value=0
+movecamera=0,0
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+[State -2, terra]
+type=ChangeState
+trigger1=teamside=2 && var(2)=1
+value=7000
+'''
+    for k in range(len(INSIEME)): c+=f'[State -2, danno]\ntype=VarSet\ntrigger1=teamside=2 && var(1)={k} && var(2)=60\nv={10+k}\nvalue=1000-life\n'
+    c+=''.join(punto(n+1,40+14*n,f'20+4*(enemynear,var({10+n}))').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && !ishelper && var(1)>{n}') for n in range(len(INSIEME)))
+    open(D14+'/insieme.cns','w').write(c)
