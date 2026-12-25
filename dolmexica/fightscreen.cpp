@@ -93,6 +93,7 @@ static void loadFightScreen() {
 	gPruneAmount = 0;
 
 	setupDreamGameCollisions();
+	setPrimaDelleCollisioni(spingiPrimaDeiColpi);
 	setupDreamAssignmentReader(&gFightScreenData.mMemoryStack);
 	setupDreamAssignmentEvaluator();
 	setupDreamMugenStateControllerHandler(&gFightScreenData.mMemoryStack);

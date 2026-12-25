@@ -255,6 +255,9 @@ std::list<MugenAnimationHandlerHitboxElement>& getMugenAnimationActiveHitboxes(M
 
 void resetMugenAnimation(MugenAnimationHandlerElement* tElement);
 
+// Porta i riquadri dei colpi dove si trovano adesso i personaggi, senza aspettare il disegno
+void aggiornaPosizioniMugenAnimation();
+
 void pauseMugenAnimationHandler();
 void unpauseMugenAnimationHandler();
 

@@ -3012,3 +3012,24 @@ if __name__=='__main__':
                 b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>150') for n in range(2))
                 b=b.encode()
             open(D58+f'/{nome}.{e}','wb').write(b)
+# Cinquantottesima sonda, "scatto0..13": P1 nello stesso fotogramma da' il colpo (riquadro stretto, da 6 a 37 davanti) e scatta. Il colpo si controlla prima o dopo il movimento?
+# (distanza di P2, velocita', spinta attiva, il colpo parte n fotogrammi dopo lo scatto). Righe: 160+10*tempo del contatto (0 = mai); 160+x di P1 al contatto; 160+x di P1 alla fine; 160+x di P2 alla fine
+SCATTO=[(20,40,0,0),(60,40,0,0),(20,40,1,0),(25,40,1,0),(60,40,1,0),(60,40,0,1),(20,-40,0,0),(35,12,1,0),(21,40,1,0),(19,40,1,0),(59,40,1,1),(60,40,1,2),(61,40,1,0),(58,40,1,0)]
+if __name__=='__main__':
+    for k,(dist,vel,spinta,ritardo) in enumerate(SCATTO):
+        nome=f'scatto{k}'; D59=sys.argv[1]+'/'+nome; os.makedirs(D59,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='air': b+=b'\n[Begin Action 7190]\nClsn2: 1\n Clsn2[0] = -10,-60,10,0\nClsn1: 1\n Clsn1[0] = 6,-60,37,0\n0,0,0,0,-1\n'
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                b+=f'[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-20,{dist-20})\ny=0\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010)+f'[State 7010, figura]\ntype=ChangeAnim\ntrigger1=time=0\nvalue=7190\n[State 7010, scatta]\ntype=VelSet\ntrigger1=time=5\nx={vel}\n[State 7010, frena]\ntype=VelSet\ntrigger1=time=6\nx=0\n'
+                b+=f'[State 7010, colpo]\ntype=HitDef\ntrigger1=time={5+ritardo}\nattr=S,NA\nhitflag=MAFD\ndamage=1\npausetime=0,0\nground.velocity=0,0\n'
+                b+='[State 7010, dove]\ntype=VarSet\ntrigger1=movehit && var(10)=0\nv=11\nvalue=floor(pos x+.5)\n[State 7010, quando]\ntype=VarSet\ntrigger1=movehit && var(10)=0\nv=10\nvalue=time*10\n'
+                b+='[State 7010, fine1]\ntype=VarSet\ntrigger1=time=30\nv=12\nvalue=floor(pos x+.5)\n[State 7010, fine2]\ntype=VarSet\ntrigger1=time=30\nv=13\nvalue=floor((enemynear,pos x)+.5)\n'
+                b+='[Statedef -2]\n'+('' if spinta else '[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n')+'[State -2, niente]\ntype=Null\ntrigger1=1\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>31') for n in range(4))
+                b=b.encode()
+            open(D59+f'/{nome}.{e}','wb').write(b)

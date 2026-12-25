@@ -1282,6 +1282,14 @@ static void drawSingleAnimationDebugCollisionHitboxes(MugenAnimationHandlerEleme
 	stl_list_map(e->mActiveHitboxes, drawSingleAnimationSingleDebugCollisionHitbox, &caller);
 }
 
+static void aggiornaPosizione(MugenAnimationHandlerElement& e) {
+	e.mPlayerPositionReference = e.mHasBasePositionReference ? *e.mBasePositionReference + e.mOffset : e.mOffset;
+}
+
+void aggiornaPosizioniMugenAnimation() {
+	for (auto& coppia : gMugenAnimationHandler.mAnimations) aggiornaPosizione(coppia.second);
+}
+
 static void drawSingleMugenAnimation(void* tCaller, MugenAnimationHandlerElement& tData) {
 	(void)tCaller;
 	setProfilingSectionMarkerCurrentFunction();
@@ -1291,12 +1299,7 @@ static void drawSingleMugenAnimation(void* tCaller, MugenAnimationHandlerElement
 		drawSingleAnimationDebugCollisionHitboxes(e);
 	}
 	
-	if (e->mHasBasePositionReference) {
-		e->mPlayerPositionReference = *e->mBasePositionReference + e->mOffset;
-	}
-	else {
-		e->mPlayerPositionReference = e->mOffset;
-	}
+	aggiornaPosizione(*e);
 
 	if (e->mIsInvisible) {
 		return;

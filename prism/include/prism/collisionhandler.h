@@ -32,6 +32,8 @@ struct CollisionListData {
 void setupCollisionHandler();
 void shutdownCollisionHandler();
 void updateCollisionHandler();
+// Funzione chiamata a ogni fotogramma dopo il movimento e prima di controllare i colpi; si azzera a ogni cambio di schermata
+void setPrimaDelleCollisioni(void(*tFunzione)());
 
 CollisionListElement* addCollisionRectangleToCollisionHandler(CollisionListData* tList, Position* tBasePosition, const CollisionRect& tRect, CollisionCallback tCB, void* tCaller, void* tCollisionData);
 void changeCollisionRectangleInCollisionHandler(CollisionListElement* tElement, const CollisionRect& tRect);

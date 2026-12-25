@@ -1048,7 +1048,7 @@ static int isRiquadriInContatto(DreamPlayer* p, DreamPlayer* tAltro) {
 		for (const auto& b : getMugenAnimationActiveHitboxes(tAltro->mAnimationElement)) {
 			if (b.mList != tAltro->mAnimationElement->mPassiveCollisionList) continue;
 			const auto rb = b.mCollider.mImpl.mRect;
-			if (ra.mTopLeft.x < rb.mBottomRight.x + dx && rb.mTopLeft.x + dx < ra.mBottomRight.x && ra.mTopLeft.y < rb.mBottomRight.y + dy && rb.mTopLeft.y + dy < ra.mBottomRight.y) return 1;
+			if (ra.mTopLeft.x <= rb.mBottomRight.x + dx && rb.mTopLeft.x + dx <= ra.mBottomRight.x && ra.mTopLeft.y <= rb.mBottomRight.y + dy && rb.mTopLeft.y + dy <= ra.mBottomRight.y) return 1;
 		}
 	}
 	return 0;
@@ -1483,6 +1483,18 @@ void fermaTuttiAlBordo() {
 	for (int i : getPostiInCampo()) fermaAlBordo(nullptr, &gPlayerDefinition.mPlayers[i]);
 }
 
+// L'ordine di MUGEN e' movimento, spinta tra i due, controllo dei colpi (sonda "scatto"): chi con uno scatto ha
+// gia' scavalcato l'avversario non lo colpisce piu', e il colpo tocca da dove i due sono stati spinti.
+void spingiPrimaDeiColpi() {
+	for (int i : getPostiInCampo()) {
+		const auto p = &gPlayerDefinition.mPlayers[i];
+		if (p->mIsDestroyed || (isDreamAnyPauseActive() && getPlayerSpeed(p) == 0)) continue;
+		updateStageBorderPost(p);
+		updatePush(p);
+	}
+	aggiornaPosizioniMugenAnimation();
+}
+
 static void aggiungiAiutantiInquadrati(void* tCaller, void* tData) {
 	auto& elenco = *(std::vector<DreamPlayer*>*)tCaller;
 	const auto p = (DreamPlayer*)tData;
@@ -1525,7 +1537,6 @@ static int updateSinglePlayerPreStateMachine(DreamPlayer* p) {
 		updatePlayerHitData(p);
 		updateCameraFollowingFlags(p);
 		updateStageBorderPre(p);
-		updatePush(p);
 		updateWidthFlag(p);
 		updateInvisibilityFlag(p);
 		updateNoJuggleCheckFlag(p);

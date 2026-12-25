@@ -104,7 +104,14 @@ namespace prism {
 	}
 #endif
 
+	static void(*gPrimaDelleCollisioni)() = NULL;
+
+	void setPrimaDelleCollisioni(void(*tFunzione)()) {
+		gPrimaDelleCollisioni = tFunzione;
+	}
+
 	void setupCollisionHandler() {
+		gPrimaDelleCollisioni = NULL;
 		gCollisionHandler.mCollisionLists.clear();
 		gCollisionHandler.mCollisionListPairs.clear();
 		gCollisionHandler.mIsOwningColliders = 0;
@@ -178,6 +185,7 @@ namespace prism {
 	}
 
 	void updateCollisionHandler() {
+		if (gPrimaDelleCollisioni) gPrimaDelleCollisioni();
 		stl_int_map_map(gCollisionHandler.mCollisionListPairs, updateSingleCollisionPair);
 	}
 
