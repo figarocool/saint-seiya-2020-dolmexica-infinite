@@ -1,4 +1,5 @@
 #include "survivalmode.h"
+#include "lingua.h"
 #include "squadre.h"
 
 #include <assert.h>
@@ -130,7 +131,7 @@ static void versusScreenFinishedCB() {
 static void loadResultScreenFromScript(MugenDefScript* tScript) {
 	int isEnabled = getMugenDefIntegerOrDefault(tScript, "survival results screen", "enabled", 0);
 	char* message = getAllocatedMugenDefStringOrDefault(tScript, "survival results screen", "winstext.text", "Congratulations!");
-	strcpy(gSurvivalModeData.mResultMessageFormat, message);
+	snprintf(gSurvivalModeData.mResultMessageFormat, sizeof gSurvivalModeData.mResultMessageFormat, "%s", traduci(message).c_str());
 	Vector3DI font = getMugenDefVectorIOrDefault(tScript, "survival results screen", "winstext.font", Vector3DI(-1, 0, 0));
 	Position2D offset = getMugenDefVector2DOrDefault(tScript, "survival results screen", "winstext.offset", Vector2D(0, 0));
 	int displayTime = getMugenDefIntegerOrDefault(tScript, "survival results screen", "winstext.displaytime", -1);

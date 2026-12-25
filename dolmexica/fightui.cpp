@@ -1,4 +1,5 @@
 #include "fightui.h"
+#include "lingua.h"
 #include "pausecontrollers.h"
 
 #include <assert.h>
@@ -2392,7 +2393,8 @@ void playDreamWinAnimation(char * tName)
 	}
 	else
 	{
-		parseWinText(gFightUIData.mWin.mDisplayedText, gFightUIData.mWin.mText, tName, &gFightUIData.mWin.mDisplayPosition, gFightUIData.mWin.mPosition);
+		auto scritta = traduci(gFightUIData.mWin.mText);
+		parseWinText(gFightUIData.mWin.mDisplayedText, scritta.data(), tName, &gFightUIData.mWin.mDisplayPosition, gFightUIData.mWin.mPosition);
 		playDisplayText(&gFightUIData.mWin.mTextID, gFightUIData.mWin.mDisplayedText, gFightUIData.mWin.mDisplayPosition, gFightUIData.mWin.mFont, gFightUIData.mWin.mTime);
 	}
 	

@@ -19,6 +19,7 @@
 #include <prism/soundeffect.h>
 
 #include "titlescreen.h"
+#include "lingua.h"
 #include "fightscreen.h"
 #include "playerdefinition.h"
 #include "dolmexicastoryscreen.h"
@@ -128,6 +129,7 @@ int main(int argc, char** argv) {
 	}
 
 	initPrismWrapperWithMugenFlags();
+	attivaTraduzioneTesti();
 	loadMugenConfig();
 	loadGlobalVariables(PrismSaveSlot::AMOUNT);
 	setFont("$/rd/fonts/segoe.hdr", "$/rd/fonts/segoe.pkg");

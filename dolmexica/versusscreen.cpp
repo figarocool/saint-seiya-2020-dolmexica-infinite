@@ -1,4 +1,5 @@
 #include "versusscreen.h"
+#include "lingua.h"
 
 #include "squadre.h"
 
@@ -80,6 +81,7 @@ static void loadPlayerAnimationsAndName(int i) {
 
 	getPlayerDefinitionPath(scriptPath, i);
 	getPathToFile(path, scriptPath);
+	const std::string percorsoDef = scriptPath;
 
 	MugenDefScript script;
 	loadMugenDefScript(&script, scriptPath);
@@ -107,6 +109,11 @@ static void loadPlayerAnimationsAndName(int i) {
 		player->mDisplayCharacterName = getAllocatedMugenDefStringVariable(&script, "info", "name");
 	}
 
+	const auto nome = traduciNome(percorsoDef, player->mDisplayCharacterName);
+	freeMemory(player->mDisplayCharacterName);
+	player->mDisplayCharacterName = (char*)allocMemory(nome.size() + 1);
+	strcpy(player->mDisplayCharacterName, nome.c_str());
+
 	unloadMugenDefScript(&script);
 
 	Position pos = player->mPosition;
@@ -130,7 +137,7 @@ static std::string leggiNomePersonaggio(const std::string& tPercorso) {
 	loadMugenDefScript(&script, tPercorso);
 	const auto nome = getSTLMugenDefStringOrDefault(&script, "info", isMugenDefStringVariable(&script, "info", "displayname") ? "displayname" : "name", "");
 	unloadMugenDefScript(&script);
-	return nome;
+	return traduciNome(tPercorso, nome);
 }
 
 // I compagni di squadra compaiono solo col nome, sotto a quello del capo.
@@ -228,7 +235,7 @@ static void loadMatchText() {
 	offset = transformDreamCoordinatesVectorXY(offset, gVersusScreenData.mLocalCoord.x, getScreenSize().x);
 	offset.z = VERSUS_SCREEN_MATCH_TEXT_Z;
 	const auto font = getMugenDefVectorIOrDefault(&gVersusScreenData.mScript, "vs screen", "match.font", Vector3DI(-1, 0, 0));
-	const auto parsedText = parseMatchTextString(text);
+	const auto parsedText = parseMatchTextString(traduci(text));
 
 	gVersusScreenData.mMatchTextID = addMugenTextMugenStyle(parsedText.c_str(), offset, font);
 	setMugenTextScale(gVersusScreenData.mMatchTextID, transformDreamCoordinates(1, gVersusScreenData.mLocalCoord.x, getScreenSize().x));

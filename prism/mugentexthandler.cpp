@@ -856,13 +856,18 @@ void drawMugenText(char* tText, const Position& tPosition, int tFont) {
 	drawSingleText(NULL, textData);
 }
 
+static std::string(*gTraduttore)(const std::string&) = nullptr;
+
+void setMugenTextTranslator(std::string(*tTraduttore)(const std::string&)) { gTraduttore = tTraduttore; }
+
 int addMugenText(const char* tText, const Position& tPosition, int tFont)
 {
+	const std::string scritta = gTraduttore ? gTraduttore(tText) : tText;
 	int id = stl_int_map_push_back(gMugenTextHandler.mHandledTexts, MugenText());
 
 	MugenText& e = gMugenTextHandler.mHandledTexts[id];
-	strcpy(e.mText, tText);
-	strcpy(e.mDisplayText, tText);
+	strcpy(e.mText, scritta.c_str());
+	strcpy(e.mDisplayText, scritta.c_str());
 
 	e.mFont = getUsedMugenFontFromAvailable(tFont);
 	e.mScale = 1;
@@ -1131,8 +1136,9 @@ void changeMugenText(int tID, const char * tText)
 	MugenText* e = &gMugenTextHandler.mHandledTexts[tID];
 	MugenTextAlignment alignment = e->mAlignment;
 	setMugenTextAlignment(tID, MUGEN_TEXT_ALIGNMENT_LEFT);
-	strcpy(e->mText, tText);
-	strcpy(e->mDisplayText, tText);
+	const std::string scritta = gTraduttore ? gTraduttore(tText) : tText;
+	strcpy(e->mText, scritta.c_str());
+	strcpy(e->mDisplayText, scritta.c_str());
 	setMugenTextAlignment(tID, alignment);
 }
 

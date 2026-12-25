@@ -1,4 +1,5 @@
 #include "characterselectscreen.h"
+#include "lingua.h"
 
 #include <assert.h>
 #include <algorithm>
@@ -385,6 +386,15 @@ static int isInOsuModeAndNotOsuStage(MugenDefScript* tScript) {
 	return !stringEqualCaseIndependent(extension, "osu");
 }
 
+// I nomi di questa schermata stanno in memoria chiesta a mano: il vecchio si libera e si mette quello tradotto.
+static char* sostituisciNome(char* tNome, const char* tPercorsoDef) {
+	const auto nome = traduciNome(tPercorsoDef, tNome);
+	freeMemory(tNome);
+	const auto nuovo = (char*)allocMemory(nome.size() + 1);
+	strcpy(nuovo, nome.c_str());
+	return nuovo;
+}
+
 static void addSingleSelectStage(char* tPath) {
 	char path[1024];
 	getStagePath(path, tPath);
@@ -403,6 +413,7 @@ static void addSingleSelectStage(char* tPath) {
 		strcpy(e->mPath, path);
 		e->mName = getAllocatedMugenDefStringVariable(&script, "info", "name");
 		loadSelectStageCredits(e, &script);
+		e->mName = sostituisciNome(e->mName, path);
 		vector_push_back_owned(&gCharacterSelectScreenData.mSelectStages, e);
 	}
 	unloadMugenDefScript(&script);
@@ -542,6 +553,7 @@ static int loadMenuCharacterSpritesAndNameAndReturnWhetherExists(SelectCharacter
 		return 0;
 	}
 
+	const std::string percorsoDef = scriptPath;
 	e.mDisplayCharacterName = nullptr;
 
 	if(!gCharacterSelectScreenData.mHeader.mIsSkippingCharScriptLoading)
@@ -584,6 +596,7 @@ static int loadMenuCharacterSpritesAndNameAndReturnWhetherExists(SelectCharacter
 		}
 
 		loadMenuCharacterCredits(e, &script);
+		e.mDisplayCharacterName = sostituisciNome(e.mDisplayCharacterName, percorsoDef.c_str());
 		
 		unloadMugenDefScript(&script);
 	}
@@ -1585,16 +1598,16 @@ static void updateStageSelection(int i, int tNewStage, int tDoesPlaySound) {
 	char newText[200];
 	if (isSelectedStageRandomStage(tNewStage))
 	{
-		sprintf(newText, "Stage: %s", stage->mName);
+		snprintf(newText, sizeof newText, traduci("Stage: %s").c_str(), traduci(stage->mName).c_str());
 	}
 	else
 	{
 		if (gCharacterSelectScreenData.mSelectScreenType != CHARACTER_SELECT_SCREEN_TYPE_CREDITS) {
-			sprintf(newText, "Stage %d: %s", tNewStage, stage->mName);
+			snprintf(newText, sizeof newText, traduci("Stage %d: %s").c_str(), tNewStage, stage->mName);
 		}
 		else
 		{
-			sprintf(newText, "Stage %d: %s", tNewStage + 1, stage->mName);
+			snprintf(newText, sizeof newText, traduci("Stage %d: %s").c_str(), tNewStage + 1, stage->mName);
 		}
 	}
 	changeMugenText(gCharacterSelectScreenData.mStageSelect.mTextID, newText);

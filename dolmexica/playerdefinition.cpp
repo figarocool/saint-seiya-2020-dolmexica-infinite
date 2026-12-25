@@ -1,4 +1,5 @@
 #include "playerdefinition.h"
+#include "lingua.h"
 #include "squadre.h"
 
 #include <assert.h>
@@ -83,6 +84,8 @@ bool DreamPlayerTargetStableOrder::operator()(const std::pair<int, DreamPlayer*>
 static void loadPlayerHeaderFromScript(DreamPlayerHeader* tHeader, MugenDefScript* tScript) {
 	getMugenDefStringOrDefault(tHeader->mConstants.mName, tScript, "info", "name", "Character");
 	getMugenDefStringOrDefault(tHeader->mConstants.mDisplayName, tScript, "info", "displayname", tHeader->mConstants.mName);
+	// solo il nome mostrato: quello interno serve alle mosse che riconoscono l'avversario
+	snprintf(tHeader->mConstants.mDisplayName, sizeof tHeader->mConstants.mDisplayName, "%s", traduciNome(tHeader->mFiles.mDefinitionPath, std::string(tHeader->mConstants.mDisplayName)).c_str());
 	getMugenDefStringOrDefault(tHeader->mConstants.mVersion, tScript, "info", "versiondate", "09,09,2017");
 	getMugenDefStringOrDefault(tHeader->mConstants.mMugenVersion, tScript, "info", "mugenversion", "1.1");
 	getMugenDefStringOrDefault(tHeader->mConstants.mAuthor, tScript, "info", "author", "John Doe");

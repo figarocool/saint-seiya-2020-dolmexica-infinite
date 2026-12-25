@@ -13,6 +13,7 @@
 #include <prism/geometry.h>
 #include <prism/log.h>
 
+#include "lingua.h"
 #include "config.h"
 #include "playerdefinition.h"
 #include "gamelogic.h"
@@ -147,7 +148,7 @@ static void victoryQuoteScreenTimeFinishedCB(void* /*tCaller*/) {
 	addFadeOut(gVictoryQuoteScreenData.mHeader.mFadeOutTime, gotoNextScreenCB, NULL);
 }
 
-static void loadPlayerAnimationsAndName(MugenDefScript* tPlayerScript, const char* tPath) {
+static void loadPlayerAnimationsAndName(MugenDefScript* tPlayerScript, const char* tPath, const char* tPercorsoDef) {
 	char file[1024];
 	char scriptPath[1024];
 	char name[1024];
@@ -176,6 +177,7 @@ static void loadPlayerAnimationsAndName(MugenDefScript* tPlayerScript, const cha
 	{
 		playerName = getSTLMugenDefStringVariable(tPlayerScript, "info", "name");
 	}
+	playerName = traduciNome(tPercorsoDef, playerName);
 
 	auto pos = gVictoryQuoteScreenData.mHeader.mPlayer.mOffset;
 	pos.z = VICTORY_QUOTE_SCREEN_PLAYER_IMAGE_Z;
@@ -229,7 +231,7 @@ static void loadVictoryQuoteScreen() {
 	getPlayerDefinitionPath(scriptPath, getDreamMatchWinnerIndex());
 	getPathToFile(path, scriptPath);
 	loadMugenDefScript(&script, scriptPath);
-	loadPlayerAnimationsAndName(&script, path);
+	loadPlayerAnimationsAndName(&script, path, scriptPath);
 
 	getMugenDefStringOrDefault(file, &script, "files", "cns", "");
 	assert(strcmp("", file));

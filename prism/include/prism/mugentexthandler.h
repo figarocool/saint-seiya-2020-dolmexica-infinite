@@ -77,6 +77,8 @@ int getMugenFontSpacingY(int tKey);
 ActorBlueprint getMugenTextHandler();
 
 void drawMugenText(char* tText, const Position& tPosition, int tFont);
+// Traduce ogni scritta prima di mostrarla; quello che non conosce lo lascia com'e'.
+void setMugenTextTranslator(std::string(*tTraduttore)(const std::string&));
 int addMugenText(const char* tText, const Position& tPosition, int tFont);
 int addMugenTextMugenStyle(const char* tText, const Position& tPosition, const Vector3DI& tFont);
 void removeMugenText(int tID);

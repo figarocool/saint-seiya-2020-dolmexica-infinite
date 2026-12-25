@@ -1,6 +1,7 @@
 // Schermata Opzioni, rifatta sulle misure di MUGEN 1.1 (vedi foto dell'originale a 960x540).
 // Tutte le coordinate qui sotto sono in punti di quello schermo; "unita()" le porta in quelle del gioco.
 #include "optionsscreen.h"
+#include "lingua.h"
 
 #include <algorithm>
 #include <functional>
@@ -73,6 +74,7 @@ static struct {
 
 	int mTastoGiocatore, mTastoAzione, mTastoFine; // configurazione dei tasti in corso
 	bool mAspettaRilascio;
+	bool mCambiaLingua;		// la pagina va riscritta nella lingua nuova
 } gOpzioni;
 
 static float unita(float t) { return t * getScreenSize().x / LARGHEZZA_ORIGINALE; }
@@ -161,7 +163,7 @@ static void apriGenerale() {
 	aggiungi(0, 0, "Difficulty", [] { return string(difficolta[min(8, max(1, getDifficulty()))]); }, GRIGIO, [](int d) { setDifficulty(min(8, max(1, getDifficulty() + d))); });
 	aggiungi(0, 1, "Life", [] { return to_string(getLifeStartPercentageNumber()) + "%"; }, GRIGIO, [](int d) { setLifeStartPercentageNumber(min(300, max(30, getLifeStartPercentageNumber() + d * 10))); });
 	aggiungi(0, 2, "Time Limit", [] { return isGlobalTimerInfinite() ? string("None") : to_string(getGlobalTimerDuration()); }, GRIGIO, cambiaTempo);
-	aggiungi(0, 3, "Game Speed", [] { const int v = getGlobalGameSpeed(); return !v ? string("Normal") : (v > 0 ? "Fast " : "Slow ") + to_string(abs(v)); }, GRIGIO, [](int d) { setGlobalGameSpeed(min(9, max(-9, getGlobalGameSpeed() + d))); });
+	aggiungi(0, 3, "Game Speed", [] { const int v = getGlobalGameSpeed(); return !v ? string("Normal") : traduci(v > 0 ? "Fast " : "Slow ") + to_string(abs(v)); }, GRIGIO, [](int d) { setGlobalGameSpeed(min(9, max(-9, getGlobalGameSpeed() + d))); });
 	const pair<const char*, TipoVolume> volumi[] = { { "Master Volume", VOLUME_GENERALE }, { "Wave/SFX Volume", VOLUME_EFFETTI }, { "BGM Volume", VOLUME_MUSICA } };
 	for (int i = 0; i < 3; i++) {
 		const auto tipo = volumi[i].second;
@@ -169,6 +171,12 @@ static void apriGenerale() {
 	}
 	aggiungi(0, 7, "Input Config", fisso("(F1)"), GIALLO, nullptr, [] { apri(PAGINA_COMANDI); });
 	aggiungi(0, 8, "Team Mode Config", fisso("(F2)"), GIALLO, nullptr, [] { apri(PAGINA_SQUADRE); });
+	// voce in piu' rispetto all'originale, nella riga che li' resta vuota
+	if (getLingua() != LINGUA_ORIGINALE) aggiungi(0, 9, "Language", [] { return getNomeSceltaLingua(); }, GRIGIO, [](int d) {
+		impostaSceltaLingua((getSceltaLingua() + 1 + d + 4) % 4 - 1);
+		salvaSceltaLingua();
+		gOpzioni.mCambiaLingua = true;
+	});
 	aggiungi(0, 10, "Load/Save", [] { return string(gOpzioni.mSalva ? "Save" : "Load"); }, GRIGIO, [](int) { gOpzioni.mSalva = !gOpzioni.mSalva; }, [] {
 		if (gOpzioni.mSalva) mostraAvviso(salvaOpzioni() ? "Options Saved" : "Could not save options");
 		else mostraAvviso(caricaOpzioni() ? "Options Loaded" : "No saved options");
@@ -203,7 +211,7 @@ static void apriTasti() {
 	for (int g = 0; g < 2; g++) {
 		aggiungi(g, 1, "Config all", fisso(g ? "(F2)" : "(F1)"), GIALLO, nullptr, [g] { iniziaTasto(g, 0, 10); });
 		for (int r = 0; r < 11; r++) {
-			aggiungi(g, 2 + r, nomi[r], [g, r] { return nomeTasto(g, AZIONE_DELLA_RIGA[r]); }, GRIGIO, nullptr, [g, r] { iniziaTasto(g, r, r); });
+			aggiungi(g, 2 + r, r < 4 ? traduci(string("Key ") + nomi[r]) : nomi[r], [g, r] { return nomeTasto(g, AZIONE_DELLA_RIGA[r]); }, GRIGIO, nullptr, [g, r] { iniziaTasto(g, r, r); });
 		}
 		aggiungi(g, 14, "Default", fisso(g ? "(F4)" : "(F3)"), GIALLO, nullptr, [g] { tastiPredefiniti(g); });
 		if (!g) aggiungi(g, 15, "Exit", fisso("(Esc)"), GIALLO, nullptr, [] { apri(PAGINA_COMANDI); });
@@ -293,7 +301,7 @@ static void loadOptionsScreen() {
 	gOpzioni.mTestiFissi.clear();
 	gOpzioni.mAvviso.clear();
 	gOpzioni.mTempo = 0;
-	gOpzioni.mSalva = gOpzioni.mVolumeCambiato = false;
+	gOpzioni.mSalva = gOpzioni.mVolumeCambiato = gOpzioni.mCambiaLingua = false;
 	gOpzioni.mPagina = PAGINA_GENERALE;
 	apri(PAGINA_GENERALE);
 }
@@ -350,6 +358,13 @@ static bool aggiornaAssegnazione() {
 
 static void updateOptionsScreen() {
 	gOpzioni.mTempo++;
+	if (gOpzioni.mCambiaLingua) {
+		gOpzioni.mCambiaLingua = false;
+		const int voce = gOpzioni.mSelezione[0];
+		apri(PAGINA_GENERALE);
+		gOpzioni.mSelezione[0] = voce;
+		aggiornaTesti();
+	}
 	const bool conferma = hasPressedAFlank() || hasPressedStartFlank();
 	const bool annulla = hasPressedBFlank() || hasPressedAbortFlank();
 	if (!gOpzioni.mAvviso.empty()) { // l'avviso si chiude con un tasto
