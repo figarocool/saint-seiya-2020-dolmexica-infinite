@@ -852,3 +852,40 @@ value=7000
     for k in range(len(INSIEME)): c+=f'[State -2, danno]\ntype=VarSet\ntrigger1=teamside=2 && var(1)={k} && var(2)=60\nv={10+k}\nvalue=1000-life\n'
     c+=''.join(punto(n+1,40+14*n,f'20+4*(enemynear,var({10+n}))').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && !ishelper && var(1)>{n}') for n in range(len(INSIEME)))
     open(D14+'/insieme.cns','w').write(c)
+# Quindicesima sonda, "limiti": quali proiettili fuori dai limiti vengono tolti subito. (x, y, vel x, vel y, bordo schermo, bordo livello)
+# Una riga per prova: 20 = tolto, 70 = ancora vivo dopo 5 fotogrammi.
+LIMITI=[(0,-500,0,1,40,40),(0,-500,0,0,40,40),(0,-500,0,-1,40,40),(0,60,0,0,40,40),(0,60,0,1,40,40),(0,60,0,-1,40,40),
+ (400,0,0,0,40,40),(400,0,1,0,40,40),(400,0,-1,0,40,40),(3000,0,0,0,9000,40),(3000,0,1,0,9000,40),(3000,0,-1,0,9000,40)]
+if __name__=='__main__':
+    D15=sys.argv[1]+'/limiti'; os.makedirs(D15,exist_ok=True)
+    for e in ['sff','snd','cmd','air']: shutil.copy(D+f'/sonda.{e}',D15+f'/limiti.{e}')
+    open(D15+'/limiti.def','w').write(open(D+'/sonda.def').read().replace('sonda','limiti'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=A
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+'''
+    for k,(x,y,vx,vy,bs,bl) in enumerate(LIMITI): c+=f'''[State 7000, colpo]
+type=Projectile
+trigger1=teamside=1 && time={100+k*10}
+projid={100+k}
+projanim=0
+projremovetime=200
+projedgebound={bs}
+projstagebound={bl}
+velocity={vx},{vy}
+offset={x},{y}
+attr=S,NP
+hitflag=
+damage=0
+[State 7000, vivo]
+type=VarSet
+trigger1=teamside=1 && time={105+k*10}
+v={10+k}
+value=50*numprojid({100+k})
+'''
+    c+='[Statedef -2]\n'+''.join(punto(n+1,8+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && stateno=7000 && time>{105+10*n}') for n in range(12))
+    open(D15+'/limiti.cns','w').write(c)

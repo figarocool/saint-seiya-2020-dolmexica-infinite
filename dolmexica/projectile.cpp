@@ -116,9 +116,14 @@ static int updateProjectileBoundsAndReturnIfOver(Projectile* e) {
 	const auto stageRight = getDreamStageBoundRight(getDreamMugenStageHandlerCameraCoordinateP());
 	const auto leftOfStageOffset = stageLeft - x;
 	const auto rightOfStageOffset = x - stageRight;
-	const auto maxiStageBound = max(leftOfStageOffset, rightOfStageOffset);
 
-	if (maxiEdgeBound > e->mEdgeBound || maxiStageBound > e->mStageBound || (y < e->mLowerBound || y > e->mUpperBound)) {
+	// Misurato con la sonda "limiti": il bordo dello schermo toglie sempre il proiettile, quello del livello e l'altezza solo se si sta
+	// allontanando (cosi' le meteore di Apollo possono nascere a quota -500 e cadere).
+	const auto velX = getPlayerVelocityX(e->mPlayer, getDreamMugenStageHandlerCameraCoordinateP()) * (getPlayerIsFacingRight(e->mPlayer) ? 1 : -1);
+	const auto velY = getPlayerVelocityY(e->mPlayer, getDreamMugenStageHandlerCameraCoordinateP());
+	const auto isOltreLivello = (velX < 0 && leftOfStageOffset > e->mStageBound) || (velX > 0 && rightOfStageOffset > e->mStageBound);
+	const auto isOltreAltezza = (velY < 0 && y < e->mLowerBound) || (velY > 0 && y > e->mUpperBound);
+	if (maxiEdgeBound > e->mEdgeBound || isOltreLivello || isOltreAltezza) {
 		removeProjectile(e->mPlayer);
 		return 1;
 	}
