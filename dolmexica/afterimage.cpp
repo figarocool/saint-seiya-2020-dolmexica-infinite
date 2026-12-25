@@ -42,7 +42,8 @@ static void addHistoryBufferElement(DreamPlayer* tPlayer) {
 	setMugenAnimationTransparency(e.mAnimationElement, getMugenAnimationTransparency(tPlayer->mAnimationElement));
 	e.mWasVisible = getMugenAnimationVisibility(tPlayer->mAnimationElement);
 	setMugenAnimationVisibility(e.mAnimationElement, 0);
-	setMugenAnimationColor(e.mAnimationElement, afterImage.mStartColor.x, afterImage.mStartColor.y, afterImage.mStartColor.z);
+	setMugenAnimationDestinationTransparency(e.mAnimationElement, afterImage.mAlfaFondo);
+	setMugenAnimationColorFactor(e.mAnimationElement, afterImage.mColore);
 	setMugenAnimationColorInverted(e.mAnimationElement, afterImage.mIsColorInverted);
 	afterImage.mHistoryBuffer.push_front(e);
 }
@@ -61,7 +62,7 @@ void removePlayerAfterImage(DreamPlayer* p)
 	}
 }
 
-void addAfterImage(DreamPlayer* tPlayer, int tHistoryBufferLength, int tDuration, int tTimeGap, int tFrameGap, const Vector3D& tStartColor, const Vector3D& tColorAdd, const Vector3D& tColorMultiply, int tIsColorInverted, BlendType tBlendType)
+void addAfterImage(DreamPlayer* tPlayer, int tHistoryBufferLength, int tDuration, int tTimeGap, int tFrameGap, const Vector3D& tLuminosita, const Vector3D& tContrasto, float tColore, const Vector3D& tColorAdd, const Vector3D& tColorMultiply, int tIsColorInverted, BlendType tBlendType, float tAlfaFondo)
 {
 	DreamPlayerAfterImage& afterImage = tPlayer->mAfterImage;
 	afterImage.mHistoryBufferLength = tHistoryBufferLength;
@@ -69,7 +70,10 @@ void addAfterImage(DreamPlayer* tPlayer, int tHistoryBufferLength, int tDuration
 	afterImage.mDuration = tDuration;
 	afterImage.mTimeGap = std::max(1, tTimeGap);
 	afterImage.mFrameGap = std::max(1, tFrameGap);
-	afterImage.mStartColor = tStartColor;
+	afterImage.mLuminosita = tLuminosita;
+	afterImage.mContrasto = tContrasto;
+	afterImage.mColore = tColore;
+	afterImage.mAlfaFondo = tAlfaFondo;
 	afterImage.mColorAdd = tColorAdd;
 	afterImage.mColorMultiply = tColorMultiply;
 	afterImage.mIsColorInverted = tIsColorInverted;
@@ -110,21 +114,27 @@ static void updateRemovingAfterImage(DreamPlayer* tPlayer) {
 typedef struct {
 	DreamPlayer* mPlayer;
 	int mIndex;
-	Vector3D mColor;
 } HistoryBufferUpdateCaller;
 
+// Come MUGEN (sonda "scia"): si vedono le copie vecchie di framegap, 2 * framegap... fotogrammi, mai quella appena presa.
+// La numero n ha colore ((c + palbright + n * paladd) * palcontrast) * palmul^n; "palpostbright" non conta.
 static void updateSingleHistoryBuffer(HistoryBufferUpdateCaller* tCaller, AfterImageHistoryBufferEntry& e) {
 	DreamPlayerAfterImage& afterImage = tCaller->mPlayer->mAfterImage;
 
-	if (tCaller->mIndex++ % afterImage.mFrameGap) {
+	const auto indice = tCaller->mIndex++;
+	if (!indice || indice % afterImage.mFrameGap || indice >= afterImage.mHistoryBufferLength) {
 		setMugenAnimationVisibility(e.mAnimationElement, 0);
 		return;
 	}
+	const auto numero = indice / afterImage.mFrameGap - 1;
 	auto p = getMugenAnimationPositionReference(e.mAnimationElement);
-	p->z = getMugenAnimationPosition(tCaller->mPlayer->mAnimationElement).z - ((tCaller->mIndex / afterImage.mFrameGap) + 1) * 0.01f;
+	p->z = getMugenAnimationPosition(tCaller->mPlayer->mAnimationElement).z - (numero + 1) * 0.01f;
 	setMugenAnimationVisibility(e.mAnimationElement, e.mWasVisible);
-	setMugenAnimationColor(e.mAnimationElement, tCaller->mColor.x, tCaller->mColor.y, tCaller->mColor.z);
-	tCaller->mColor = (tCaller->mColor + afterImage.mColorAdd) * afterImage.mColorMultiply;
+	auto fattore = afterImage.mContrasto;
+	for (int i = 0; i < numero; i++) fattore = fattore * afterImage.mColorMultiply;
+	const auto aggiunta = afterImage.mLuminosita + afterImage.mColorAdd * float(numero); // il disegno la somma prima di moltiplicare
+	setMugenAnimationColor(e.mAnimationElement, fattore.x, fattore.y, fattore.z);
+	setMugenAnimationColorOffset(e.mAnimationElement, aggiunta.x, aggiunta.y, aggiunta.z);
 }
 
 static void updateActiveHistoryBuffer(DreamPlayer* tPlayer) {
@@ -134,7 +144,6 @@ static void updateActiveHistoryBuffer(DreamPlayer* tPlayer) {
 	HistoryBufferUpdateCaller caller;
 	caller.mPlayer = tPlayer;
 	caller.mIndex = 0;
-	caller.mColor = afterImage.mStartColor;
 	stl_list_map(afterImage.mHistoryBuffer, updateSingleHistoryBuffer, &caller);
 }
 

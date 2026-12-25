@@ -4915,7 +4915,7 @@ static int handleAfterImageGeneral(AfterImageController* e, DreamPlayer* tPlayer
 	evaluateDreamAssignmentAndReturnAsThreeIntegersWithDefaultValues(&e->mPalBright, tPlayer, &palBright.x, &palBright.y, &palBright.z, 30, 30, 30);
 	evaluateDreamAssignmentAndReturnAsThreeIntegersWithDefaultValues(&e->mPalContrast, tPlayer, &palContrast.x, &palContrast.y, &palContrast.z, 120, 120, 220);
 	evaluateDreamAssignmentAndReturnAsThreeIntegersWithDefaultValues(&e->mPalPostBright, tPlayer, &palPostBright.x, &palPostBright.y, &palPostBright.z, 0, 0, 0);
-	const auto startColor = (((Vector3DI(palColor, palColor, palColor) + palBright) * palContrast) / 256.0 + palPostBright) / 255.0;
+	(void)palPostBright; // MUGEN lo legge ma non lo usa (sonda "scia")
 	evaluateDreamAssignmentAndReturnAsThreeIntegersWithDefaultValues(&e->mPalAdd, tPlayer, &palAdd.x, &palAdd.y, &palAdd.z, 10, 10, 25);
 	const auto colorAdd = palAdd / 255.0;
 	evaluateDreamAssignmentAndReturnAsThreeFloatsWithDefaultValues(&e->mPalMul, tPlayer, &colorMul.x, &colorMul.y, &colorMul.z, 0.65f, 0.65f, 0.75f);
@@ -4923,17 +4923,12 @@ static int handleAfterImageGeneral(AfterImageController* e, DreamPlayer* tPlayer
 	evaluateDreamAssignmentAndReturnAsOneIntegerWithDefaultValue(&e->mFrameGap, tPlayer, &frameGap, 4);
 	evaluateDreamAssignmentAndReturnAsString(blendTypeString, &e->mTrans, tPlayer);
 
-	if (blendTypeString == "none") {
-		blendType = BLEND_TYPE_NORMAL;
-	}
-	else if (blendTypeString == "add" || blendTypeString == "add1") {
-		blendType = BLEND_TYPE_ADDITION;
-	}
-	else {
-		blendType = BLEND_TYPE_SUBTRACTION;
-	}
+	blendType = BLEND_TYPE_NORMAL; // anche "addalpha" vale come "none"
+	if (blendTypeString == "add" || blendTypeString == "add1") blendType = BLEND_TYPE_ADDITION;
+	else if (blendTypeString == "sub") blendType = BLEND_TYPE_SUBTRACTION;
+	const auto alfaFondo = (blendTypeString == "add1") ? 0.5f : 1.0f; // con "add1" sotto ogni copia lo sfondo si dimezza
 
-	addAfterImage(tHelper, historyBufferLength, duration, timeGap, frameGap, startColor, colorAdd, colorMul, palInvertAll, blendType);
+	addAfterImage(tHelper, historyBufferLength, duration, timeGap, frameGap, palBright / 255.0, palContrast / 256.0, std::min(palColor, 256) / 256.0f, colorAdd, colorMul, palInvertAll, blendType, alfaFondo);
 	return 0;
 }
 

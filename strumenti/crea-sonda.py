@@ -3130,3 +3130,32 @@ if __name__=='__main__':
                 b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
                 b=b.encode()
             open(D63+f'/{nome}.{e}','wb').write(b)
+# Sessantatreesima sonda, "scia0..22": i colori della scia (AfterImage). P1 corre di 6 punti a fotogramma, una copia ogni 4; poi Pause ferma tutto. Sfondo reso grigio 100 con BGPalFX.
+# Si leggono i colori delle copie con scia.py. (figura: 0 verde 1 viola, righe dell'AfterImage;
+# 'viola' = sfondo viola scuro; 'lento' = mezzo punto a fotogramma senza pausa, con length, timegap, framegap)
+BASESCIA='palcolor=256\npalinvertall=0\npalbright=0,0,0\npalcontrast=256,256,256\npalpostbright=0,0,0\npaladd=0,0,0\npalmul=1,1,1\n'
+SCIA=[(0,''),(1,''),(0,'trans=none\n'+BASESCIA),(0,'trans=add\n'+BASESCIA.replace('256,256,256','128,128,128')),(0,'trans=add1\n'+BASESCIA.replace('256,256,256','128,128,128')),(0,'trans=sub\n'+BASESCIA.replace('256,256,256','64,64,64')),
+    (0,'trans=none\n'+BASESCIA.replace('palbright=0,0,0','palbright=40,0,80').replace('256,256,256','128,128,256').replace('palpostbright=0,0,0','palpostbright=0,20,30')),(1,'trans=none\n'+BASESCIA.replace('palbright=0,0,0','palbright=40,0,80').replace('256,256,256','128,128,256').replace('palpostbright=0,0,0','palpostbright=0,20,30')),
+    (0,'trans=none\n'+BASESCIA.replace('paladd=0,0,0','paladd=10,10,25').replace('palmul=1,1,1','palmul=.65,.65,.75')),(0,'trans=none\n'+BASESCIA.replace('palcolor=256','palcolor=100')),(1,'trans=none\n'+BASESCIA.replace('palinvertall=0','palinvertall=1').replace('256,256,256','128,128,128')),
+    (0,'trans=add1\npalcontrast=200,0,0\npalbright=10,10,10\n'),
+    (0,'trans=none\n'+BASESCIA.replace('256,256,256','128,128,128'),'viola'),(0,'trans=add\n'+BASESCIA.replace('256,256,256','128,128,128'),'viola'),(0,'trans=add1\n'+BASESCIA.replace('256,256,256','128,128,128'),'viola'),(1,'trans=sub\n'+BASESCIA.replace('256,256,256','128,128,128'),'viola'),(0,'trans=addalpha\n'+BASESCIA.replace('256,256,256','128,128,128'),'viola'),
+    (0,'trans=add1\npalcontrast=200,0,0\npalbright=10,10,10\n','viola'),(0,'trans=none\n'+BASESCIA,'lento',(60,1,30)),(0,'trans=none\n'+BASESCIA,'lento',(30,2,15)),(0,'trans=none\n'+BASESCIA,'lento',(59,1,20)),(0,'trans=none\n'+BASESCIA,'lento',(61,1,30)),(0,'trans=none\n'+BASESCIA,'lento',(20,1,7))]
+if __name__=='__main__':
+    for k,(figura,righe,*altro) in enumerate(SCIA):
+        come=altro[0] if altro else ''; lung,salto,copie=altro[1] if len(altro)>1 else (36,1,4)
+        nome=f'scia{k}'; D64=sys.argv[1]+'/'+nome; os.makedirs(D64,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                if figura: b=b.replace('xscale=1','xscale=5').replace('yscale=1','yscale=15')
+                b+=f'[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-120,140)\ny={-30 if figura else 0}\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                if figura: b+='[State 7000, viola]\ntype=ChangeAnim\ntrigger1=time=0 && teamside=1\nvalue=7001\n'
+                b+=capo40(7010).replace('7102','7001' if figura else '0')
+                b+='[State 7010, grigio]\ntype=BGPalFX\ntrigger1=time=0\ntime=3000\nmul=0,0,0\nadd=100,100,100\n[State 7010, scia]\ntype=AfterImage\ntrigger1=time=1\ntime=3000\nlength='+f'{lung}\ntimegap={salto}\nframegap={copie}\n'+righe
+                b+='[State 7010, corre]\ntype=VelSet\ntrigger1=1\nx='+('.5' if come=='lento' else '6')+'\n[State 7010, ferma]\ntype=Pause\ntrigger1='+('0 && ' if come=='lento' else '')+'time=40\ntime=3000\n'
+                if come=='viola': b+='[State 7010, fondo]\ntype=Explod\ntrigger1=time=0\nanim=7001\nid=99\npostype=left\npos=160,120\nscale=100,60\nsprpriority=-5\nbindtime=-1\nremovetime=-1\npausemovetime=-1\nownpal=1\npalfx.time=-1\npalfx.mul=128,128,128\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b=b.encode()
+            open(D64+f'/{nome}.{e}','wb').write(b)
