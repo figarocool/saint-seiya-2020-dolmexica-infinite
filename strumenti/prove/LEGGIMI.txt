@@ -17,3 +17,4 @@ temporanea S (scritta in cima ai file) e a /dev/shm; dopo un riavvio vanno ricre
 - righe.py, statid.py  valori precisi di una sonda; stato di P2 fotogramma per fotogramma dai filmati di mossed.sh
 - dopo ogni modifica al menu o ai caratteri rifare massa2.sh e modo.sh: le sonde partono gia' dentro la lotta e non se ne accorgono
 - tempi.py, volto.sh  fluidita' (file scritto con CDZ_TEMPI=file) e foto della barra della vita per ogni casella
+- memoria.sh  una partita per casella con il controllo della memoria (Makefile.pc CONTROLLO=1): trova gli errori che non fermano subito il gioco

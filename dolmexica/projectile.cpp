@@ -213,12 +213,14 @@ void handleProjectileHit(DreamPlayer* tProjectile, int tWasGuarded, int tWasCanc
 	e->mMissHitNow = 1; // il colpo stesso conta: con projmisstime 4 si colpisce ogni 4 fotogrammi
 
 	DreamPlayer* owner = tProjectile->mParent;
-	owner->mHasLastContactProjectile = 1;
-	owner->mLastContactProjectileTime = 0;
-	owner->mLastContactProjectileID = e->mID;
-	owner->mLastContactProjectileWasCanceled = tWasCanceled;
-	owner->mLastContactProjectileWasGuarded = !tWasCanceled && tWasGuarded;
-	owner->mLastContactProjectileWasHit = !tWasCanceled && !tWasGuarded;
+	if (owner) { // chi l'ha lanciato puo' essere gia' sparito
+		owner->mHasLastContactProjectile = 1;
+		owner->mLastContactProjectileTime = 0;
+		owner->mLastContactProjectileID = e->mID;
+		owner->mLastContactProjectileWasCanceled = tWasCanceled;
+		owner->mLastContactProjectileWasGuarded = !tWasCanceled && tWasGuarded;
+		owner->mLastContactProjectileWasHit = !tWasCanceled && !tWasGuarded;
+	}
 
 	e->mHitAmountBeforeVanishing--;
 	if (e->mHitAmountBeforeVanishing > 0) {

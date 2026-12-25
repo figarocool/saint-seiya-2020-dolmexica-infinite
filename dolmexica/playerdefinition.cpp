@@ -1399,6 +1399,10 @@ static void removeDestroyedPlayerReferencesFromSinglePlayer(DreamPlayer* tPlayer
 	if (tPlayer == tDestroyedPlayer) return;
 
 	tPlayer->mReceivedReversalDefPlayers.erase(tDestroyedPlayer);
+	if (tPlayer->mLanciatoreUltimoColpo == tDestroyedPlayer) tPlayer->mLanciatoreUltimoColpo = nullptr;
+	// Un proiettile vive anche piu' a lungo dell'helper che l'ha lanciato: senza questo, colpendo scriveva nella memoria gia' liberata
+	// e il gioco si fermava piu' tardi, a caso.
+	if (isPlayerProjectile(tPlayer) && tPlayer->mParent == tDestroyedPlayer) tPlayer->mParent = nullptr;
 
 	auto it = tPlayer->mActiveTargets.begin();
 	while (it != tPlayer->mActiveTargets.end()) {
@@ -1838,7 +1842,7 @@ static void setPlayerHitStates(DreamPlayer* p, DreamPlayer* tOtherPlayer, int tH
 	int enemyStateBefore = getPlayerState(p);
 	if (getActiveHitDataPlayer1StateNumber(p) != -1) {
 		// con un proiettile il p1stateno vale per chi lo ha lanciato
-		if (isPlayerProjectile(tOtherPlayer)) changePlayerState(tOtherPlayer->mParent, getActiveHitDataPlayer1StateNumber(p));
+		if (isPlayerProjectile(tOtherPlayer)) { if (tOtherPlayer->mParent) changePlayerState(tOtherPlayer->mParent, getActiveHitDataPlayer1StateNumber(p)); }
 		else assegnaStatoDaEseguireDopo(tOtherPlayer->mRegisteredStateMachine, getStatoPerChiEMorto(tOtherPlayer, getActiveHitDataPlayer1StateNumber(p)));
 	}
 	int enemyStateAfter = getPlayerState(p);
