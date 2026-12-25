@@ -19,6 +19,7 @@
 
 typedef struct {
 	int mIsActive;
+	int mIsNuova; // non ha preso il posto di un'altra in corso
 	DreamPlayer* mPlayer;
 
 	int mNow;
@@ -44,6 +45,7 @@ typedef struct {
 
 typedef struct {
 	int mIsActive;
+	int mIsNuova; // non ha preso il posto di un'altra in corso
 	DreamPlayer* mPlayer;
 
 	int mNow;
@@ -70,6 +72,7 @@ static void loadPauseControllerHandler(void*) {
 }
 
 static void setSuperPauseInactive();
+static void togliEffettiSuperPausa();
 static void setPauseInactive();
 
 static void updateSuperPause() {
@@ -109,12 +112,8 @@ ActorBlueprint getPauseControllerHandler() {
 
 int setDreamSuperPauseActiveAndReturnIfWorked(DreamPlayer * tPlayer)
 {
-	if (gPauseControllerData.mSuperPause.mIsActive || gPauseControllerData.mSuperPause.mWasFinishedThisFrame)
-	{
-		setSuperPauseInactive();
-		gPauseControllerData.mSuperPause.mWasFinishedThisFrame = 0;
-		return 0;
-	}
+	if (gPauseControllerData.mSuperPause.mIsActive) togliEffettiSuperPausa(); // una nuova pausa prende il posto di quella in corso (misurato con la sonda "pause")
+	gPauseControllerData.mSuperPause.mIsNuova = !gPauseControllerData.mSuperPause.mIsActive;
 	gPauseControllerData.mSuperPause.mIsActive = 1;
 	gPauseControllerData.mSuperPause.mPlayer = tPlayer;
 	return 1;
@@ -127,7 +126,7 @@ int isDreamSuperPauseActive()
 
 int getDreamSuperPauseTimeSinceStart()
 {
-	return gPauseControllerData.mSuperPause.mNow;
+	return gPauseControllerData.mSuperPause.mNow > 0 ? gPauseControllerData.mSuperPause.mNow : 0;
 }
 
 DreamPlayer* getDreamSuperPauseOwner()
@@ -135,27 +134,33 @@ DreamPlayer* getDreamSuperPauseOwner()
 	return gPauseControllerData.mSuperPause.mPlayer;
 }
 
-static void setSuperPauseInactive() {
-	if (!gPauseControllerData.mSuperPause.mIsActive) return;
-
-	if (gPauseControllerData.mSuperPause.mHasAnimation) {
-		removeMugenAnimation(gPauseControllerData.mSuperPause.mMugenAnimationElement);
-	}
-	if (gPauseControllerData.mSuperPause.mIsDarkening) {
-		removeHandledAnimation(gPauseControllerData.mSuperPause.mDarkeningAnimationElement);
-	}
-	gPauseControllerData.mSuperPause.mIsActive = 0;
-
+// Se resta attiva l'altra pausa non si tocca nessuno: ognuno riparte o resta fermo da solo al proprio aggiornamento.
+static void ripartiDopoPausa() {
 	if (!isDreamAnyPauseActive()) {
 		setPlayersSpeed(1);
 		setExplodsSpeed(1);
-		setDreamMugenStageHandlerSpeed(1);
 	}
+	const auto isSfondoFermo = (gPauseControllerData.mSuperPause.mIsActive && gPauseControllerData.mSuperPause.mIsPausingBG) || (gPauseControllerData.mPause.mIsActive && gPauseControllerData.mPause.mIsPausingBG);
+	setDreamMugenStageHandlerSpeed(isSfondoFermo ? 0.0f : 1.0f);
+}
+
+static void togliEffettiSuperPausa() {
+	if (gPauseControllerData.mSuperPause.mHasAnimation) removeMugenAnimation(gPauseControllerData.mSuperPause.mMugenAnimationElement);
+	if (gPauseControllerData.mSuperPause.mIsDarkening) removeHandledAnimation(gPauseControllerData.mSuperPause.mDarkeningAnimationElement);
+}
+
+static void setSuperPauseInactive() {
+	if (!gPauseControllerData.mSuperPause.mIsActive) return;
+
+	togliEffettiSuperPausa();
+	gPauseControllerData.mSuperPause.mIsActive = 0;
+
+	ripartiDopoPausa();
 }
 
 void setDreamSuperPauseTime(DreamPlayer* /*tPlayer*/, int tTime)
 {
-	gPauseControllerData.mSuperPause.mNow = 1;
+	gPauseControllerData.mSuperPause.mNow = gPauseControllerData.mSuperPause.mIsNuova ? -1 : 0; // cosi' le durate sono quelle dell'originale
 	gPauseControllerData.mSuperPause.mDuration = tTime;
 }
 
@@ -274,7 +279,7 @@ void setDreamSuperPausePlayerUnhittability(DreamPlayer* /*tPlayer*/, int tIsUnhi
 
 void setDreamPauseTime(DreamPlayer* /*tPlayer*/, int tTime)
 {
-	gPauseControllerData.mPause.mNow = 1;
+	gPauseControllerData.mPause.mNow = gPauseControllerData.mPause.mIsNuova ? -1 : 0; // cosi' le durate sono quelle dell'originale
 	gPauseControllerData.mPause.mDuration = tTime;
 }
 
@@ -304,12 +309,7 @@ void setDreamPauseIsPausingBG(DreamPlayer* /*tPlayer*/, int tIsPausingBG)
 
 int setDreamPauseActiveAndReturnIfWorked(DreamPlayer * tPlayer)
 {
-	if (gPauseControllerData.mPause.mIsActive || gPauseControllerData.mPause.mWasFinishedThisFrame)
-	{
-		setPauseInactive();
-		gPauseControllerData.mPause.mWasFinishedThisFrame = 0;
-		return 0;
-	}
+	gPauseControllerData.mPause.mIsNuova = !gPauseControllerData.mPause.mIsActive;
 	gPauseControllerData.mPause.mIsActive = 1;
 	gPauseControllerData.mPause.mPlayer = tPlayer;
 	return 1;
@@ -320,11 +320,7 @@ static void setPauseInactive() {
 
 	gPauseControllerData.mPause.mIsActive = 0;
 
-	if (!isDreamAnyPauseActive()) {
-		setPlayersSpeed(1);
-		setExplodsSpeed(1);
-		setDreamMugenStageHandlerSpeed(1);
-	}
+	ripartiDopoPausa();
 }
 
 int isDreamPauseActive()
@@ -334,7 +330,7 @@ int isDreamPauseActive()
 
 int getDreamPauseTimeSinceStart()
 {
-	return gPauseControllerData.mPause.mNow;
+	return gPauseControllerData.mPause.mNow > 0 ? gPauseControllerData.mPause.mNow : 0;
 }
 
 DreamPlayer* getDreamPauseOwner()

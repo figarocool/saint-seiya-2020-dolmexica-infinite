@@ -1192,7 +1192,10 @@ static void updatePlayerPhysicsClamp(DreamPlayer* p) {
 
 static void clearPlayerReceivedHits(DreamPlayer* p);
 
+static void updatePlayerRisveglioInPausa(DreamPlayer* p);
+
 static void updateSingleProjectilePreStateMachine(DreamPlayer* p) {
+	updatePlayerRisveglioInPausa(p);
 	p->mTimeDilatationNow += p->mTimeDilatation;
 	p->mTimeDilatationUpdates = (int)p->mTimeDilatationNow;
 	p->mTimeDilatationNow -= p->mTimeDilatationUpdates;
@@ -1293,6 +1296,17 @@ static void updatePlayerHitShake(DreamPlayer* p) {
 }
 
 static void setSinglePlayerSpeed(DreamPlayer* p, float tSpeed);
+
+// Se una pausa ne sostituisce un'altra, chi era fermo ma nella nuova puo' muoversi riparte.
+static void updatePlayerRisveglioInPausa(DreamPlayer* p) {
+	if (!isDreamAnyPauseActive() || getPlayerSpeed(p) != 0) return;
+
+	const auto isSuper = isDreamSuperPauseActive();
+	const auto tempo = isSuper ? getDreamSuperPauseTimeSinceStart() : getDreamPauseTimeSinceStart();
+	const auto isProprietario = p == (isSuper ? getDreamSuperPauseOwner() : getDreamPauseOwner());
+	const auto tempoProprietario = isProprietario ? (isSuper ? getDreamSuperPauseMoveTime() : getDreamPauseMoveTime()) : 0;
+	if (std::max(isSuper ? p->mSuperMoveTime : p->mPauseMoveTime, tempoProprietario) > tempo) setSinglePlayerSpeed(p, 1);
+}
 
 static int updatePlayerSuperPauseStopAndReturnIfStopped(DreamPlayer* p) {
 	if(!isDreamSuperPauseActive()) return 0;
@@ -1463,6 +1477,8 @@ static void updateCameraFollowingFlags(DreamPlayer* p) {
 static int updateSinglePlayerPreStateMachine(DreamPlayer* p) {
 	setProfilingSectionMarkerCurrentFunction();
 
+	updatePlayerRisveglioInPausa(p);
+	if (isDreamAnyPauseActive() && getPlayerSpeed(p) == 0 && !p->mIsDestroyed) updatePlayerReceivedHits(p); // chi e' fermo puo' comunque essere colpito
 	p->mTimeDilatationNow += p->mTimeDilatation;
 	p->mTimeDilatationUpdates = (int)p->mTimeDilatationNow;
 	p->mTimeDilatationNow -= p->mTimeDilatationUpdates;
@@ -2274,7 +2290,6 @@ static void handleReversalDefHit(DreamPlayer* p, DreamPlayer* tOtherPlayer) {
 static int isPlayerHitStillValidAfterReceive(DreamPlayer* tOtherPlayer) {
 	if (!isValidPlayerOrProjectile(tOtherPlayer)) return 0;
 	if (!isInOwnStateMachine(getPlayerRoot(tOtherPlayer)->mRegisteredStateMachine)) return 0;
-	if (isDreamAnyPauseActive()) return 0;
 	return 1;
 }
 
@@ -2380,7 +2395,8 @@ void playerHitCB(void* tData, void* tHitData, int /*tOtherCollisionList*/)
 	if (isPlayerProjectile(p) && (!isPlayerProjectile(otherPlayer) || !isPlayerStateMachineValid(p))) return;
 	if (isPlayerProjectile(otherPlayer) && (!canProjectileHit(otherPlayer) || !isPlayerStateMachineValid(otherPlayer))) return;
 	if (!isInOwnStateMachine(getPlayerRoot(otherPlayer)->mRegisteredStateMachine)) return;
-	if (isDreamAnyPauseActive()) return;
+	// Anche durante una pausa chi puo' muoversi colpisce (misurato con la sonda "pause").
+	if (isDreamAnyPauseActive() && getPlayerSpeed(otherPlayer) == 0) return;
 
 	if (!isReceivedHitDataActive(receivedHitData)) return;
 	if (!checkActiveHitDefAttributeSlots(p, otherPlayer)) return;

@@ -429,3 +429,82 @@ if __name__=='__main__':
         d=open(sys.argv[1]+'/morteM/morteM.'+f,'rb').read().replace(b'morteM',b'morteP')
         if f=='cns': d=d.replace(b'type=CtrlSet\ntrigger1=1\n',b'type=CtrlSet\ntrigger1=teamside=2\n').replace(b'trigger1=time=60\nvalue=0',b'trigger1=0\nvalue=0')
         open(sys.argv[1]+'/morteP/morteP.'+f,'wb').write(d)
+# Nona sonda, "pause": P1 mette in pausa il gioco in otto modi (200 fotogrammi ciascuno) e scrive per quanti fotogrammi
+# P2 e' rimasto fermo. Una riga per prova: 20 + fotogrammi. Serve a capire che cosa succede quando le pause si accavallano.
+PAUSE=[[(0,'SuperPause',60)],[(0,'SuperPause',60),(20,'SuperPause',60)],[(0,'SuperPause',60),(20,'SuperPause',10)],[(0,'Pause',60),(20,'Pause',60)],
+ [(0,'SuperPause',60),(20,'Pause',60)],[(0,'Pause',60),(20,'SuperPause',60)],[(0,'SuperPause',60),(20,'SuperPause',0)],[(0,'Pause',60),(20,'Pause',10)]]
+if __name__=='__main__':
+    import shutil
+    D9=sys.argv[1]+'/pause'; os.makedirs(D9,exist_ok=True)
+    for e in ['sff','snd','air','cmd']: shutil.copy(D+f'/sonda.{e}',D9+f'/pause.{e}')
+    open(D9+'/pause.def','w').write(open(D+'/sonda.def').read().replace('sonda','pause'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, prova]
+type=VarSet
+trigger1=1
+v=1
+value=time/200
+[State 7000, dentro]
+type=VarSet
+trigger1=1
+v=2
+value=time%200
+'''
+    for k,p in enumerate(PAUSE):
+        for t,tipo,dur in p: c+=f'[State 7000, pausa]\ntype={tipo}\ntrigger1=teamside=1 && var(1)={k} && var(2)={t}+5\ntime={dur}\nmovetime={dur}\n'+('darken=0\nanim=-1\nsound=-1,0\n' if tipo=='SuperPause' else '')
+        c+=f'[State 7000, conto]\ntype=VarSet\ntrigger1=teamside=1 && var(1)={k} && var(2)=195\nv={10+k}\nvalue=var(5)-(enemynear,var(5))-var(6)\n'
+    c+='[State 7000, totale]\ntype=VarSet\ntrigger1=teamside=1 && var(2)=196\nv=6\nvalue=var(5)-(enemynear,var(5))\n'
+    c+='[Statedef -2]\n[State -2, passo]\ntype=VarAdd\ntrigger1=roundstate=2\nv=5\nvalue=1\n'+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && stateno=7000 && var(1)>{n}') for n in range(8))
+    # prove 8 e 9: P1 colpisce DURANTE la pausa; si scrive la vita persa da P2 (diviso 10) prima che la pausa finisca
+    for k,tipo in [(8,'Pause'),(9,'SuperPause')]:
+        i=c.index('[State 7000, totale]')
+        c=c[:i]+f'''[State 7000, vita]
+type=LifeSet
+trigger1=teamside=2 && time=1
+value=1000
+[State 7000, vicino]
+type=PosSet
+trigger1=teamside=1 && var(1)={k} && var(2)=1
+x=(enemynear,pos x)-60
+[State 7000, pausa]
+type={tipo}
+trigger1=teamside=1 && var(1)={k} && var(2)=5
+time=60
+movetime=60
+'''+('darken=0\nanim=-1\nsound=-1,0\n' if k==9 else '')+f'''[State 7000, pugno]
+type=ChangeAnim
+trigger1=teamside=1 && var(1)={k} && var(2)=15
+value=7100
+[State 7000, attacco]
+type=StateTypeSet
+trigger1=teamside=1 && var(1)={k} && var(2)=[15,99]
+movetype=A
+[State 7000, pugno]
+type=HitDef
+trigger1=teamside=1 && var(1)={k} && var(2)=15
+attr=S,NA
+damage={100 if k==8 else 150}
+hitflag=MAF
+guardflag=
+pausetime=0,5
+sparkno=-1
+ground.velocity=0
+[State 7000, basta]
+type=ChangeAnim
+trigger1=teamside=1 && var(1)={k} && var(2)=100
+value=0
+[State 7000, danno]
+type=VarSet
+trigger1=teamside=1 && var(1)={k} && var(2)=50
+v={10+k}
+value=(1000-(enemynear,life))/10
+'''+c[i:]
+    c+=''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && stateno=7000 && var(1)>{n}') for n in (8,9))
+    open(D9+'/pause.air','a').write('\n[Begin Action 7100]\nClsn1: 1\n Clsn1[0] = 0,-60,120,0\nClsn2: 1\n Clsn2[0] = -10,-60,10,0\n0,0,0,0,-1\n')
+    open(D9+'/pause.cns','w').write(c)

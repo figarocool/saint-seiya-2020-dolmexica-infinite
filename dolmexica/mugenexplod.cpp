@@ -1217,6 +1217,11 @@ static int updateSingleExplod(void* tCaller, Explod& tData) {
 	(void)tCaller;
 	Explod* e = &tData;
 
+	if (isDreamAnyPauseActive() && e->mTimeDilatation == 0) { // puo' muoversi nella pausa che ha preso il posto di un'altra
+		const auto isSuper = isDreamSuperPauseActive();
+		if ((isSuper ? e->mSuperMoveTime : e->mPauseMoveTime) > (isSuper ? getDreamSuperPauseTimeSinceStart() : getDreamPauseTimeSinceStart())) setSingleExplodSpeed(e, 1);
+	}
+
 	e->mTimeDilatationNow += e->mTimeDilatation;
 	int updateAmount = (int)e->mTimeDilatationNow;
 	e->mTimeDilatationNow -= updateAmount;
