@@ -1108,6 +1108,8 @@ static void updateAngle(DreamPlayer* p) {
 static void updateScale(DreamPlayer* p) {
 	const auto drawScale = Vector2D(getPlayerScaleX(p), getPlayerScaleY(p)) * p->mTempScale * getPlayerToCameraScale(p);
 	setMugenAnimationDrawScale(p->mAnimationElement, drawScale);
+	// projscale e AngleDraw ingrandiscono solo il disegno: i riquadri seguono la scala del personaggio (sonde "ampio" e "ampio2").
+	setMugenAnimationCollisionScale(p->mAnimationElement, Vector2D(getPlayerScaleX(p), getPlayerScaleY(p)) * getPlayerToCameraScale(p));
 	setMugenAnimationDrawScale(p->mShadow.mAnimationElement, Vector2D(1, -getDreamStageShadowScaleY()) * drawScale);
 	setMugenAnimationDrawScale(p->mReflection.mAnimationElement, Vector2D(1, -1) * drawScale);
 	p->mTempScale = Vector2D(1, 1);
@@ -1225,6 +1227,7 @@ static void updateSingleProjectilePreStateMachine(DreamPlayer* p) {
 	p->mTimeDilatationNow -= p->mTimeDilatationUpdates;
 	for (int currentUpdate = 0; currentUpdate < p->mTimeDilatationUpdates; currentUpdate++) {
 		if (!isValidPlayerOrProjectile(p)) break;
+		if (p->mIsHitPaused) updateHitPause(p);
 		updatePlayerReceivedHits(p);
 	}
 }
@@ -3850,8 +3853,7 @@ static void unpausePlayer(DreamPlayer* p) {
 
 void setPlayerHitPaused(DreamPlayer* p, int tDuration)
 {
-	if (isPlayerProjectile(p)) return;
-	pausePlayer(p);
+	pausePlayer(p); // anche un proiettile si gela per la pausa di chi attacca (sonde "attesa" e "gela")
 
 	p->mIsHitPaused = 1;
 	p->mHitPauseNow = 0;
@@ -4028,9 +4030,15 @@ DreamPlayer * getPlayerHelperOrNullIfNonexistant(DreamPlayer* p, int tID)
 	return caller.mFoundHelper;
 }
 
+static void contaProiettileAttivoCB(void* tCaller, void* tData) {
+	if (!isProiettileFinito((DreamPlayer*)tData)) (*(int*)tCaller)++;
+}
+
 int getPlayerProjectileAmount(DreamPlayer* p)
 {
-	return int_map_size(&p->mProjectiles);
+	int quanti = 0; // chi mostra gia' l'animazione d'impatto non si conta piu' (sonda "gela")
+	int_map_map(&p->mProjectiles, contaProiettileAttivoCB, &quanti);
+	return quanti;
 }
 
 typedef struct {
@@ -4043,7 +4051,7 @@ static void playerProjectileSearchCB(void* tCaller, void* tData) {
 	ProjectileSearchCaller* caller = (ProjectileSearchCaller*)tCaller;
 
 	int id = getProjectileID(projectile);
-	if (id == caller->mSearchID) {
+	if (id == caller->mSearchID && !isProiettileFinito(projectile)) {
 		caller->mAmount++;
 	}
 }

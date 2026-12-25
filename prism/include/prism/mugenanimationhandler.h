@@ -60,6 +60,8 @@ struct MugenAnimationHandlerElement {
 	Position mPlayerPositionReference;
 
 	float mDrawScale;
+	int mHaScalaRiquadri; // se vero i riquadri usano mScalaRiquadri e non la scala del disegno
+	Vector2D mScalaRiquadri;
 
 	Vector2D mBaseDrawScale;
 
@@ -180,6 +182,7 @@ void removeMugenAnimationCameraEffectPositionReference(MugenAnimationHandlerElem
 void setMugenAnimationInvisible(MugenAnimationHandlerElement* tElement);
 void setMugenAnimationVisibility(MugenAnimationHandlerElement* tElement, int tIsVisible);
 void setMugenAnimationDrawScale(MugenAnimationHandlerElement* tElement, const Vector2D& tScale);
+void setMugenAnimationCollisionScale(MugenAnimationHandlerElement* tElement, const Vector2D& tScale);
 void setMugenAnimationDrawSize(MugenAnimationHandlerElement* tElement, const Vector2D& tSize);
 void setMugenAnimationDrawAngle(MugenAnimationHandlerElement* tElement, float tAngle);
 void setMugenAnimationColorOffset(MugenAnimationHandlerElement* tElement, float tR, float tG, float tB);

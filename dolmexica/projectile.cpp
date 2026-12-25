@@ -47,6 +47,8 @@ typedef struct {
 	int mNow;
 	int mMissHitNow;
 	int mHasChangedAnimationFinal;
+	int mIsScaduto;
+	int mHaZeroColpi;
 	int mShouldBeRemoved;
 } Projectile;
 
@@ -97,6 +99,7 @@ static int updateProjectileDurationAndReturnIfOver(Projectile* e) {
 
 	e->mNow++;
 	if (!e->mHasChangedAnimationFinal && e->mNow >= e->mRemoveTime) {
+		e->mIsScaduto = 1;
 		return changeProjectileAnimation(e, e->mRemoveAnimation);
 	}
 	return 0;
@@ -140,6 +143,7 @@ static void updateProjectilePhysics(Projectile* e) {
 }
 
 static void updateProjectileMissTime(Projectile* e) {
+	if (e->mIsScaduto) return; // finito il tempo colpisce ancora (sonda "finito"), ma l'attesa di projmisstime si ferma (sonda "scade7")
 	if (e->mMissHitNow < e->mMissTime) {
 		e->mMissHitNow++;
 	}
@@ -158,13 +162,14 @@ static void updateSingleProjectile(void* tCaller, void* tData) {
 		removeProjectile(e->mPlayer);
 		return;
 	}
+	if (isPlayerHitPaused(e->mPlayer)) return;
 	const auto timeDilationUpdates = getPlayerTimeDilationUpdates(e->mPlayer);
 	for (int currentUpdate = 0; currentUpdate < timeDilationUpdates; currentUpdate++) {
 		updateProjectilePhysics(e);
-		updateProjectileMissTime(e);
 		updateProjectileShadow(e);
 		setPlayerTempScaleActive(e->mPlayer, e->mScale); // "projscale" vale sempre; "proj.doscale" decide solo se si aggiunge la scala del personaggio (sonda "nasce")
 		if (updateProjectileDurationAndReturnIfOver(e)) return;
+		updateProjectileMissTime(e);
 		if (updateProjectileBoundsAndReturnIfOver(e)) return;
 	}
 }
@@ -181,7 +186,8 @@ ActorBlueprint getProjectileHandler() {
 
 void addAdditionalProjectileData(DreamPlayer* tProjectile) {
 	Projectile* e = (Projectile*)allocMemory(sizeof(Projectile));
-	e->mNow = 1;
+	e->mNow = -1; // si vede per projremovetime + 1 fotogrammi (sonda "scade")
+	e->mIsScaduto = 0;
 	e->mHasChangedAnimationFinal = 0;
 	e->mShouldBeRemoved = 0;
 	e->mPlayer = tProjectile;
@@ -327,6 +333,7 @@ void setProjectileHitAmountBeforeVanishing(DreamPlayer* p, int tHitAmount)
 	assert(int_map_contains(&gProjectileData.mProjectileList, p->mProjectileDataID));
 	Projectile* e = (Projectile*)int_map_get(&gProjectileData.mProjectileList, p->mProjectileDataID);
 	e->mHitAmountBeforeVanishing = tHitAmount;
+	e->mHaZeroColpi = tHitAmount <= 0;
 }
 
 void setProjectilMisstime(DreamPlayer* p, int tMissTime)
@@ -443,5 +450,14 @@ int canProjectileHit(DreamPlayer* p)
 	assert(int_map_contains(&gProjectileData.mProjectileList, p->mProjectileDataID));
 	Projectile* e = (Projectile*)int_map_get(&gProjectileData.mProjectileList, p->mProjectileDataID);
 	// Anche mentre mostra l'animazione di scomparsa un proiettile colpisce ancora (sonda "finito").
+	// Gelato non colpisce; con projmisstime 0 pero' riparte gia' nell'ultimo fotogramma della pausa (sonda "attesa6").
+	if (isPlayerHitPaused(p) && (e->mMissTime > 0 || p->mHitPauseNow < p->mHitPauseDuration - 1)) return 0;
+	if (e->mHaZeroColpi) return 0; // nato con projhits 0 (sonda "scade")
 	return e->mMissHitNow >= e->mMissTime;
+}
+
+int isProiettileFinito(DreamPlayer* p)
+{
+	assert(int_map_contains(&gProjectileData.mProjectileList, p->mProjectileDataID));
+	return ((Projectile*)int_map_get(&gProjectileData.mProjectileList, p->mProjectileDataID))->mHasChangedAnimationFinal;
 }

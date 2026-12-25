@@ -145,8 +145,13 @@ static void addSingleHitbox(void* tCaller, void* tData) {
 
 
 	CollisionRect scaledRectangle = *rect;
-	scaledRectangle = scaleGeoRectangleByFactor(scaledRectangle, caller->mElement->mDrawScale);
-	scaledRectangle = scaleGeoRectangleByFactor2D(scaledRectangle, caller->mElement->mBaseDrawScale);
+	if (caller->mElement->mHaScalaRiquadri) {
+		scaledRectangle = scaleGeoRectangleByFactor2D(scaledRectangle, caller->mElement->mScalaRiquadri);
+	}
+	else {
+		scaledRectangle = scaleGeoRectangleByFactor(scaledRectangle, caller->mElement->mDrawScale);
+		scaledRectangle = scaleGeoRectangleByFactor2D(scaledRectangle, caller->mElement->mBaseDrawScale);
+	}
 	if (!caller->mElement->mIsFacingRight) {
 		float xBuffer = scaledRectangle.mTopLeft.x;
 		scaledRectangle.mTopLeft.x = -scaledRectangle.mBottomRight.x;
@@ -318,6 +323,8 @@ MugenAnimationHandlerElement* addMugenAnimation(MugenAnimation* tStartAnimation,
 
 	e.mPlayerPositionReference = tPosition;
 	e.mDrawScale = 1;
+	e.mHaScalaRiquadri = 0;
+	e.mScalaRiquadri = Vector2D(1, 1);
 	e.mBaseDrawScale = Vector2D(1, 1);
 
 	e.mOffset = tPosition;
@@ -548,6 +555,15 @@ void setMugenAnimationDrawAngle(MugenAnimationHandlerElement* e, float tAngle)
 void setMugenAnimationBaseDrawScale(MugenAnimationHandlerElement* e, float tScale)
 {
 	e->mDrawScale = tScale;
+}
+
+// I riquadri di colpo seguono solo la scala del personaggio, non quella del disegno. Se cambia si rifanno subito.
+void setMugenAnimationCollisionScale(MugenAnimationHandlerElement* e, const Vector2D& tScale)
+{
+	if (e->mHaScalaRiquadri && e->mScalaRiquadri.x == tScale.x && e->mScalaRiquadri.y == tScale.y) return;
+	e->mHaScalaRiquadri = 1;
+	e->mScalaRiquadri = tScale;
+	updateHitboxes(e);
 }
 
 void setMugenAnimationBasePosition(MugenAnimationHandlerElement* e, Position * tBasePosition)

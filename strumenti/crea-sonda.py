@@ -3644,3 +3644,109 @@ if __name__=='__main__':
                 b+='[Statedef -2]\n'+''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>61') for n in range(10))
                 b=b.encode()
             open(D84+f'/{nome}.{e}','wb').write(b)
+# Ottantaquattresima sonda, "attesa0..9": ogni quanti fotogrammi colpisce un proiettile secondo projmisstime e pausetime. (projmisstime, pausetime di P1, di P2)
+# Righe: 160+tempi dei colpi dal secondo al settimo, contati dal primo; 160+2*vita persa; 160+posizione del proiettile (velocita' 1) come distanza fra il primo colpo e la sua fine: spostamento/4
+ATTESA=[(3,10,6),(3,0,6),(3,10,0),(0,0,6),(1,0,6),(8,0,6),(0,10,0),(6,0,6),(7,0,6),(3,6,12)]
+if __name__=='__main__':
+    for k,(m,p1,p2) in enumerate(ATTESA):
+        nome=f'attesa{k}'; D85=sys.argv[1]+'/'+nome; os.makedirs(D85,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                b+='[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-60,-20)\ny=0\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010)+f'[State 7010, lancia]\ntype=Projectile\ntrigger1=time=11\nprojid=5\nprojanim=7102\nprojhits=7\nprojmisstime={m}\nprojremovetime=300\noffset=20,0\nvelocity=0,0\nattr=S,HP\nhitflag=MAFD\ndamage=10\npausetime={p1},{p2}\nground.type=high\nground.hittime=15\nground.slidetime=12\nground.velocity=0,-4\nair.velocity=0,-4\nfall=1\ngetpower=0,0\n'
+                b+='[State 7010, vita0]\ntype=VarSet\ntrigger1=gametime<700 && time<=1\nv=31\nvalue=(enemynear,life)\nignorehitpause=1\n'
+                b+='[State 7010, conta]\ntype=VarAdd\ntrigger1=time>2 && var(31)!=(enemynear,life)\nv=30\nvalue=1\nignorehitpause=1\n'
+                b+='[State 7010, primo]\ntype=VarSet\ntrigger1=var(30)=1 && var(31)!=(enemynear,life)\nv=32\nvalue=gametime\nignorehitpause=1\n'
+                for n in range(2,8): b+=f'[State 7010, t]\ntype=VarSet\ntrigger1=var(30)={n} && var(31)!=(enemynear,life)\nv={8+n}\nvalue=gametime-var(32)\nignorehitpause=1\n'
+                b+='[State 7010, prima]\ntype=VarSet\ntrigger1=1\nv=31\nvalue=(enemynear,life)\nignorehitpause=1\n[State 7010, fine]\ntype=VarSet\ntrigger1=1\nv=16\nvalue=2*(1000-(enemynear,life))\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>130') for n in range(7))
+                b=b.encode()
+            open(D85+f'/{nome}.{e}','wb').write(b)
+# Ottantacinquesima sonda, "gela0..11": durante la pausa di chi attacca il proiettile si gela? (projremovetime, pausetime di P1, projhits, velocita', projremove, animazione che finisce)
+# Righe: 160+fotogrammi in cui il proiettile esiste (togliendo 100 se piu' di 100); 160+20*se erano piu' di 100; 160+2*vita persa
+GELA=[(60,10,5,0,1,0),(60,0,5,0,1,0),(300,10,3,8,1,0),(300,0,3,8,1,0),(300,10,1,8,0,0),(300,0,1,8,0,0),(60,10,1,0,0,0),(60,20,1,0,0,0),(-1,10,1,0,1,1),(60,10,2,0,1,1),(60,0,1,0,0,0),(60,10,1,3,0,0)]
+if __name__=='__main__':
+    for k,(rt,p1,h,v,rm,an) in enumerate(GELA):
+        nome=f'gela{k}'; D86=sys.argv[1]+'/'+nome; os.makedirs(D86,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='air': b+=b'\n\n[Begin Action 9300]\nClsn1: 1\n Clsn1[0] = -200,-200,200,60\n0,0,0,0,9\n0,0,0,0,8\n'
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                b+='[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-60,-20)\ny=0\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010)+f'[State 7010, lancia]\ntype=Projectile\ntrigger1=time=11\nprojid=5\nprojanim=7102\n{"projhitanim=9300" if an else ""}\nprojhits={h}\nprojmisstime=3\nprojremove={rm}\nprojremovetime={rt}\noffset=20,0\nvelocity={v},0\nattr=S,HP\nhitflag=MAFD\ndamage=10\npausetime={p1},0\nground.type=high\nground.hittime=15\nground.slidetime=12\nground.velocity=0,-4\nair.velocity=0,-4\nfall=1\ngetpower=0,0\n'
+                b+='[State 7010, dura]\ntype=VarAdd\ntrigger1=numproj>0\nv=30\nvalue=1\nignorehitpause=1\n'
+                b+='[State 7010, fine]\ntype=VarSet\ntrigger1=time=250\nv=10\nvalue=ifelse(var(30)>100,var(30)-100,var(30))\n[State 7010, fine]\ntype=VarSet\ntrigger1=time=250\nv=11\nvalue=20*(var(30)>100)\n[State 7010, fine]\ntype=VarSet\ntrigger1=time=250\nv=12\nvalue=2*(1000-(enemynear,life))\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>251') for n in range(3))
+                b=b.encode()
+            open(D86+f'/{nome}.{e}','wb').write(b)
+# Ottantaseiesima sonda, "scade0..7": quanto dura un proiettile con projremovetime (projremovetime, pausetime di P1, projhits, velocita', projremove, animazione che finisce)
+# Righe: 160+fotogrammi in cui il proiettile esiste (togliendo 100 se piu' di 100); 160+20*se erano piu' di 100; 160+2*vita persa
+SCADE=[(1,0,1,0,0,0),(2,0,1,0,0,0),(5,0,1,0,0,0),(0,0,1,0,0,0),(5,0,1,0,1,0),(20,0,9,0,1,0),(20,0,0,2,1,0),(20,0,99,0,1,1)]
+if __name__=='__main__':
+    for k,(rt,p1,h,v,rm,an) in enumerate(SCADE):
+        nome=f'scade{k}'; D87=sys.argv[1]+'/'+nome; os.makedirs(D87,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='air': b+=b'\n\n[Begin Action 9300]\nClsn1: 1\n Clsn1[0] = -200,-200,200,60\n0,0,0,0,9\n0,0,0,0,8\n'
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                b+='[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-60,-20)\ny=0\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010)+f'[State 7010, lancia]\ntype=Projectile\ntrigger1=time=11\nprojid=5\nprojanim=7102\n{"projhitanim=9300" if an else ""}\nprojhits={h}\nprojmisstime=3\nprojremove={rm}\nprojremovetime={rt}\noffset=20,0\nvelocity={v},0\nattr=S,HP\nhitflag=MAFD\ndamage=10\npausetime={p1},0\nground.type=high\nground.hittime=15\nground.slidetime=12\nground.velocity=0,-4\nair.velocity=0,-4\nfall=1\ngetpower=0,0\n'
+                b+='[State 7010, dura]\ntype=VarAdd\ntrigger1=numproj>0\nv=30\nvalue=1\nignorehitpause=1\n'
+                b+='[State 7010, fine]\ntype=VarSet\ntrigger1=time=250\nv=10\nvalue=ifelse(var(30)>100,var(30)-100,var(30))\n[State 7010, fine]\ntype=VarSet\ntrigger1=time=250\nv=11\nvalue=20*(var(30)>100)\n[State 7010, fine]\ntype=VarSet\ntrigger1=time=250\nv=12\nvalue=2*(1000-(enemynear,life))\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>251') for n in range(3))
+                b=b.encode()
+            open(D87+f'/{nome}.{e}','wb').write(b)
+# Ottantasettesima sonda, "ampio0..7": projscale ingrandisce anche il riquadro di colpo? Proiettile fermo con riquadro -10..10 (x), -20..0 (y), P2 fermo piu' lontano o piu' in alto.
+# (projscale x, y, distanza di P2 dal proiettile, altezza di P2). Riga: 160+vita persa*2 (20 = colpito)
+AMPIO=[('1','1',15,0),('1','1',60,0),('4','1',40,0),('4','1',90,0),('1','4',0,-50),('1','1',0,-50),('.2','1',25,0),('1','1',25,0)]
+if __name__=='__main__':
+    for k,(sx,sy,dx,dy) in enumerate(AMPIO):
+        nome=f'ampio{k}'; D88=sys.argv[1]+'/'+nome; os.makedirs(D88,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='air': b+=b'\n\n[Begin Action 9400]\nClsn1: 1\n Clsn1[0] = -10,-20,10,0\n0,0,0,0,-1\n'
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                b+=f'[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-80,{-60+dx})\ny=0\n[State 7000, alto]\ntype=PosSet\ntrigger1=teamside=2\ny={dy}\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010)+f'[State 7010, lancia]\ntype=Projectile\ntrigger1=time=11\nprojid=5\nprojanim=9400\nprojhits=1\nprojremovetime=60\nprojscale={sx},{sy}\noffset=20,0\nvelocity=0,0\nattr=S,HP\nhitflag=MAFD\ndamage=10\npausetime=0,0\nground.type=high\nground.hittime=15\nground.velocity=0,0\nair.velocity=0,0\ngetpower=0,0\n'
+                b+='[State 7010, fine]\ntype=VarSet\ntrigger1=time=100\nv=10\nvalue=2*(1000-(enemynear,life))\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=punto(1,40,'160+var(10)').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>101')
+                b=b.encode()
+            open(D88+f'/{nome}.{e}','wb').write(b)
+# Ottantottesima sonda, "ampio2_0..9": come "ampio" ma con animazione di due elementi; modo p = proiettile, a = colpo di P1 con AngleDraw scale, s = colpo di P1 con size.xscale/yscale. Proiettile fermo con riquadro -10..10 (x), -20..0 (y), P2 fermo piu' lontano o piu' in alto.
+# (projscale x, y, distanza di P2 dal proiettile, altezza di P2). Riga: 160+vita persa*2 (20 = colpito)
+AMPIO2=[('4','1',40,0,'p'),('1','4',0,-50,'p'),('.2','1',15,0,'p'),('4','1',40,0,'a'),('1','4',0,-50,'a'),('.2','1',15,0,'a'),('4','1',40,0,'s'),('1','4',0,-50,'s'),('.2','1',15,0,'s'),('1','1',40,0,'s')]
+if __name__=='__main__':
+    for k,(sx,sy,dx,dy,modo) in enumerate(AMPIO2):
+        nome=f'ampio2_{k}'; D89=sys.argv[1]+'/'+nome; os.makedirs(D89,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='air': b+=b'\n\n[Begin Action 9400]\nClsn1: 1\n Clsn1[0] = -10,-20,10,0\n0,0,0,0,3\nClsn1: 1\n Clsn1[0] = -10,-20,10,0\n0,0,0,0,3\n'
+            if e=='cns':
+                b=b.decode()
+                if modo=='s': b=re.sub(r'(?im)^ *xscale *=.*$',f'xscale = {sx}',b,count=1); b=re.sub(r'(?im)^ *yscale *=.*$',f'yscale = {sy}',b,count=1); assert f'xscale = {sx}' in b
+                b=b[:b.index('[State 7000, posto]')]
+                b+=f'[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-80,{-60+dx})\ny=0\n[State 7000, alto]\ntype=PosSet\ntrigger1=teamside=2\ny={dy}\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                if modo!='p':
+                    b=b.replace('x=ifelse(teamside=1,-80,','x=ifelse(teamside=1,-60,')
+                    b+=capo40(7010)+f'[State 7010, anima]\ntype=ChangeAnim\ntrigger1=time=11\nvalue=9400\n[State 7010, colpo]\ntype=HitDef\ntrigger1=time=11\nattr=S,NA\nhitflag=MAFD\ndamage=10\npausetime=0,0\nground.type=high\nground.hittime=15\nground.velocity=0,0\nair.velocity=0,0\ngetpower=0,0\n'
+                    if modo=='a': b+=f'[State 7010, scala]\ntype=AngleDraw\ntrigger1=1\nscale={sx},{sy}\n'
+                else: b+=capo40(7010)+f'[State 7010, lancia]\ntype=Projectile\ntrigger1=time=11\nprojid=5\nprojanim=9400\nprojhits=1\nprojremovetime=60\nprojscale={sx},{sy}\noffset=20,0\nvelocity=0,0\nattr=S,HP\nhitflag=MAFD\ndamage=10\npausetime=0,0\nground.type=high\nground.hittime=15\nground.velocity=0,0\nair.velocity=0,0\ngetpower=0,0\n'
+                b+='[State 7010, fine]\ntype=VarSet\ntrigger1=time=100\nv=10\nvalue=2*(1000-(enemynear,life))\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=punto(1,40,'160+var(10)').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>101')
+                b=b.encode()
+            open(D89+f'/{nome}.{e}','wb').write(b)
