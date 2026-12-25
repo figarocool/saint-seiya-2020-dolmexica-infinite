@@ -14,3 +14,5 @@ temporanea S (scritta in cima ai file) e a /dev/shm; dopo un riavvio vanno ricre
 - pari-montaggio.py  fotogrammi dell'originale e nostri agli stessi istanti, uno sopra l'altro
 - dbgscritte.py    legge le scritte di debug dai filmati di mossed.sh / mossep.sh (ASPETTA= secondi prima di filmare, FPS=)
 - schizzo.py, conto.sh  posizione delle scintille dei colpi, movimento del contatore HITS
+- righe.py, statid.py  valori precisi di una sonda; stato di P2 fotogramma per fotogramma dai filmati di mossed.sh
+- dopo ogni modifica al menu o ai caratteri rifare massa2.sh e modo.sh: le sonde partono gia' dentro la lotta e non se ne accorgono

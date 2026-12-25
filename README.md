@@ -19,13 +19,15 @@ Prese dalla versione PC di questo porting (sulla Vita il motore grafico è lo st
 Si gioca dall'inizio alla fine su Linux, Windows e PS Vita, in tutte le modalità del menu, finali compresi.
 
 È molto vicino all'originale ma non identico fotogramma per fotogramma. Il confronto si fa filmando le stesse mosse qui e nel MUGEN 1.1 vero:
-- 141 personaggi, tutti arrivano in fondo senza errori; differenza media 14,4 (0 = immagini identiche), 14 personaggi sopra 25.
-  Quelli guardati a mano fanno la stessa scena ma spostata nel tempo, oppure nell'originale scelgono a caso;
-- regole del motore misurate con circa 160 personaggi di prova fatti apposta (`strumenti/crea-sonda.py`).
+- 141 personaggi, tutti arrivano in fondo senza errori; differenza media 11,9 (0 = immagini identiche), 7 personaggi sopra 25.
+  Tre di questi (008, 024, 089) scendono sotto 13 quando esce la stessa entrata, che il gioco sceglie a sorte; restano 029, 075, 082 e 119;
+- 207 caselle della scelta, una partita ciascuna senza arresti; tutte le modalità del menu e l'Arcade fino al finale;
+- regole del motore misurate con 488 prove su personaggi fatti apposta (`strumenti/crea-sonda.py`): 485 danno lo stesso risultato
+  dell'originale, 3 no (`doppio5`, `doppio6`, `passa1`), più poche altre lasciate fuori (`strappo`, `fila0`, `richiude8`).
 
-Differenze note: qualche mossa molto lunga finisce con i personaggi spostati di qualche punto (per esempio Alberich, circa 25 su 320);
-se per un attimo la telecamera non segue nessuno dei due, l'originale richiude subito lo zoom e qui no; alcune scritte animate possono
-arrivare uno o due fotogrammi prima o dopo.
+Differenze note: nelle mosse molto lunghe i personaggi possono finire spostati di qualche punto (per esempio Alberich, circa 25 su 320)
+o la scena arrivare un po' prima o dopo; se per un attimo la telecamera non segue nessuno dei due, l'originale richiude subito lo zoom
+e qui no; chi attacca vede calare la vita dell'avversario un fotogramma prima.
 Sulla PS Vita è stato provato con l'emulatore Vita3K: la velocità sulla console vera non è ancora stata misurata.
 
 Su PS Vita le modalità in due usano un secondo controller collegato (PS TV o controller esterno; non ancora provato con controller veri).

@@ -21,6 +21,7 @@ namespace prism {
 #ifdef PRISM_GL
 	bool premutoDaCopione(int tTasto, int tGiocatore = 0); // gl/copione.cpp
 	bool secondoNelCopione();
+	bool tastoF1DaCopione();
 #endif
 
 	typedef struct {
@@ -365,7 +366,7 @@ namespace prism {
 	bool premutoTastoFunzione(int tNumero) {
 		static bool prima = false;
 		if (tNumero != 1) return false;
-		const bool ora = gPrismVitaInputData.mController[0].mState.buttons & SCE_CTRL_SELECT;
+		const bool ora = (gPrismVitaInputData.mController[0].mState.buttons & SCE_CTRL_SELECT) || tastoF1DaCopione();
 		const bool appena = ora && !prima;
 		prima = ora;
 		return appena;

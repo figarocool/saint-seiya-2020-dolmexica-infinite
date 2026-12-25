@@ -21,7 +21,7 @@ f=[(k,'foto',f'b{k:06d}.ppm') for k in range(400,fine,passo)]
 for x in sorted(o+f,key=lambda x:x[0]): print(*x)
 print(fine+20,'fine')
 P
-SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy CDZ_VELOCE=1 CDZ_VINCI=${VINCI:-100} CDZ_SEME=$4 CDZ_COPIONE=c.txt nice timeout ${T:-100} $S/bin/finale6 > log.txt 2>&1; e=$?
+SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy CDZ_VELOCE=1 CDZ_VINCI=${VINCI:-100} CDZ_SEME=$4 CDZ_COPIONE=c.txt nice timeout ${T:-100} $S/bin/finale8 > log.txt 2>&1; e=$?
 python3 - $1 <<'P'
 import glob,sys;from PIL import Image
 f=sorted(glob.glob('b*.ppm'))[-48:]; F=Image.new('RGB',(8*240,6*135))
