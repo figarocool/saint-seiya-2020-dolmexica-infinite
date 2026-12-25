@@ -2251,3 +2251,42 @@ value=floor(pos x+.5)-var(30)
 '''.replace('[State 7000, m]\ntype=VarSet\ntrigger1=time=%d\nv=40\nvalue=0\n'%(60+50*n+30),'')
         c+='[Statedef -2]\n'+''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && time>310') for n in range(10))
         open(D33+f'/{nome}.cns','w').write(c)
+# Trentatreesima sonda, "corpi0/1": p2bodydist x con larghezze diverse davanti (40) e dietro (70), secondo i versi. Righe: 160 + valore/2.
+CORPI=[(0,-100,1,-1,'S'),(0,-100,1,1,'S'),(0,-100,-1,1,'S'),(0,-100,-1,-1,'S'),(0,100,-1,1,'S'),(0,100,1,1,'S'),(0,100,-1,-1,'S'),(0,100,1,-1,'S'),(0,-100,-1,-1,'L'),(0,-100,-1,-1,'A')]
+if __name__=='__main__':
+    for k in (0,1):
+        nome=f'corpi{k}'; D34=sys.argv[1]+'/'+nome; os.makedirs(D34,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def']:
+            b=open(sys.argv[1]+f'/scavalca0/scavalca0.{e}','rb').read(); open(D34+f'/{nome}.{e}','wb').write(b.replace(b'scavalca0',nome.encode()) if e=='def' else b)
+        c=open(sys.argv[1]+'/scavalca0/scavalca0.cns').read(); c=c[:c.index('[State 7000, tipo]')]
+        for n,(x1,x2,f1,f2,t2) in enumerate(CORPI[5*k:5*k+5]):
+            q=f'(time=[{60+50*n},{60+50*n+49}])'
+            c+=f'''[State 7000, tipo]
+type=StateTypeSet
+trigger1={q} && (teamside=2)
+statetype={t2}
+[State 7000, verso]
+type=Turn
+trigger1={q} && (facing!=ifelse(teamside=1,{f1},{f2}))
+[State 7000, posto]
+type=PosSet
+trigger1={q}
+x=ifelse(teamside=1,{x1},{x2})
+y=0
+[State 7000, niente]
+type=PlayerPush
+trigger1={q}
+value=0
+[State 7000, corpo]
+type=VarSet
+trigger1=time={60+50*n+30}
+v={10+2*n}
+value=floor(p2bodydist x/2+.5)
+[State 7000, assi]
+type=VarSet
+trigger1=time={60+50*n+30}
+v={11+2*n}
+value=floor(p2dist x/2+.5)
+'''
+        c+='[Statedef -2]\n'+''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && time>310') for n in range(10))
+        open(D34+f'/{nome}.cns','w').write(c)

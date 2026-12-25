@@ -4211,13 +4211,17 @@ float getPlayerScreenEdgeInBackX(DreamPlayer* p, int tCoordinateP)
 	return (p->mFaceDirection == FACE_DIRECTION_RIGHT) ? getDreamStageLeftOfScreenBasedOnPlayer(tCoordinateP) : getDreamStageRightOfScreenBasedOnPlayer(tCoordinateP);
 }
 
+// Distanza fra i corpi: dal mio davanti al lato dell'altro rivolto verso di me, nel mio verso.
+// E' negativa se l'altro e' dietro o sovrapposto (misurato con la sonda "corpi").
 float getPlayerDistanceToFrontOfOtherPlayerX(DreamPlayer* p, int tCoordinateP)
 {
 	DreamPlayer* otherPlayer = getPlayerOtherPlayer(p);
-	float x1 = getPlayerFrontXPlayer(p, tCoordinateP);
-	float x2 = getPlayerFrontXPlayer(otherPlayer, tCoordinateP);
-
-	return std::fabs(x2-x1);
+	const auto verso = getPlayerIsFacingRight(p) ? 1.0f : -1.0f;
+	const auto distanza = (getPlayerPositionX(otherPlayer, tCoordinateP) - getPlayerPositionX(p, tCoordinateP)) * verso;
+	const auto isDavanti = distanza >= 0;
+	const auto isStessoVerso = getPlayerIsFacingRight(p) == getPlayerIsFacingRight(otherPlayer);
+	const auto larghezzaAltro = (isDavanti == isStessoVerso) ? getPlayerBackWidthPlayer(otherPlayer, tCoordinateP) : getPlayerFrontWidthPlayer(otherPlayer, tCoordinateP);
+	return distanza + (isDavanti ? -larghezzaAltro : larghezzaAltro) - getPlayerFrontWidthPlayer(p, tCoordinateP);
 }
 
 static float getPlayerAxisDistanceForTwoReferencesX(DreamPlayer* p1, DreamPlayer* p2, int tCoordinateP) {

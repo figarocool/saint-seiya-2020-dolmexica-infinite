@@ -1,3 +1,4 @@
+#include <cmath>
 #include "trainingmodemenu.h"
 
 #include <assert.h>
@@ -495,14 +496,14 @@ static void updateTrainingModeDummyMode(DreamPlayer* tPlayer, int tIsBeingAttack
 }
 
 static void updateTrainingModeDistanceClose(DreamPlayer* tPlayer) {
-	const auto dist = getPlayerDistanceToFrontOfOtherPlayerX(tPlayer, getDreamMugenStageHandlerCameraCoordinateP());
+	const auto dist = fabs(getPlayerDistanceToFrontOfOtherPlayerX(tPlayer, getDreamMugenStageHandlerCameraCoordinateP()));
 	if (dist > 30) {
 		setDreamPlayerCommandActiveForAI(tPlayer->mCommandID, "holdfwd", 2);
 	}
 }
 
 static void updateTrainingModeDistanceMedium(DreamPlayer* tPlayer) {
-	const auto dist = getPlayerDistanceToFrontOfOtherPlayerX(tPlayer, getDreamMugenStageHandlerCameraCoordinateP());
+	const auto dist = fabs(getPlayerDistanceToFrontOfOtherPlayerX(tPlayer, getDreamMugenStageHandlerCameraCoordinateP()));
 	if (dist < 140 && !isPlayerInCorner(tPlayer)) {
 		setDreamPlayerCommandActiveForAI(tPlayer->mCommandID, "holdback", 2);
 	}

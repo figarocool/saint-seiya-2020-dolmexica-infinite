@@ -1,3 +1,4 @@
+#include <cmath>
 #include <algorithm>
 #include "ai.h"
 
@@ -77,7 +78,7 @@ static int setRandomPlayerCommandActiveIfTimePossible(PlayerAI* e) {
 
 static void updateAIMovement(PlayerAI* e) {
 	const auto otherPlayer = getPlayerOtherPlayer(e->mPlayer);
-	const auto dist = getPlayerDistanceToFrontOfOtherPlayerX(e->mPlayer, getDreamMugenStageHandlerCameraCoordinateP());
+	const auto dist = fabs(getPlayerDistanceToFrontOfOtherPlayerX(e->mPlayer, getDreamMugenStageHandlerCameraCoordinateP()));
 	const auto playerStateType = getPlayerStateType(e->mPlayer);
 	const auto otherPlayerStateType = getPlayerStateType(otherPlayer);
 	const auto otherPlayerStateMoveType = getPlayerStateMoveType(otherPlayer);
