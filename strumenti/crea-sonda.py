@@ -2655,3 +2655,25 @@ if __name__=='__main__':
                 b+='[Statedef 7010]\ntype=S\nmovetype=I\nphysics=N\nanim=0\nctrl=0\n[State 7010, fermo]\ntype=Null\ntrigger1=1\n'
                 b=b.encode()
             open(D43+f'/{nome}.{e}','wb').write(b)
+# Quarantatreesima sonda, "zero": quante volte lo stato -2 vede time=0 di uno stato nuovo (righe 160 + 20 per volta).
+# 0: cambio fatto dallo stato stesso; 1: cambio fatto da -2 (controllo messo dopo); 2: come 1 ma controllo messo prima; 3: cambio fatto da -3 ; 4: chi e' colpito (stato 5000, letto da P2 e passato con enemynear);
+# 5: lo stato -3 col cambio fatto dallo stato stesso; 6: tempo visto da -2 la prima volta nello stato 7011; 7: tempo visto nello stato 7013 la prima volta, cambio da -3; 8: lo stato stesso vede time=0 (volte)
+if __name__=='__main__':
+    nome='zero'; D44=sys.argv[1]+'/'+nome; os.makedirs(D44,exist_ok=True)
+    def conta44(s,v,cond): return f'[State {s}, conta]\ntype=VarAdd\ntrigger1={cond}\nv={v}\nvalue=20\n'
+    def vai44(s,cond,v): return f'[State {s}, via]\ntype=ChangeState\ntrigger1={cond}\nvalue={v}\n'
+    for e in ['sff','snd','cmd','air','def','cns']:
+        b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+        if e=='def': b=b.replace(b'volo0',nome.encode())
+        if e=='cns':
+            b=b.decode(); b=b[:b.index('[Statedef 7010]')]
+            b+=capo40(7010)+'[State 7010, colpo]\ntype=HitDef\ntrigger1=time=3\nattr=S,HA\ndamage=1\npausetime=0,0\nground.hittime=12\nground.velocity=0,0\n'+vai44(7010,'time=30',7011)
+            b+=capo40(7011)+conta44(7011,18,'time=0')
+            b+=capo40(7012)+'[State 7012, fermo]\ntype=Null\ntrigger1=1\n'+capo40(7013)+'[State 7013, primo]\ntype=VarSet\ntrigger1=var(17)=0\nv=17\nvalue=20+20*time\n'
+            b+='[Statedef -3]\n'+conta44(-3,15,'stateno=7011 && time=0')+vai44(-3,'stateno=7012 && time=10',7013)
+            b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+            b+=conta44(-2,10,'stateno=7011 && time=0')+'[State -2, primo]\ntype=VarSet\ntrigger1=stateno=7011 && var(16)=0\nv=16\nvalue=20+20*time\n'
+            b+=conta44(-2,12,'stateno=7012 && time=0')+vai44(-2,'stateno=7011 && time=10',7012)+conta44(-2,11,'stateno=7012 && time=0')+conta44(-2,13,'stateno=7013 && time=0')+conta44(-2,14,'stateno=5000 && time=0')
+            b+=''.join(punto(n+1,40+14*n,f'160+{"enemynear," if n==4 else ""}var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7013 && time>20') for n in range(9))
+            b=b.encode()
+        open(D44+f'/{nome}.{e}','wb').write(b)
