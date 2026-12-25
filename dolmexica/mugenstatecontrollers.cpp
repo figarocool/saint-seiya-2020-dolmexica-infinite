@@ -4397,7 +4397,7 @@ static void handleHelperFacing(DreamMugenAssignment** tAssignment, DreamPlayer* 
 	int facing;
 	evaluateDreamAssignmentAndReturnAsOneIntegerWithDefaultValue(tAssignment, tPlayer, &facing, 1);
 
-	if (facing == 1) {
+	if (facing >= 0) { // facing = 0 vale come 1 (misurato sul bastone di Atena)
 		setPlayerIsFacingRight(tHelper, getPlayerIsFacingRight(tPlayer));
 	}
 	else {
