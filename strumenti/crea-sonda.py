@@ -1713,3 +1713,243 @@ value=7000
     # il riquadro d'attacco sta gia' nella sonda "specchio": qui se ne aggiunge uno largo
     open(D27+'/verso.air','a').write('\n[Begin Action 7100]\nClsn1: 1\n Clsn1[0] = -80,-120,80,20\n0,0,0,0,-1\n')
     open(D27+'/verso.cns','w').write(c)
+# Ventisettesima sonda, "attesa": quanti fotogrammi sta fermo chi colpisce? (pausetime di P1, secondo colpo di fila, colpo da un proiettile no).
+# Riga = 20 + 5 * (gametime fra time=5 e time=6), oppure fra time=12 e time=13 per il secondo colpo.
+ATTESA=[(0,0),(1,0),(2,0),(3,0),(5,0),(10,0),(1,1),(3,1),(5,1),(10,1)]
+if __name__=='__main__':
+    D28=sys.argv[1]+'/attesa'; os.makedirs(D28,exist_ok=True)
+    for e in ['sff','snd','cmd']: shutil.copy(D+f'/sonda.{e}',D28+f'/attesa.{e}')
+    shutil.copy(D27+'/verso.air',D28+'/attesa.air')
+    open(D28+'/attesa.def','w').write(open(D+'/sonda.def').read().replace('sonda','attesa'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=time<30
+x=ifelse(teamside=1,-20,20)
+y=0
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=60 && var(1)<10
+value=7010+var(1)
+'''
+    for k,(pt,due) in enumerate(ATTESA):
+        t=12 if due else 5
+        c+=f'''[Statedef {7010+k}]
+type=S
+movetype=A
+physics=N
+anim=7100
+ctrl=0
+velset=0,0
+[State {7010+k}, colpo]
+type=HitDef
+trigger1=time=5
+{'trigger2=time=12' if due else ''}
+attr=S,HA
+hitflag=MAFD
+damage=1,0
+pausetime={pt},5
+ground.hittime=12
+[State {7010+k}, prima]
+type=VarSet
+trigger1=time={t}
+v=2
+value=gametime
+[State {7010+k}, dopo]
+type=VarSet
+trigger1=time={t+1}
+v={10+k}
+value=5*(gametime-var(2))
+[State {7010+k}, avanti]
+type=VarSet
+trigger1=time=40
+v=1
+value={k+1}
+[State {7010+k}, fine]
+type=ChangeState
+trigger1=time=40
+value=7000
+'''
+    c+='''[Statedef -2]
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+[State -2, torna]
+type=SelfState
+trigger1=teamside=2 && (enemynear,stateno)=7000 && (enemynear,time)=20
+value=7000
+'''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
+    open(D28+'/attesa.cns','w').write(c)
+# Ventottesima sonda, "corta": che cosa accorcia di un fotogramma il fermo di chi colpisce? Una condizione per riga, pausetime 3,5.
+CORTA=['base','cade','ignora','fisica','aiuta','p1stato','elemento','colori','colpofile','cadeterra']
+if __name__=='__main__':
+    D29=sys.argv[1]+'/corta'; os.makedirs(D29,exist_ok=True)
+    for e in ['sff','snd','cmd']: shutil.copy(D+f'/sonda.{e}',D29+f'/corta.{e}')
+    open(D29+'/corta.air','w').write(open(D27+'/verso.air').read()+'\n[Begin Action 7101]\nClsn1: 1\n Clsn1[0] = -80,-120,80,20\n0,0,0,0,12\nClsn1: 1\n Clsn1[0] = -80,-120,80,20\n0,0,0,0,-1\n')
+    open(D29+'/corta.def','w').write(open(D+'/sonda.def').read().replace('sonda','corta'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+f'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=time<30
+x=ifelse(teamside=1,-20,20)
+y=0
+[State 7000, aria]
+type=StateTypeSet
+triggerall=teamside=2
+trigger1=(enemynear,stateno)={7010+CORTA.index('cade')}
+statetype=A
+[State 7000, su]
+type=PosSet
+triggerall=teamside=2
+trigger1=(enemynear,stateno)={7010+CORTA.index('cade')}
+y=-90
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=60 && var(1)<10
+value=7010+var(1)
+[Statedef 7050]
+type=S
+movetype=I
+physics=N
+anim=0
+[State 7050, via]
+type=DestroySelf
+trigger1=time=40
+'''
+    for k,q in enumerate(CORTA):
+        base=7010+k; st=base
+        c+=f'''[Statedef {base}]
+type=S
+movetype=A
+physics={'S' if q=='fisica' else 'N'}
+anim={7101 if q=='elemento' else 7100}
+ctrl=0
+velset=0,0
+'''
+        if q=='p1stato':
+            st=7040
+            c+=f'''[State {base}, entra]
+type=HitDef
+trigger1=time=1
+attr=S,HA
+hitflag=MAFD
+damage=0
+pausetime=0,0
+p1stateno=7040
+ground.hittime=12
+[Statedef 7040]
+type=S
+movetype=A
+physics=N
+anim=7100
+ctrl=0
+velset=0,0
+'''
+        if q in ('cade','cadeterra'): c+=f'''[State {st}, prepara]
+type=HitDef
+trigger1=time=3
+attr=S,HA
+hitflag=MAFD
+damage=0
+pausetime=0,0
+fall=1
+air.fall=1
+ground.velocity=0,0
+air.velocity=0,0
+'''
+        if q=='ignora': c+=f'''[State {st}, ignora]
+type=VarSet
+trigger1=time=30
+ignorehitpause=1
+v=30
+value=1
+'''
+        if q=='aiuta': c+=f'''[State {st}, aiuta]
+type=Helper
+trigger1=time=0
+id=7050
+stateno=7050
+pos=0,0
+'''
+        if q=='colori': c+=f'''[State {st}, lampo]
+type=PalFX
+trigger1=time=0
+time=30
+add=40,40,40
+[State {st}, sfondo]
+type=EnvColor
+trigger1=time=12
+value=255,255,255
+time=3
+under=1
+'''
+        c+=f'''[State {st}, colpo]
+type=HitDef
+trigger1={'animelem=2' if q=='elemento' else 'time=12'}
+attr=S,HA
+hitflag=MAFD
+damage={'8,2' if q=='colpofile' else '1,0'}
+pausetime=3,5
+'''+('''guardflag=MA
+animtype=light
+ground.type=High
+sparkxy=-10,-58
+ground.slidetime=9
+ground.hittime=9
+ground.velocity=0
+''' if q=='colpofile' else 'ground.hittime=12\n')+f'''[State {st}, prima]
+type=VarSet
+trigger1=time=12
+v=2
+value=gametime
+[State {st}, dopo]
+type=VarSet
+trigger1=time=13
+v={10+k}
+value=5*(gametime-var(2))
+[State {st}, avanti]
+type=VarSet
+trigger1=time=40
+v=1
+value={k+1}
+[State {st}, fine]
+type=ChangeState
+trigger1=time=40
+value=7000
+'''
+    c+='''[Statedef -2]
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+[State -2, torna]
+type=SelfState
+trigger1=teamside=2 && (enemynear,stateno)=7000 && (enemynear,time)=20
+value=7000
+'''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && ishelper=0 && var(1)>{n}') for n in range(10))
+    open(D29+'/corta.cns','w').write(c)
+# Le sonde "attesav" e "versov" sono le stesse di "attesa" e "verso", ma con un personaggio dichiarato per il MUGEN vecchio
+# (mugenversion 2002): MUGEN 1.1 tiene alcune regole diverse per loro.
+if __name__=='__main__':
+    import re
+    for n in ['attesa','scossa','verso']:
+        da=sys.argv[1]+'/'+n; a=da+'v'
+        if not os.path.isdir(da): continue
+        os.makedirs(a,exist_ok=True)
+        for e in ['sff','snd','cmd','air','cns']: shutil.copy(da+f'/{n}.{e}',a+f'/{n}v.{e}')
+        d=re.sub(r'(?im)^mugenversion.*$','mugenversion=04,14,2002',open(da+f'/{n}.def').read()).replace(n,n+'v')
+        assert '2002' in d
+        open(a+f'/{n}v.def','w').write(d)

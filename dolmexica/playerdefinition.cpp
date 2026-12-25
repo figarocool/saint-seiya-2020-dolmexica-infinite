@@ -1993,6 +1993,13 @@ static void setPlayerHitPaletteEffects(DreamPlayer* p) {
 
 void setPlayerHitShakeOver(DreamPlayer* p);
 
+// Vero se il personaggio non e' dichiarato per MUGEN 1.0 o 1.1 (mugenversion con una data, vuoto...):
+// MUGEN 1.1 per loro conserva alcune regole di WinMUGEN.
+static int isPersonaggioMugenVecchio(DreamPlayer* p) {
+	const auto versione = p->mHeader->mConstants.mMugenVersion;
+	return strncmp(versione, "1.0", 3) != 0 && strncmp(versione, "1.1", 3) != 0;
+}
+
 static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitData) {
 	setProfilingSectionMarkerCurrentFunction();
 	setPlayerControl(p, 0);
@@ -2135,6 +2142,8 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 		setPlayerHitPaused(p, hitShakeDuration);
 	}
 
+	// I personaggi fatti per il MUGEN vecchio restano fermi un fotogramma in meno quando colpiscono (sonde "attesa" e "attesav").
+	if (hitPauseDuration > 0 && isPersonaggioMugenVecchio(tOtherPlayer)) hitPauseDuration--;
 	if (hitPauseDuration) {
 		setPlayerHitPaused(tOtherPlayer, hitPauseDuration);
 	}
