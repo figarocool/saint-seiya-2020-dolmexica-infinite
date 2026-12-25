@@ -442,7 +442,7 @@ static void loadPlayerStateWithConstantsLoaded(DreamPlayer* p) {
 		p->mHeader->mFiles.mConstants.mHeader.mLife = p->mHeader->mFiles.mConstants.mHeader.mLife * getVantaggioSingolo() / 100;
 	}
 	p->mLife = (int)(p->mHeader->mFiles.mConstants.mHeader.mLife * p->mStartLifePercentage);
-	p->mAirJugglePoints = p->mHeader->mFiles.mConstants.mHeader.mAirJugglePoints;
+	p->mAirJugglePoints = 0; // punti gia' spesi contro questo personaggio
 	setPlayerDrawOffsetX(p, 0, getPlayerCoordinateP(p));
 	setPlayerDrawOffsetY(p, 0, getPlayerCoordinateP(p));
 	setPlayerHitDataCoordinateP(p);
@@ -1020,7 +1020,7 @@ static void updatePlayerAirJuggle(DreamPlayer* p) {
 	if (!getPlayerControl(p)) return;
 
 	p->mIsBeingJuggled = 0;
-	p->mAirJugglePoints = p->mHeader->mFiles.mConstants.mHeader.mAirJugglePoints;
+	p->mAirJugglePoints = 0; // punti gia' spesi contro questo personaggio
 }
 
 // Nell'originale due lottatori si spingono solo quando i loro riquadri Clsn2 si toccano; allora si separano di colpo
@@ -1964,6 +1964,8 @@ static void setPlayerHitPaletteEffects(DreamPlayer* p) {
 	setPlayerPaletteEffect(p, duration, getActiveHitDataPaletteEffectAddition(p), getActiveHitDataPaletteEffectMultiplication(p), Vector3D(0, 0, 0), 1, 0, 1.0, 0);
 }
 
+void setPlayerHitShakeOver(DreamPlayer* p);
+
 static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitData) {
 	setProfilingSectionMarkerCurrentFunction();
 	setPlayerControl(p, 0);
@@ -2009,6 +2011,8 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 		setActiveHitDataVelocityX(p, getActiveHitDataGroundVelocityX(p), getPlayerCoordinateP(p));
 		setActiveHitDataVelocityY(p, getActiveHitDataGroundVelocityY(p), getPlayerCoordinateP(p));
 		p->mIsFalling = getActiveHitDataFall(p);
+		// Come MUGEN: un colpo da terra che fa cadere non ha mai velocita' verticale zero, altrimenti la caduta non parte.
+		if (p->mIsFalling && getActiveHitDataVelocityY(p) == 0) setActiveHitDataVelocityY(p, -0.001f, getPlayerCoordinateP(p));
 	}
 	p->mIsFalling = p->mIsFalling && !getActiveHitDataForceNoFall(p);
 
@@ -2071,6 +2075,11 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	setPlayerUnHitPaused(tOtherPlayer);
 	// nell'originale il colpo mortale fa rialzare chi e' accovacciato: stato 5000 e non 5010
 	if (isPlayer(p) && !isPlayerGuarding(p) && !hasPlayerMatchingHitOverride && damage >= getPlayerLife(p) && getPlayerStateType(p) == MUGEN_STATE_TYPE_CROUCHING) setPlayerStateType(p, MUGEN_STATE_TYPE_STANDING);
+	p->mIsHitOverWaitActive = 0;
+	p->mHitShakeNow = 0;
+	p->mHitShakeDuration = hitShakeDuration;
+	// Con pausa zero chi e' colpito parte subito: cosi' i colpi ripetuti a ogni fotogramma lo spingono davvero.
+	if (!hitShakeDuration) setPlayerHitShakeOver(p);
 	setPlayerHitStates(p, tOtherPlayer, hasPlayerMatchingHitOverride);
 
 	if (isPlayerGuarding(p)) {
@@ -2096,10 +2105,6 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	if (hitPauseDuration) {
 		setPlayerHitPaused(tOtherPlayer, hitPauseDuration);
 	}
-
-	p->mIsHitOverWaitActive = 0;
-	p->mHitShakeNow = 0;
-	p->mHitShakeDuration = hitShakeDuration;
 }
 
 static void playPlayerHitSpark(DreamPlayer* p1, DreamPlayer* p2, DreamPlayer* tFileOwner, int tIsInPlayerFile, int tNumber, Position2D tSparkOffset) {
@@ -2212,26 +2217,26 @@ static int checkActiveHitDefAttributeSlots(DreamPlayer* p, DreamPlayer* p2) {
 	return 1;
 }
 
-static int isIgnoredBecauseOfJuggle(DreamPlayer* p, DreamPlayer* tOtherPlayer, PlayerHitData* tReceivedHitData) {
-	int isJuggableState;
+// Punti di "juggle", come MUGEN: contano solo contro chi e' gia' colpito e sta cadendo. L'attaccante ne ha "airjuggle" in tutto;
+// ogni mossa paga quelli del suo stato una volta sola, al primo colpo. I proiettili pagano solo il loro "air.juggle".
+static int getPuntiJuggleRichiesti(DreamPlayer* tOtherPlayer, const PlayerHitData* tReceivedHitData) {
+	const auto puntiStato = isPlayerProjectile(tOtherPlayer) ? 0 : getPlayerStateJugglePoints(tOtherPlayer);
+	return puntiStato + tReceivedHitData->mAirJugglePoints;
+}
 
-	if (isPlayerGuarding(p)) {
-		isJuggableState = 0;
+static int isIgnoredBecauseOfJuggle(DreamPlayer* p, DreamPlayer* tOtherPlayer, const PlayerHitData* tReceivedHitData) {
+	if (getPlayerStateMoveType(p) != MUGEN_STATE_MOVE_TYPE_BEING_HIT || !isPlayerFalling(p)) return 0;
+	if (tOtherPlayer->mNoJuggleCheckFlag || getPlayerRoot(tOtherPlayer)->mNoJuggleCheckFlag) return 0;
+	return p->mAirJugglePoints + getPuntiJuggleRichiesti(tOtherPlayer, tReceivedHitData) > getPlayerDataAirjuggle(getPlayerRoot(tOtherPlayer));
+}
+
+static void pagaPuntiJuggle(DreamPlayer* p, DreamPlayer* tOtherPlayer, const PlayerHitData* tReceivedHitData) {
+	if (isPlayerProjectile(p) || isPlayerGuarding(p)) return;
+	if (isPlayerFalling(p)) {
+		p->mIsBeingJuggled = 1;
+		p->mAirJugglePoints += getPuntiJuggleRichiesti(tOtherPlayer, tReceivedHitData);
 	}
-	else if (getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR) {
-		isJuggableState = isPlayerFalling(p) || tReceivedHitData->mAirFall;
-	}
-	else {
-		isJuggableState = getPlayerStateType(p) == MUGEN_STATE_TYPE_LYING;
-	}
-
-	if (!isJuggableState) return 0;
-	if (tOtherPlayer->mNoJuggleCheckFlag) return 0;
-
-	p->mIsBeingJuggled = 1;
-	p->mAirJugglePoints -= getPlayerStateJugglePoints(tOtherPlayer);
-
-	return p->mAirJugglePoints < 0;
+	if (!isPlayerProjectile(tOtherPlayer)) setDreamRegisteredStateJugglePoints(tOtherPlayer->mRegisteredStateMachine, 0);
 }
 
 static void playPlayerHitSound(DreamPlayer* p, void(*tFunc)(DreamPlayer*,int*,Vector2DI*)) {
@@ -2340,6 +2345,7 @@ static void playerHitEval(DreamPlayer* p, PlayerHitData& tHitDataReference) {
 	}
 
 	setPlayerHit(p, otherPlayer, hitData);
+	pagaPuntiJuggle(p, otherPlayer, &tHitDataReference);
 
 	const auto playerGuarding = isPlayerGuarding(p);
 	if (playerGuarding) {
@@ -2348,7 +2354,7 @@ static void playerHitEval(DreamPlayer* p, PlayerHitData& tHitDataReference) {
 	}
 	else {
 		increasePlayerHitCount(otherPlayer);
-		increaseDisplayedComboCounter(getPlayerOtherPlayer(p), 1);
+		increaseDisplayedComboCounter(getPlayerOtherPlayer(p), tHitDataReference.mNumberOfHitsForComboCounter); // "numhits": quanti colpi vale nel contatore
 		playPlayerHitSound(p, getActiveHitDataHitSound);
 		playPlayerHitSpark(p, otherPlayer, otherPlayer, isActiveHitDataSparkInPlayerFile(p), getActiveHitDataSparkNumber(p), getActiveHitDataSparkXY(p));
 		setEnvironmentShake(getActiveHitDataEnvironmentShakeTime(p), getActiveHitDataEnvironmentShakeFrequency(p), getActiveHitDataEnvironmentShakeAmplitude(p), getActiveHitDataEnvironmentShakePhase(p), getPlayerCoordinateP(p));

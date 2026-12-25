@@ -21,11 +21,14 @@
 
 #define EXPLOD_SHADOW_Z 32
 #define EXPLOD_ONTOP_Z 78
+#define EXPLOD_POSTO_DELTA_Z 0.000008f
+#define EXPLOD_POSTI_MASSIMI 512
 
 using namespace std;
 
 typedef struct {
 	int mInternalID;
+	int mPosto; // posto libero piu' basso alla creazione: a pari priorita' il posto piu' basso sta davanti
 	DreamPlayer* mPlayer;
 
 	int mIsInFightDefFile;
@@ -92,13 +95,23 @@ static void unloadExplods(void* tData) {
 	gMugenExplod.mExplods.clear();
 }
 
+static int getPostoLibero() {
+	static std::vector<char> occupati;
+	occupati.assign(EXPLOD_POSTI_MASSIMI, 0);
+	for (const auto& coppia : gMugenExplod.mExplods) occupati[coppia.second.mPosto] = 1;
+	for (int i = 0; i < EXPLOD_POSTI_MASSIMI; i++) if (!occupati[i]) return i;
+	return EXPLOD_POSTI_MASSIMI - 1;
+}
+
 int addExplod(DreamPlayer* tPlayer)
 {
+	const auto posto = getPostoLibero();
 	int id = stl_int_map_push_back(gMugenExplod.mExplods, Explod());
 	Explod& e = gMugenExplod.mExplods[id];
 	e.mRemoveTime = -2;
 	e.mPlayer = tPlayer;
 	e.mInternalID = id;
+	e.mPosto = posto;
 	return e.mInternalID;
 }
 
@@ -360,8 +373,10 @@ static Position getExplodPosition(Explod* e) {
 	}
 	p = p + e->mRandomOffset;
 	// "ontop" vince su sprpriority e, come misurato sull'originale, copre anche le barre e le scritte
-	if (e->mIsOnTop) return p.xyz(EXPLOD_ONTOP_Z);
-	return p.xyz(calculateSpriteZFromSpritePriority(e->mSpritePriority, e->mPlayer->mPosto, 1));
+	// a pari priorita' sta davanti quello creato prima (misurato con la sonda "effetti")
+	const auto dietro = e->mPosto * EXPLOD_POSTO_DELTA_Z;
+	if (e->mIsOnTop) return p.xyz(EXPLOD_ONTOP_Z - dietro);
+	return p.xyz(calculateSpriteZFromSpritePriority(e->mSpritePriority, e->mPlayer->mPosto, 1) - dietro);
 }
 
 static void getExplodSpritesAnimationsScale(Explod* e, MugenSpriteFile** tSprites, MugenAnimation** tAnimation, float* tBaseScale) {

@@ -51,6 +51,7 @@ void pauseDreamRegisteredStateMachine(RegisteredMugenStateMachine* tRegisteredSt
 void unpauseDreamRegisteredStateMachine(RegisteredMugenStateMachine* tRegisteredState);
 void setDreamRegisteredStateMachinePauseStatus(RegisteredMugenStateMachine* tRegisteredState, int tIsPaused);
 void disableDreamRegisteredStateMachine(RegisteredMugenStateMachine* tRegisteredState);
+void setDreamRegisteredStateJugglePoints(RegisteredMugenStateMachine* tRegisteredState, int tPoints);
 int getDreamRegisteredStateJugglePoints(RegisteredMugenStateMachine* tRegisteredState);
 
 int getDreamRegisteredStateTimeInState(RegisteredMugenStateMachine* tRegisteredState);

@@ -544,4 +544,9 @@ trigger1=teamside=1 && time=180*4
         for n,p in enumerate(posti):
             x={'left':60,'right':-60,'front':-30,'back':30,'p1':20,'p2':20}[p]; y={'left':60,'right':60,'front':110,'back':110,'p1':-60,'p2':-60}[p]
             c+=f'[State 7000, effetto]\ntype=Explod\ntrigger1=teamside=1 && time={180*f}+2\nanim={7001+n}\nid={7300+n}\npostype={p}\npos={x},{y}\nremovetime=170\nbindtime=-1\nsprpriority=5\nownpal=1\n'+(f'space={spazio}\n' if spazio else '')+('scale=4,4\n' if n==0 else '')
+    # fase 5: chi copre chi a pari sprpriority. Tre coppie (verde grande sotto o sopra arancio piccolo), a sinistra, al centro e a destra:
+    # verde creato prima nello stesso fotogramma; arancio creato prima nello stesso fotogramma; verde creato 20 fotogrammi prima.
+    # A destra in basso: arancio creato 20 fotogrammi prima.
+    for x,y,coppia in [(60,100,((7002,2),(7003,2))),(130,100,((7003,2),(7002,2))),(200,100,((7002,2),(7003,22))),(270,100,((7003,2),(7002,22)))]:
+        for a,q in coppia: c+=f'[State 7000, coppia]\ntype=Explod\ntrigger1=teamside=1 && time={180*5}+{q}\nanim={a}\nid={7400+x}\npostype=left\npos={x+(3 if a==7003 else 10)},{y+(40 if a==7003 else 60)}\nremovetime=170\nbindtime=-1\nsprpriority=5\nownpal=1\n'
     open(D10+'/effetti.cns','w').write(c)

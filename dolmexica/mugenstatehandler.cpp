@@ -310,6 +310,11 @@ void disableDreamRegisteredStateMachine(RegisteredMugenStateMachine* e)
 	pauseDreamRegisteredStateMachine(e);
 }
 
+void setDreamRegisteredStateJugglePoints(RegisteredMugenStateMachine* e, int tPoints)
+{
+	e->mCurrentJugglePoints = tPoints;
+}
+
 int getDreamRegisteredStateJugglePoints(RegisteredMugenStateMachine* e)
 {
 	assert(stl_map_contains(gMugenStateHandlerData.mRegisteredStates, e->mID));
