@@ -60,6 +60,7 @@ static struct {
 	int mRoundNumber;
 	RoundState mRoundStateNumber;
 	int mRoundsToWin;
+	int mPareggi; // round finiti senza vincitore in questo incontro
 	int mHasCustomRoundsToWinAmount;
 	int mStartRound;
 
@@ -256,6 +257,7 @@ static void loadGameLogic(void* tData) {
 	setDreamTimeDisplayFinishedCB(timerFinishedCB);
 
 	gGameLogicData.mGameTime = 0;
+	gGameLogicData.mPareggi = 0;
 	gGameLogicData.mRoundNumber = isRipresaTurni() ? getRoundRipresa() : gGameLogicData.mStartRound;
 	stopSlowdown();
 	stopAllWaits();
@@ -309,6 +311,7 @@ static void resetGameLogic(void* tCaller) {
 	}
 
 	gGameLogicData.mGameTime = 0;
+	gGameLogicData.mPareggi = 0;
 	gGameLogicData.mRoundNumber = gGameLogicData.mStartRound;
 	stopSlowdown();
 }
@@ -395,6 +398,12 @@ static void nextRoundWaitFinished() {
 		{
 			gotoNextScreenWaitCB(nullptr);
 		}
+	}
+	else if (!gGameLogicData.mRoundWinner && getPareggiMassimi() >= 0 && ++gGameLogicData.mPareggi > getPareggiMassimi())
+	{
+		// troppi pareggi (match.maxdrawgames): l'incontro finisce senza vincitore, come una sconfitta
+		if (gGameLogicData.mIsContinueActive) startContinue();
+		else addFadeOut(DURATA_DISSOLVENZA, goToLoseScreen, NULL);
 	}
 	else
 	{
@@ -517,8 +526,9 @@ static void updateWinPose()
 static void resetRoundData(void* /*tCaller*/) {
 	enableDrawing();
 	stopAllWaits();
+	azzeraInquadratura();
+	resetDreamMugenStageHandlerCameraPosition(); // prima dei giocatori: altrimenti restano dentro i bordi della vecchia inquadratura
 	resetPlayers();
-	resetDreamMugenStageHandlerCameraPosition();
 	resetStageForRound();
 	resetDreamTimer();
 	stopKOAndWinAnimation();
@@ -593,6 +603,14 @@ static int isLottatoreAPosto(int tIndice) {
 static void updateTimeSinceKO() {
 	if (gGameLogicData.mRoundStateNumber < ROUND_STATE_OVER) return;
 	const auto tempo = ++gGameLogicData.mTimeSinceKO;
+
+	// Se entro over.hittime cade anche l'altro (Dante si sacrifica) il K.O. diventa doppio: niente vincitore, e al posto della scritta
+	// K.O. quella del doppio K.O., che in questo gioco non c'e'.
+	if (tempo <= getOverHitTime() && gGameLogicData.mRoundWinner && isLatoSconfitto(0) && isLatoSconfitto(1)) {
+		gGameLogicData.mRoundWinner = nullptr;
+		stopKOAndWinAnimation();
+		playDreamDKOAnimation(scrittaFinitaCB);
+	}
 
 	// passato over.hittime l'esito non cambia piu' (da qui vale matchover)
 	if (tempo == getOverHitTime() + 1 && gGameLogicData.mRoundWinner) increasePlayerRoundsWon(gGameLogicData.mRoundWinner);
@@ -742,12 +760,13 @@ int getDreamMatchWinnerIndex()
 }
 
 int isDreamRoundKO() {
-	return gGameLogicData.mRoundStateNumber >= ROUND_STATE_OVER && (getVitaLato(0) != getVitaLato(1)) && (isLatoSconfitto(0) || isLatoSconfitto(1));
+	return gGameLogicData.mRoundStateNumber >= ROUND_STATE_OVER && !isDreamRoundDraw() && (isLatoSconfitto(0) || isLatoSconfitto(1));
 }
 
 int isDreamRoundDraw()
 {
-	return gGameLogicData.mRoundStateNumber >= ROUND_STATE_OVER && (getVitaLato(0) == getVitaLato(1));
+	if (gGameLogicData.mRoundStateNumber < ROUND_STATE_OVER) return 0;
+	return (isLatoSconfitto(0) && isLatoSconfitto(1)) || getVitaLato(0) == getVitaLato(1);
 }
 
 int getTempoFineRound()

@@ -189,6 +189,14 @@ static void loadStageInfo(MugenDefScript* s) {
 	getMugenDefStringOrDefault(gStageData.mInfo.mAuthor, s, "info", "author", "John Doe");
 }
 
+// Stato di partenza dell'inseguimento della telecamera: serve al caricamento e a ogni nuovo round.
+void azzeraInquadratura() {
+	auto& c = gStageData.mCamera;
+	c.mCurrentZoom = c.mZoomBase = c.mStartZoom;
+	c.mLarghezzaInquadrata = c.mLarghezzaBersaglio = 1.0f / c.mStartZoom;
+	c.mCentroBersaglioX = c.mUltimoCentroX = 0;
+}
+
 static void loadStageCamera(MugenDefScript* s) {
 	gStageData.mCamera.mStartPosition.x = getMugenDefFloatOrDefault(s, "camera", "startx", 0);
 	gStageData.mCamera.mStartPosition.y = 0; // alcuni livelli hanno starty = -1000, che MUGEN corregge subito
@@ -213,9 +221,7 @@ static void loadStageCamera(MugenDefScript* s) {
 	if (c.mZoomOut <= 0) c.mZoomOut = 1;
 	c.mZoomIn = std::max(c.mZoomIn, c.mZoomOut);
 	c.mStartZoom = std::max(c.mZoomOut, std::min(c.mZoomIn, c.mStartZoom));
-	c.mCurrentZoom = c.mZoomBase = c.mStartZoom;
-	c.mLarghezzaInquadrata = c.mLarghezzaBersaglio = 1.0f / c.mStartZoom;
-	c.mCentroBersaglioX = c.mUltimoCentroX = 0;
+	azzeraInquadratura();
 	c.mSoloPrimo = 0;
 }
 

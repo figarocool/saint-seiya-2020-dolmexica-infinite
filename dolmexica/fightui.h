@@ -70,6 +70,7 @@ int getSlowTime();
 int getStartWaitTime();
 int getOverWaitTime();
 int getOverHitTime();
+int getPareggiMassimi();
 int getOverWinTime();
 int getOverTime();
 void allineaBarre();

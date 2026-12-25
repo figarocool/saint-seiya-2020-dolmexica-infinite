@@ -1307,12 +1307,18 @@ static void loadOver(MugenDefScript* tScript) {
 	gFightUIData.mOver.mTime = getMugenDefIntegerOrDefault(tScript, "round", "over.time", 0);
 }
 
+static int gPareggiMassimi = 1; // match.maxdrawgames, -1 = senza limite
+
+int getPareggiMassimi() {
+	return gPareggiMassimi;
+}
+
 static void loadMatch(MugenDefScript* tScript) {
 	const auto wins = getMugenDefIntegerOrDefault(tScript, "round", "match.wins", 2);
 	if (!hasCustomRoundsToWinAmount()) {
 		setRoundsToWin(wins);
 	}
-	// const auto maxDrawGames = getMugenDefIntegerOrDefault(tScript, "round", "match.maxdrawgames", 1); // not used in Dolmexica
+	gPareggiMassimi = getMugenDefIntegerOrDefault(tScript, "round", "match.maxdrawgames", 1);
 }
 
 static void loadHitSparks() {
