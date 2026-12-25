@@ -35,6 +35,14 @@ Sulla PS Vita è stato provato con l'emulatore Vita3K: la velocità sulla consol
 Su PS Vita le modalità in due usano un secondo controller collegato (PS TV o controller esterno; non ancora provato con controller veri).
 Senza, il primo giocatore sceglie tutti i personaggi e il secondo lo guida il computer.
 
+## Lingue
+Italiano, inglese e spagnolo. All'avvio vale la lingua del PC o della console (se è un'altra, inglese); si cambia in Opzioni → Lingua.
+- in italiano i personaggi hanno i nomi del doppiaggio televisivo (Sirio, Cristal, Castalia, Tisifone...): `dolmexica/lingua.cpp`;
+- le frasi dei filmati sono disegnate nelle immagini: il gioco le riscrive mentre le carica, i dati originali non si toccano
+  (`dolmexica/storietradotte.cpp`);
+- le voci sono ancora quelle originali; restano uguali anche le scritte disegnate come FIGHT, K.O. e WIN;
+- `CDZ_LINGUA=it|en|es` sceglie la lingua nelle prove; `CDZ_LINGUA=originale` lascia tutto com'è, per i confronti con il MUGEN vero.
+
 ## Compilare
 - Linux: `make -f Makefile.pc -j8` → `cavalieri-pc` (servono SDL2, freetype, libpng, zstd)
 - Windows (da Linux con mingw): `strumenti/librerie-windows.sh librerie-windows`, poi `make -f Makefile.windows -j8`
@@ -51,7 +59,7 @@ Se il gioco si ferma lascia il motivo in `ux0:data/cavalieri/errore.txt`.
 ## Prove
 `prova-pc.sh` fa giocare da sola la versione PC (muta) e scatta foto. Sulla Vita lo stesso si ottiene con
 `ux0:data/cavalieri/prova.txt`, righe `NOME=VALORE`: `CDZ_STATO=1` scrive velocità e memoria in `stato.txt`,
-`CDZ_LOTTA=p1.def|p2.def|livello.def` avvia una lotta, `CDZ_COPIONE=file` gioca seguendo un copione,
+`CDZ_LOTTA=p1.def|p2.def|livello.def` avvia una lotta, `CDZ_FILMATO=intro.def` un filmato (dalla cartella `chars`), `CDZ_COPIONE=file` gioca seguendo un copione,
 `CDZ_SEME=n` rende ripetibile la partita: con lo stesso seme PC e Vita danno la stessa lotta, fotogramma per fotogramma.
 
 ## Contenuto e autori

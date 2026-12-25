@@ -18,3 +18,6 @@ temporanea S (scritta in cima ai file) e a /dev/shm; dopo un riavvio vanno ricre
 - dopo ogni modifica al menu o ai caratteri rifare massa2.sh e modo.sh: le sonde partono gia' dentro la lotta e non se ne accorgono
 - tempi.py, volto.sh  fluidita' (file scritto con CDZ_TEMPI=file) e foto della barra della vita per ogni casella
 - memoria.sh  una partita per casella con il controllo della memoria (Makefile.pc CONTROLLO=1): trova gli errori che non fermano subito il gioco
+
+LINGUE: per i confronti con il MUGEN vero impostare sempre CDZ_LINGUA=originale, se no nomi e scritte cambiano.
+lingua.sh programma lingua prova : fotografa menu, opzioni, tasti, info, scelta o lotta in una lingua.

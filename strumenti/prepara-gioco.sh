@@ -23,6 +23,8 @@ PS VITA (con HENkaku/Enso)
  2. copia la cartella "assets" in   ux0:data/cavalieri/assets   (1,8 GB: meglio col cavo USB)
  3. serve il file libshacccg.suprx in ur0:data (come per gli altri giochi con vitaGL)
 
+LINGUA     quella del sistema; si cambia in Opzioni, voce "Lingua" (italiano, inglese, spagnolo)
+
 TASTI PC   giocatore 1: frecce, Z X C = calci, A S D = pugni, Invio = start
            giocatore 2: I J K L, F G H = calci, R T Y = pugni, Maiuscolo destro = start
            Esc = indietro, F11 = schermo intero; i joystick si riconoscono da soli
