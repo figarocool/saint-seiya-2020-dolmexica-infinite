@@ -3796,6 +3796,7 @@ static DreamMugenStateType handleStateTypeAssignment(DreamMugenAssignment** tAss
 	if ("a" == text) ret = MUGEN_STATE_TYPE_AIR;
 	else if ("s" == text) ret = MUGEN_STATE_TYPE_STANDING;
 	else if ("c" == text) ret = MUGEN_STATE_TYPE_CROUCHING;
+	else if ("l" == text) ret = MUGEN_STATE_TYPE_LYING; // steso: mancava
 	else {
 		logWarningFormat("Unrecognized state type %s. Defaulting to not changing state.", text);
 		ret = MUGEN_STATE_TYPE_UNCHANGED;

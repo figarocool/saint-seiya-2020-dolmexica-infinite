@@ -2290,3 +2290,264 @@ value=floor(p2dist x/2+.5)
 '''
         c+='[Statedef -2]\n'+''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && time>310') for n in range(10))
         open(D34+f'/{nome}.cns','w').write(c)
+# Trentaquattresima sonda, "passa0/1": quando due lottatori sovrapposti (distanza 10) NON si spingono, secondo lo stato di P2 (tipo, movetype, altezza).
+# (Uno Statedef senza nemmeno un [State] non viene caricato.) "passa1": P2 mandato nello stato 7100 di P1 da un colpo (tipo, movetype, altezza); un colpo per sonda, nella terza riga il controllo senza colpo.
+PASSA=[('A','I',-20),('S','H',0),('A','H',-20),('L','H',0),('A','I',-50)]
+if __name__=='__main__':
+    base=open(sys.argv[1]+'/scavalca0/scavalca0.cns').read(); base=base[:base.index('[State 7000, tipo]')]
+    for k in (0,1):
+        nome=f'passa{k}'; D35=sys.argv[1]+'/'+nome; os.makedirs(D35,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def']:
+            b=open(sys.argv[1]+f'/scavalca0/scavalca0.{e}','rb').read(); open(D35+f'/{nome}.{e}','wb').write(b.replace(b'scavalca0',nome.encode()) if e=='def' else b)
+        c=base
+        for n,(tipo,mossa,y) in enumerate(PASSA):
+            q=f'(time=[{60+50*n},{60+50*n+49}])'; r=f'(time=[{60+50*n},{60+50*n+34}])'
+            if k: # tutti i casi passano per un colpo con p2stateno
+                c+=f'''[State 7000, colpo]
+type=HitDef
+trigger1=(teamside=1) && time={60+50*n+2}
+attr=S,HA
+hitflag=MAFD
+damage=0
+pausetime=0,0
+p2stateno={7100+n}
+[State 7000, tieni]
+type=TargetBind
+trigger1=(teamside=1) && (time=[{60+50*n+4},{60+50*n+34}])
+time=1
+pos=-10,{y}
+[State 7000, libera]
+type=TargetState
+trigger1=(teamside=1) && time={60+50*n+48}
+value=7110
+'''
+            c+=f'''[State 7000, tipo]
+type=StateTypeSet
+trigger1={q} && (teamside=2)
+statetype={tipo}
+movetype={mossa}
+[State 7000, verso]
+type=Turn
+trigger1={r} && (facing!=ifelse(teamside=1,1,-1))
+[State 7000, posto]
+type=PosSet
+trigger1={r}
+x=ifelse(teamside=1,0,-10)
+y=ifelse(teamside=1,0,{y})
+[State 7000, niente]
+type=PlayerPush
+trigger1={r}
+value=0
+[State 7000, prima]
+type=VarSet
+trigger1=time={60+50*n+34}
+v=30
+value=floor(pos x+.5)
+[State 7000, distanza]
+type=VarSet
+trigger1=time={60+50*n+45}
+v={10+2*n}
+value=floor((enemynear,pos x)-pos x+.5)
+[State 7000, spostamento]
+type=VarSet
+trigger1=time={60+50*n+45}
+v={11+2*n}
+value=floor(pos x+.5)-var(30)
+'''
+        c+=''.join(f'''[Statedef {7100+n}]
+type={t}
+movetype={m}
+physics=N
+anim=7012
+velset=0,0
+ctrl=0
+[State {7100+n}, niente]
+type=Null
+trigger1=1
+''' for n,(t,m,y) in enumerate(PASSA))+'''[Statedef 7110]
+type=S
+movetype=I
+physics=N
+[State 7110, casa]
+type=SelfState
+trigger1=1
+value=7120
+[Statedef 7120]
+type=S
+movetype=I
+physics=N
+anim=7012
+velset=0,0
+[State 7120, niente]
+type=Null
+trigger1=1
+'''
+        if k: c=c.replace('anim=7012\nvelset=0,0\nctrl=0\n','anim=ifelse(teamside=1,7102,7012)\nvelset=0,0\nctrl=0\n',1)
+        c+='[Statedef -2]\n'+''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && time>310') for n in range(10))
+        open(D35+f'/{nome}.cns','w').write(c)
+        a=open(D35+f'/{nome}.air').read()+'\n[Begin Action 7102]\nClsn1: 1\n Clsn1[0] = -200,-200,200,60\nClsn2: 1\n Clsn2[0] = -10,-60,10,0\n0,0,0,0,-1\n'
+        open(D35+f'/{nome}.air','w').write(a)
+# Trentacinquesima sonda, "bersaglio": quando chi colpisce perde il suo bersaglio (numtarget).
+# Casi: (movetype di P1, ctrl di P1, movetype di P2, ctrl di P2). Righe: 160 + 40*numtarget dopo 20 fotogrammi; 7a riga in poi come da elenco.
+BERSAGLIO=[('A',0,'H',0),('I',0,'H',0),('I',1,'H',0),('A',1,'H',0),('I',0,'I',0),('I',0,'A',0),('I',0,'H',1),('H',0,'H',0),('I',1,'I',1),('A',0,'I',0)]
+if __name__=='__main__':
+    nome='bersaglio'; D36=sys.argv[1]+'/'+nome; os.makedirs(D36,exist_ok=True)
+    for e in ['sff','snd','cmd','air','def']:
+        b=open(sys.argv[1]+f'/passa0/passa0.{e}','rb').read(); open(D36+f'/{nome}.{e}','wb').write(b.replace(b'passa0',nome.encode()) if e=='def' else b)
+    c=open(sys.argv[1]+'/scavalca0/scavalca0.cns').read(); c=c[:c.index('[State 7000, tipo]')].replace('anim=7012','anim=ifelse(teamside=1,7102,7012)')
+    for n,(m1,c1,m2,c2) in enumerate(BERSAGLIO):
+        T=200+40*n
+        c+=f'''[State 7000, colpo]
+type=HitDef
+trigger1=(teamside=1) && time={T}
+attr=S,HA
+hitflag=MAFD
+damage=0
+pausetime=0,0
+p2stateno={7100+n}
+[State 7000, tipo]
+type=StateTypeSet
+trigger1=(teamside=1) && (time=[{T+3},{T+30}])
+movetype={m1}
+[State 7000, ctrl]
+type=CtrlSet
+trigger1=(teamside=1) && (time=[{T+3},{T+30}])
+value={c1}
+[State 7000, fine]
+type=CtrlSet
+trigger1=(teamside=1) && time={T+31}
+value=0
+[State 7000, conta]
+type=VarSet
+trigger1=(teamside=1) && time={T+20}
+v={10+n}
+value=40*numtarget
+'''
+        c=c+''
+    c+='''[State 7000, niente]
+type=PlayerPush
+trigger1=1
+value=0
+[State 7000, posto]
+type=PosSet
+trigger1=1
+x=ifelse(teamside=1,0,30)
+y=0
+'''
+    for n,(m1,c1,m2,c2) in enumerate(BERSAGLIO):
+        c+=f'''[Statedef {7100+n}]
+type=S
+movetype={m2}
+physics=N
+anim=7012
+velset=0,0
+ctrl={c2}
+[State {7100+n}, casa]
+type=SelfState
+trigger1=time=30
+value=7120
+'''
+    c+='''[Statedef 7120]
+type=S
+movetype=I
+physics=N
+anim=7012
+velset=0,0
+ctrl=0
+[State 7120, niente]
+type=Null
+trigger1=1
+[Statedef -2]
+'''+''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && time>595') for n in range(10))
+    open(D36+f'/{nome}.cns','w').write(c)
+# Trentaseiesima sonda, "intocca": la spinta con NotHitBy/HitBy attivo e con distanze maggiori. Come "passa0" (P2 a distanza -10 da terra),
+# casi: (controller, valore, chi lo usa, distanza)
+INTOCCA=[('NotHitBy','SCA',2,-10),('NotHitBy','SCA,AA,AP,AT',2,-10),('NotHitBy','SCA',1,-10),('HitBy','SCA,NA',2,-10),('Null','',2,-19)]
+if __name__=='__main__':
+    nome='intocca'; D37=sys.argv[1]+'/'+nome; os.makedirs(D37,exist_ok=True)
+    for e in ['sff','snd','cmd','air','def','cns']:
+        b=open(sys.argv[1]+f'/scavalca0/scavalca0.{e}','rb').read()
+        if e=='def': b=b.replace(b'scavalca0',nome.encode())
+        if e=='cns':
+            b=b.decode(); i=b.index('[State 7000, tipo]'); j=b.index('[Statedef -2]'); m=''
+            for n,(tipo,valore,chi,dist) in enumerate(INTOCCA):
+                r=f'(time=[{60+50*n},{60+50*n+34}])'
+                m+=f'''[State 7000, {tipo}]
+type={tipo}
+trigger1=(teamside={chi}) && (time=[{60+50*n},{60+50*n+49}])
+'''+(f'value={valore}\ntime=1\n' if valore else '')+f'''[State 7000, verso]
+type=Turn
+trigger1={r} && (facing!=ifelse(teamside=1,1,-1))
+[State 7000, posto]
+type=PosSet
+trigger1={r}
+x=ifelse(teamside=1,0,{dist})
+y=0
+[State 7000, niente]
+type=PlayerPush
+trigger1={r}
+value=0
+[State 7000, prima]
+type=VarSet
+trigger1=time={60+50*n+34}
+v=30
+value=floor(pos x+.5)
+[State 7000, distanza]
+type=VarSet
+trigger1=time={60+50*n+45}
+v={10+2*n}
+value=floor((enemynear,pos x)-pos x+.5)
+[State 7000, spostamento]
+type=VarSet
+trigger1=time={60+50*n+45}
+v={11+2*n}
+value=floor(pos x+.5)-var(30)
+'''
+            b=(b[:i]+m+b[j:]).encode()
+        open(D37+f'/{nome}.{e}','wb').write(b)
+# Trentasettesima sonda, "alto0/1/2": size.height (60; in alto2 e' 20) decide se chi e' in alto viene spinto. Riquadri altissimi, distanza -10.
+# Casi: (y di P1, y di P2)
+ALTO=[[(0,-55),(0,-59),(0,-61),(-59,0),(-61,0)],[(-100,-155),(-100,-165),(-165,-100),(0,-60),(-60,0)],[(0,-15),(0,-25),(-15,0),(-25,0),(0,0)]]
+if __name__=='__main__':
+    for k,casi in enumerate(ALTO):
+        nome=f'alto{k}'; D38=sys.argv[1]+'/'+nome; os.makedirs(D38,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/scavalca0/scavalca0.{e}','rb').read()
+            if e=='def': b=b.replace(b'scavalca0',nome.encode())
+            if e=='air': b=b.replace(b'-10,-60,10,0',b'-10,-300,10,300')
+            if e=='cns':
+                b=b.decode(); i=b.index('[State 7000, tipo]'); j=b.index('[Statedef -2]'); m=''
+                for n,(y1,y2) in enumerate(casi):
+                    r=f'(time=[{60+50*n},{60+50*n+34}])'
+                    m+=f'''[State 7000, verso]
+type=Turn
+trigger1={r} && (facing!=ifelse(teamside=1,1,-1))
+[State 7000, posto]
+type=PosSet
+trigger1={r}
+x=ifelse(teamside=1,0,-10)
+y=ifelse(teamside=1,{y1},{y2})
+[State 7000, niente]
+type=PlayerPush
+trigger1={r}
+value=0
+[State 7000, prima]
+type=VarSet
+trigger1=time={60+50*n+34}
+v=30
+value=floor(pos x+.5)
+[State 7000, distanza]
+type=VarSet
+trigger1=time={60+50*n+45}
+v={10+2*n}
+value=floor((enemynear,pos x)-pos x+.5)
+[State 7000, spostamento]
+type=VarSet
+trigger1=time={60+50*n+45}
+v={11+2*n}
+value=floor(pos x+.5)-var(30)
+'''
+                b=b[:i]+m+b[j:]
+                if k==2: b=re.sub(r'(?m)^height *= *\d+','height=20',b)
+                b=b.encode()
+            open(D38+f'/{nome}.{e}','wb').write(b)

@@ -1057,6 +1057,11 @@ static void updatePush(DreamPlayer* p) {
 	if (!isRiquadriInContatto(p, otherPlayer)) return;
 
 	const auto coordinataP = getPlayerCoordinateP(p);
+	// "size.height" e' quanto bisogna stare piu' in alto dell'altro per scavalcarlo senza spinta: conta quella di chi sta sotto
+	// (sonda "alto"). Molti di questi personaggi hanno zero: appena uno si stacca da terra passa oltre.
+	const auto dislivello = getPlayerPositionY(otherPlayer, coordinataP) - getPlayerPositionY(p, coordinataP);
+	if (std::fabs(dislivello) > getPlayerHeight(dislivello < 0 ? p : otherPlayer, coordinataP)) return;
+
 	const auto x1 = getPlayerPositionX(p, coordinataP);
 	const auto x2 = getPlayerPositionX(otherPlayer, coordinataP);
 	const auto isASinistra = x1 < x2 || (x1 == x2 && !p->mRootID);
