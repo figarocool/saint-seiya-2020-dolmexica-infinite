@@ -18,6 +18,7 @@
 #include "stage.h"
 #include "mugensound.h"
 #include "config.h"
+#include "storietradotte.h"
 
 enum class StoryScreenLayerType {
 	ANIMATION,
@@ -106,12 +107,15 @@ static void loadScriptAndSprites() {
 
 	gStoryScreenData.mLocalCoordinates = getMugenDefVector2DIOrDefault(&gStoryScreenData.mScript, "info", "localcoord", Vector2DI(320, 240));
 
+	const auto spritePath = getSTLMugenDefStringVariable(&gStoryScreenData.mScript, "scenedef", "spr");
+	iniziaStorieTradotte(gStoryScreenData.mDefinitionPath, spritePath); // prima di cambiare cartella: deve trovare il carattere
+
 	std::string folder;
 	getPathToFile(folder, gStoryScreenData.mDefinitionPath);
 	setWorkingDirectory(folder.c_str());
 
-	const auto spritePath = getSTLMugenDefStringVariable(&gStoryScreenData.mScript, "scenedef", "spr");
 	gStoryScreenData.mSprites = loadMugenSpriteFileWithoutPalette(spritePath);
+	finisciStorieTradotte();
 
 	const auto soundPath = getSTLMugenDefStringOrDefault(&gStoryScreenData.mScript, "scenedef", "snd", "");
 	if (isFile(soundPath.c_str())) {

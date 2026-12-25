@@ -48,6 +48,7 @@ MugenSpriteFile loadMugenSpriteFilePortraits(const char * tPath, int tHasPalette
 void unloadMugenSpriteFile(MugenSpriteFile* tFile);
 void unloadMugenSpriteFileSprite(MugenSpriteFileSprite* tSprite);
 MugenSpriteFile loadMugenSpriteFileWithoutPalette(const std::string& tPath);
+void setMugenSpriteRetoucher(bool(*tRitocco)(int tGruppo, int tImmagine, int w, int h, uint32_t* tPunti));
 MugenSpriteFile loadMugenSpriteFileWithoutPalette(const char* tPath);
 MugenSpriteFile loadMugenSpriteFileBancoFont(const char* tPath, int tBanco);
 MugenSpriteFileSprite* getMugenSpriteFileTextureReference(MugenSpriteFile* tFile, int tGroup, int tSprite);

@@ -20,6 +20,7 @@
 
 #include "titlescreen.h"
 #include "lingua.h"
+#include "storyscreen.h"
 #include "fightscreen.h"
 #include "playerdefinition.h"
 #include "dolmexicastoryscreen.h"
@@ -70,6 +71,12 @@ static void fineLottaDiretta() {
 }
 
 bool avviaLottaDiretta() {
+	if (const char* filmato = getenv("CDZ_FILMATO")) { // un filmato solo, dato dalla cartella chars
+		setStoryDefinitionFileAndPrepareScreen((getDolmexicaAssetFolder() + "chars/" + filmato).c_str());
+		setStoryScreenFinishedCB(fineLottaDiretta);
+		setNewScreen(getStoryScreen());
+		return true;
+	}
 	const char* lotta = getenv("CDZ_LOTTA");
 	if (!lotta) return false;
 	const std::string testo = lotta;

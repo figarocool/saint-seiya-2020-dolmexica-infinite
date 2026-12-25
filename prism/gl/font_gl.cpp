@@ -47,6 +47,10 @@ namespace prism {
 		return f;
 	}
 
+	void cambiaDimensioneFont(void* tFont, float tDimensione) {
+		if (tFont) FT_Set_Pixel_Sizes(((FontCaricato*)tFont)->mFaccia, 0, tDimensione < 1 ? 1 : FT_UInt(tDimensione));
+	}
+
 	void liberaFont(void* tFont) {
 		if (!tFont) return;
 		auto* f = (FontCaricato*)tFont;

@@ -800,6 +800,38 @@ static void insertPaletteIntoMugenSpriteFile(MugenSpriteFile* tSprites, const Bu
 }
 
  
+// Chi vuole cambiare il disegno di un'immagine prima che diventi una texture (le frasi tradotte dei filmati).
+// Senza punti risponde solo se l'immagine lo riguarda. I colori sono 0xAARRGGBB.
+static bool(*gRitocco)(int tGruppo, int tImmagine, int w, int h, uint32_t* tPunti) = nullptr;
+static int gImmagineAttuale = 0;
+static int gPreviousGroup;
+
+void setMugenSpriteRetoucher(bool(*tRitocco)(int, int, int, int, uint32_t*)) { gRitocco = tRitocco; }
+
+static MugenSpriteFileSprite makeSpriteDaPunti(uint32_t* tColori, int w, int h, const Vector2D& tAxisOffset) {
+	auto immagine = makeBufferOwned(tColori, w * h * 4);
+	MugenSpriteFileSubSprite pezzo;
+	pezzo.mOffset = Vector2DI(0, 0);
+	pezzo.mTexture = loadTextureFromARGB32Buffer(immagine, w, h);
+	freeBuffer(immagine);
+	return makeMugenSpriteFileSprite({ pezzo }, makeTextureSize(w, h), tAxisOffset);
+}
+
+static MugenSpriteFileSprite makeSpriteRitoccato(Buffer& tIndici, const Buffer& tTavolozza, int w, int h, int tPasso, const Vector2D& tAxisOffset) {
+	const auto indici = (const uint8_t*)tIndici.mData;
+	const auto t = (const uint8_t*)tTavolozza.mData;
+	const bool rgb = isRGBPalette(tTavolozza);
+	auto colori = (uint32_t*)allocMemory(w * h * 4);
+	for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+		const int k = indici[y * tPasso + x];
+		const auto c = t + k * (rgb ? 3 : 4) + (rgb ? 0 : 1);
+		colori[y * w + x] = k ? 0xFF000000u | uint32_t(c[0]) << 16 | uint32_t(c[1]) << 8 | c[2] : 0;
+	}
+	freeBuffer(tIndici);
+	gRitocco(gPreviousGroup, gImmagineAttuale, w, h, colori);
+	return makeSpriteDaPunti(colori, w, h, tAxisOffset);
+}
+
 // Filmati a 24 bit (Tethys, Cavallo del Mare, Kiki, Isaac, Daichi): ogni riga ha tre strisce, rosso verde e blu.
 // MUGEN 1.1 non li sa leggere e lascia lo schermo nero; qui si vedono come li hanno disegnati gli autori.
 static MugenSpriteFileSprite makeSpriteDaPCX24Bit(const Buffer& b, const PCXHeader& tTestata, int w, int h, const Vector2D& tAxisOffset) {
@@ -812,12 +844,8 @@ static MugenSpriteFileSprite makeSpriteDaPCX24Bit(const Buffer& b, const PCXHead
 		for (int x = 0; x < w; x++) colori[y * w + x] = 0xFF000000u | uint32_t(r[x]) << 16 | uint32_t(g[x]) << 8 | u[x];
 	}
 	freeBuffer(dati);
-	auto immagine = makeBufferOwned(colori, w * h * 4);
-	MugenSpriteFileSubSprite pezzo;
-	pezzo.mOffset = Vector2DI(0, 0);
-	pezzo.mTexture = loadTextureFromARGB32Buffer(immagine, w, h);
-	freeBuffer(immagine);
-	return makeMugenSpriteFileSprite({ pezzo }, makeTextureSize(w, h), tAxisOffset);
+	if (gRitocco) gRitocco(gPreviousGroup, gImmagineAttuale, w, h, colori);
+	return makeSpriteDaPunti(colori, w, h, tAxisOffset);
 }
 
 static MugenSpriteFileSprite loadTextureFromPCXBuffer(MugenSpriteFile* tDst, int mIsUsingOwnPalette, const Buffer& b, const Vector2D& tAxisOffset) {
@@ -864,6 +892,9 @@ static MugenSpriteFileSprite loadTextureFromPCXBuffer(MugenSpriteFile* tDst, int
 	}
 	assert(!tDst->mPalettes.empty());
 
+	if (gRitocco && gRitocco(gPreviousGroup, gImmagineAttuale, w, h, nullptr)) {
+		return makeSpriteRitoccato(rawImageBuffer, tDst->mPalettes.back().mBuffer, w, h, header.mBytesPerLine, tAxisOffset);
+	}
 	if (gPrismMugenSpriteFileReaderData.mIsUsingRealPalette && tDst->mPalettes.size() == 1) {
 		return makeMugenSpriteFileSpriteFromRawBuffer(rawImageBuffer, w, h, header.mBytesPerLine, tAxisOffset);
 	}
@@ -917,7 +948,6 @@ static void insertTextureIntoSpriteFile(MugenSpriteFile* tDst, MugenSpriteFileSp
 	tDst->mAllSprites.push_back(&g.mSprites[realIndex]);
 }
 
-static int gPreviousGroup;
 
 static int gLoadedSubFileAmount;
 
@@ -937,6 +967,7 @@ static void loadSingleSFFFileAndInsertIntoSpriteFile(const SFFSubFileHeader& sub
 		// Unica differenza voluta dall'originale: MUGEN 1.1 in lotta colora il volto piccolo (9000,0) dei file vecchi con i colori del
 		// personaggio, e alcuni (Pegasus, Shiryu, Hades 2, Tethys...) escono neri o rovinati. Qui tengono i loro colori, come nella scelta.
 		gPreviousGroup = subHeader.mGroup;
+		gImmagineAttuale = subHeader.mImage;
 		texture = loadTextureFromPCXBuffer(tDst, isUsingOwnPalette, pcxBuffer, Vector2D(subHeader.mImageAxisXCoordinate, subHeader.mImageAxisYCoordinate));
 		freeBuffer(pcxBuffer);
 	}
