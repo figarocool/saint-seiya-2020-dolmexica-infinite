@@ -800,6 +800,26 @@ static void insertPaletteIntoMugenSpriteFile(MugenSpriteFile* tSprites, const Bu
 }
 
  
+// Filmati a 24 bit (Tethys, Cavallo del Mare, Kiki, Isaac, Daichi): ogni riga ha tre strisce, rosso verde e blu.
+// MUGEN 1.1 non li sa leggere e lascia lo schermo nero; qui si vedono come li hanno disegnati gli autori.
+static MugenSpriteFileSprite makeSpriteDaPCX24Bit(const Buffer& b, const PCXHeader& tTestata, int w, int h, const Vector2D& tAxisOffset) {
+	const int striscia = tTestata.mBytesPerLine, totale = striscia * 3 * h;
+	auto dati = decodeRLE5BufferAndReturnOwnedBuffer(makeBuffer((void*)((uintptr_t)b.mData + sizeof(PCXHeader)), b.mLength - sizeof(PCXHeader)), totale);
+	const auto righe = (const uint8_t*)dati.mData;
+	auto colori = (uint32_t*)allocMemory(w * h * 4);
+	for (int y = 0; y < h; y++) {
+		const auto r = righe + y * striscia * 3, g = r + striscia, u = g + striscia;
+		for (int x = 0; x < w; x++) colori[y * w + x] = 0xFF000000u | uint32_t(r[x]) << 16 | uint32_t(g[x]) << 8 | u[x];
+	}
+	freeBuffer(dati);
+	auto immagine = makeBufferOwned(colori, w * h * 4);
+	MugenSpriteFileSubSprite pezzo;
+	pezzo.mOffset = Vector2DI(0, 0);
+	pezzo.mTexture = loadTextureFromARGB32Buffer(immagine, w, h);
+	freeBuffer(immagine);
+	return makeMugenSpriteFileSprite({ pezzo }, makeTextureSize(w, h), tAxisOffset);
+}
+
 static MugenSpriteFileSprite loadTextureFromPCXBuffer(MugenSpriteFile* tDst, int mIsUsingOwnPalette, const Buffer& b, const Vector2D& tAxisOffset) {
 	// la prima immagine non ha una palette precedente da riusare: vale la sua
 	if (tDst->mPalettes.empty()) mIsUsingOwnPalette = 1;
@@ -815,6 +835,7 @@ static MugenSpriteFileSprite loadTextureFromPCXBuffer(MugenSpriteFile* tDst, int
 	int32_t pcxImageSize = bytesPerPixel*header.mBytesPerLine*h;
 	
 	assert(header.mBitsPerPixel == 8);
+	if (header.mPlaneAmount == 3) return makeSpriteDaPCX24Bit(b, header, w, h, tAxisOffset);
 	if (header.mPlaneAmount != 1) {
 		logWarningFormat("Unsupported pcx plane amount: %d", header.mPlaneAmount);
 	}

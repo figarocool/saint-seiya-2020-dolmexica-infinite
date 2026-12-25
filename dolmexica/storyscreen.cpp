@@ -324,9 +324,31 @@ static void startScene() {
 	addFadeIn(scene->mFadeInTime, NULL, NULL);
 }
 
+// I filmati sono disegnati per uno schermo a 4:3: sullo schermo largo l'originale li mostra interi,
+// alti quanto lo schermo e centrati, con le bande ai lati.
+static float getScalaFilmato() {
+	const auto schermo = getScreenSize();
+	return std::min(schermo.x / float(gStoryScreenData.mLocalCoordinates.x), schermo.y / float(gStoryScreenData.mLocalCoordinates.y));
+}
+
+static Position2D portaSulloSchermo(const Position2D& tPosizione) {
+	// lo spostamento non e' il centro esatto: l'originale aggiunge il margine senza rimpicciolirlo, e il filmato viene un po' piu' a destra
+	const auto scala = getScalaFilmato();
+	return tPosizione * scala + Vector2D((getScreenSize().x / scala - gStoryScreenData.mLocalCoordinates.x) / 2, 0);
+}
+
+static GeoRectangle2D getFinestraFilmato(const Scene* tScene) {
+	auto finestra = tScene->mWindow;
+	if (finestra.mBottomRight.x >= INF / 4) return finestra; // nessuna finestra: si vede tutto
+	finestra.mTopLeft = portaSulloSchermo(finestra.mTopLeft);
+	finestra.mBottomRight = portaSulloSchermo(finestra.mBottomRight);
+	return finestra;
+}
+
 static void activateLayerAnimation(Scene* tScene, Layer* tLayer, const Position& tPos) {
 	tLayer->mAnimationElement = addMugenAnimation(tLayer->mAnimation, &gStoryScreenData.mSprites, tPos);
-	setMugenAnimationConstraintRectangle(tLayer->mAnimationElement, tScene->mWindow);
+	setMugenAnimationBaseDrawScale(tLayer->mAnimationElement, getScalaFilmato());
+	setMugenAnimationConstraintRectangle(tLayer->mAnimationElement, getFinestraFilmato(tScene));
 }
 
 static void activateLayerText(Scene* tScene, Layer* tLayer, const Position& tPos) {
@@ -335,13 +357,14 @@ static void activateLayerText(Scene* tScene, Layer* tLayer, const Position& tPos
 	if (tLayer->mTextDelay) {
 		setMugenTextBuildup(tLayer->mTextID, tLayer->mTextDelay);
 	}
-	setMugenTextRectangle(tLayer->mTextID, tScene->mWindow);
+	setMugenTextScale(tLayer->mTextID, getScalaFilmato());
+	setMugenTextRectangle(tLayer->mTextID, getFinestraFilmato(tScene));
 }
 
 static void activateLayer(Scene* tScene, Layer* tLayer, int i) {
 	Position pos = vecAdd(tScene->mLayerAllPosition, tLayer->mOffset);
 	pos.z = 10 + i;
-	const auto transformedPosition = transformDreamCoordinatesVector(pos, gStoryScreenData.mLocalCoordinates.x, 320);
+	const auto transformedPosition = portaSulloSchermo(pos.xy()).xyz(pos.z);
 
 	if (tLayer->mType == StoryScreenLayerType::ANIMATION) {
 		activateLayerAnimation(tScene, tLayer, transformedPosition);

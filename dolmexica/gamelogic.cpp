@@ -122,6 +122,8 @@ static int updateWaitAndCheckIfOver(GameLogicWait* tWait, int tDuration) {
 static void startFight() {
 	gGameLogicData.mRoundStateNumber = ROUND_STATE_FIGHT;
 	enableDreamTimer();
+	// chi e' ancora nella posa dell'intro (Shiryu, Belsebu...) viene messo in guardia dal gioco, 16 fotogrammi prima di "FIGHT!"
+	for (int i : getPostiInCampo()) changePlayerStateIfDifferent(getRootPlayer(i), 0);
 }
 
 static void fightAnimationFinishedCB() {}

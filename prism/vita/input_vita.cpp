@@ -19,7 +19,7 @@ using namespace std;
 
 namespace prism {
 #ifdef PRISM_GL
-	bool premutoDaCopione(int tTasto); // gl/copione.cpp
+	bool premutoDaCopione(int tTasto, int tGiocatore = 0); // gl/copione.cpp
 #endif
 
 	typedef struct {

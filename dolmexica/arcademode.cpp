@@ -261,6 +261,13 @@ static void endingScreenFinishedCB() {
 	creditsFinishedCB();
 }
 
+// I percorsi dei filmati usano la barra di Windows ("Filme\\Ending\\EndingShion.def").
+static std::string leggiPercorsoFilmato(MugenDefScript* tScript, const char* tNome) {
+	auto percorso = getSTLMugenDefStringOrDefault(tScript, "arcade", tNome, "");
+	cleanPathSlashes(percorso);
+	return percorso;
+}
+
 // Intro e finale sono quelli del primo della squadra, anche se in campo e' rimasto un altro.
 static void getPercorsoCapo(char* oPercorso) {
 	const auto& membri = getMembriSquadra(0);
@@ -275,11 +282,9 @@ static void startEnding() {
 	getPathToFile(folder, path);
 	MugenDefScript script;
 	loadMugenDefScript(&script, path);
-	char* endingDefinitionFile;
 
 	if (gArcadeModeData.mHasEnding) {
-		endingDefinitionFile = getAllocatedMugenDefStringVariable(&script, "arcade", "ending.storyboard");
-		sprintf(path, "%s%s", folder, endingDefinitionFile);
+		sprintf(path, "%s%s", folder, leggiPercorsoFilmato(&script, "ending.storyboard").c_str());
 		if (isFile(path)) {
 			setStoryDefinitionFileAndPrepareScreen(path);
 			setStoryScreenFinishedCB(endingScreenFinishedCB);
@@ -353,21 +358,18 @@ static void characterSelectFinishedCB() {
 	MugenDefScript script; 
 	loadMugenDefScript(&script, path);
 	int hasIntro;
-	char* introDefinitionFile;
 	hasIntro = isMugenDefStringVariable(&script, "arcade", "intro.storyboard");
 	gArcadeModeData.mHasEnding = isMugenDefStringVariable(&script, "arcade", "ending.storyboard");
 
 	int isGoingToStory = 0;
 
 	if (hasIntro) {
-		introDefinitionFile = getAllocatedMugenDefStringVariable(&script, "arcade", "intro.storyboard");
-		sprintf(path, "%s%s", folder, introDefinitionFile);
+		sprintf(path, "%s%s", folder, leggiPercorsoFilmato(&script, "intro.storyboard").c_str());
 		if (isFile(path)) {
 			setStoryDefinitionFileAndPrepareScreen(path);
 			setStoryScreenFinishedCB(introScreenFinishedCB);
 			isGoingToStory = 1;
 		}
-		freeMemory(introDefinitionFile);
 	}
 
 
