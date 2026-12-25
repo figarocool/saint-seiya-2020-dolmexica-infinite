@@ -2,11 +2,13 @@
 
 #include <assert.h>
 #include <list>
+#include <vector>
 
 #include <prism/mugenanimationreader.h>
 #include <prism/mugenanimationhandler.h>
 #include <prism/screeneffect.h>
 #include <prism/system.h>
+#include <prism/drawing.h>
 
 #include "playerdefinition.h"
 #include "fightui.h"
@@ -14,9 +16,11 @@
 #include "stage.h"
 #include "mugenexplod.h"
 #include "config.h"
+#include "squadre.h"
 
-#define SUPERPAUSE_DARKENING_Z 30
-#define SUPERPAUSE_Z 52
+// Piani che si scuriscono durante una super (sonda "scuro"): sfondo, barre dietro ai lottatori, primo piano del livello, barre davanti.
+#define PIANI_SCURI { Vector2D(-1000, 30), Vector2D(34.9f, 36.5f), Vector2D(52, 61), Vector2D(71.9f, 77.5f) }
+#define SUPERPAUSE_Z 51.9f
 
 typedef struct {
 	int mIsActive;
@@ -32,7 +36,6 @@ typedef struct {
 	int mIsPausingBG;
 
 	int mIsDarkening;
-	AnimationHandlerElement* mDarkeningAnimationElement;
 
 	float mPlayer2DefenseMultiplier;
 
@@ -78,7 +81,11 @@ void togliScintilleSuperPausa() {
 	gUltimaScintilla = NULL;
 }
 
+static void accendiTutto();
+static void unloadPauseControllerHandler(void*) { accendiTutto(); }
+
 static void loadPauseControllerHandler(void*) {
+	accendiTutto();
 	setProfilingSectionMarkerCurrentFunction();
 
 	gScintille.clear();
@@ -126,7 +133,7 @@ static void updatePauseControllerHandler(void*) {
 }
 
 ActorBlueprint getPauseControllerHandler() {
-	return makeActorBlueprint(loadPauseControllerHandler, NULL, updatePauseControllerHandler);
+	return makeActorBlueprint(loadPauseControllerHandler, unloadPauseControllerHandler, updatePauseControllerHandler);
 }
 
 int setDreamSuperPauseActiveAndReturnIfWorked(DreamPlayer * tPlayer)
@@ -163,8 +170,18 @@ static void ripartiDopoPausa() {
 	setDreamMugenStageHandlerSpeed(isSfondoFermo ? 0.0f : 1.0f);
 }
 
+// Quanto sono accesi i lottatori, posto per posto: le loro figure leggono da qui.
+static float gLuceLottatori[POSTI_MASSIMI] = { 1, 1, 1, 1 };
+
+const float* getLuceLottatore(DreamPlayer* tPlayer) { return &gLuceLottatori[tPlayer->mPosto]; }
+
+static void accendiTutto() {
+	for (auto& luce : gLuceLottatori) luce = 1;
+	setDrawingPianiScuri({}, Vector3D(1, 1, 1));
+}
+
 static void togliEffettiSuperPausa() {
-	if (gPauseControllerData.mSuperPause.mIsDarkening) removeHandledAnimation(gPauseControllerData.mSuperPause.mDarkeningAnimationElement);
+	accendiTutto();
 }
 
 static void setSuperPauseInactive() {
@@ -261,16 +278,15 @@ void setDreamSuperPausePosition(DreamPlayer* tPlayer, float tX, float tY, int tC
 	if (gUltimaScintilla) gUltimaScintilla->mPosizione = (superPauseOffset + playerPosition).xyz(SUPERPAUSE_Z);
 }
 
-void setDreamSuperPauseDarkening(DreamPlayer* /*tPlayer*/, int tIsDarkening)
+// Come MUGEN 1.1 (sonda "scuro"): sfondo e barre x(0,3; 0,3; 0,5), tutti i lottatori tranne chi lancia la super a meta' luce,
+// con i loro aiutanti, i proiettili e gli effetti senza tavolozza propria.
+void setDreamSuperPauseDarkening(DreamPlayer* tPlayer, int tIsDarkening)
 {
 	gPauseControllerData.mSuperPause.mIsDarkening = tIsDarkening;
-	if (tIsDarkening) {
-		gPauseControllerData.mSuperPause.mDarkeningAnimationElement = playOneFrameAnimationLoop(Vector3D(0, 0, SUPERPAUSE_DARKENING_Z), getEmptyWhiteTextureReference());
-		const auto sz = getScreenSize();
-		setAnimationSize(gPauseControllerData.mSuperPause.mDarkeningAnimationElement, Vector3D(sz.x, sz.y, 1), Vector3D(0, 0, 0));
-		setAnimationTransparency(gPauseControllerData.mSuperPause.mDarkeningAnimationElement, 0.7f);
-		setAnimationColor(gPauseControllerData.mSuperPause.mDarkeningAnimationElement, 0.0f, 0.0f, 0.1f);
-	}
+	accendiTutto();
+	if (!tIsDarkening) return;
+	setDrawingPianiScuri(PIANI_SCURI, Vector3D(0.3f, 0.3f, 0.5f));
+	for (int i = 0; i < POSTI_MASSIMI; i++) gLuceLottatori[i] = i == tPlayer->mPosto ? 1.0f : 0.5f;
 }
 
 void setDreamSuperPausePlayer2DefenseMultiplier(DreamPlayer* tPlayer, float tMultiplier)

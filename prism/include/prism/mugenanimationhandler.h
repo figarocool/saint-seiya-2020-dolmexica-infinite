@@ -121,6 +121,7 @@ struct MugenAnimationHandlerElement {
 	float mAlpha;
 	float mDestinationAlpha;
 	float mColorFactor;
+	const float* mLuce = nullptr; // se c'e', quanto e' accesa la figura (1 = piena): serve allo scurimento delle super
 
 	int mHasShear;
 	float mShearLowerScaleDeltaX;
@@ -136,6 +137,7 @@ void setMugenAnimationHandlerPixelCenter(const Vector2D& tPixelCenter);
 
 MugenAnimationHandlerElement* addMugenAnimation(MugenAnimation* tStartAnimation, MugenSpriteFile* tSprites, const Position& tPosition);
 void removeMugenAnimation(MugenAnimationHandlerElement* tElement);
+void setMugenAnimationLuceReference(MugenAnimationHandlerElement* tElement, const float* tLuce);
 int isRegisteredMugenAnimation(MugenAnimationHandlerElement* tElement);
 
 void setMugenAnimationBaseDrawScale(MugenAnimationHandlerElement* tElement, float tScale);

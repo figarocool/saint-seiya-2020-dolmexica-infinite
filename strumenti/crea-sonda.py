@@ -2827,3 +2827,23 @@ if __name__=='__main__':
             b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && roundstate=2 && stateno=7000 && var(30)>50') for n in range(10))
             b=b.encode()
         open(D51+f'/{nome}.{e}','wb').write(b)
+# Cinquantunesima sonda, "scuro0..3": superpausa lunghissima, per vedere cosa si scurisce e quanto (si guardano le foto). 0 darken=1; 1 darken=0 (colori di partenza);
+# 2 darken=1 con un aiutante e un explod per parte, e un proiettile di P2; 3 come 2 ma darken=0
+if __name__=='__main__':
+    for k in range(4):
+        nome=f'scuro{k}'; D52=sys.argv[1]+'/'+nome; os.makedirs(D52,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, via]')]
+                if k>=2:
+                    b+='[State 7000, aiuto]\ntype=Helper\ntrigger1=time=100\nstateno=7015\nid=7015\nname="a"\npos=-60,0\n'
+                    b+='[State 7000, effetto]\ntype=Explod\ntrigger1=time=100\nanim=7102\nid=5\npos=-120,0\nbindtime=1\nremovetime=-1\nsupermovetime=9999\npausemovetime=9999\nownpal=1\n'
+                    b+='[State 7000, effetto2]\ntype=Explod\ntrigger1=time=100\nanim=7102\nid=7\npos=-90,-70\nbindtime=1\nremovetime=-1\nsupermovetime=9999\npausemovetime=9999\nownpal=0\n'
+                    b+='[State 7000, colpo]\ntype=Projectile\ntrigger1=time=149\nprojanim=7102\noffset=-30,-70\nvelocity=0,0\nprojremovetime=-1\ndamage=0\nattr=S,SP\nhitflag=\n'
+                    b+='[State 7000, sopra]\ntype=Explod\ntrigger1=teamside=1 && time=100\nanim=7102\nid=6\npostype=left\npos=160,60\nbindtime=-1\nremovetime=-1\nsupermovetime=9999\npausemovetime=9999\nontop=1\n'
+                b+=f'[State 7000, buio]\ntype=SuperPause\ntrigger1=teamside=1 && time=150\ntime=9000\nanim=-1\nsound=-1\ndarken={int(k%2==0)}\n'
+                b+='[Statedef 7015]\ntype=A\nmovetype=I\nphysics=N\nanim=7102\n[State 7015, fermo]\ntype=Null\ntrigger1=1\n'
+                b=b.encode()
+            open(D52+f'/{nome}.{e}','wb').write(b)

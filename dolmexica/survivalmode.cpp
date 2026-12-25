@@ -107,6 +107,11 @@ static void fightFinishedCB() {
 	updateSurvivalEnemy();
 	updateSurvivalResultMessage();
 	updateSurvivalResultIsShowingWinPose();
+	// Come MUGEN 1.1: la schermata "versus" si vede solo prima del primo avversario, poi una lotta segue l'altra.
+	if (gSurvivalModeData.mCurrentEnemy) {
+		versusScreenFinishedCB();
+		return;
+	}
 	setVersusScreenNoMatchNumber();
 	setVersusScreenFinishedCB(versusScreenFinishedCB);
 	setNewScreen(getVersusScreen());

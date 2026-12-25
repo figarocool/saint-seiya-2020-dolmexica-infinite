@@ -352,6 +352,7 @@ MugenAnimationHandlerElement* addMugenAnimation(MugenAnimation* tStartAnimation,
 	e.mIsCollisionDebugActive = 0;
 
 	e.mR = e.mG = e.mB = e.mAlpha = e.mDestinationAlpha = e.mColorFactor = 1;
+	e.mLuce = nullptr;
 	e.mOffsetR = e.mOffsetG = e.mOffsetB = 0;
 
 	startNewAnimationWithStartStep(&e, 1);
@@ -362,6 +363,8 @@ MugenAnimationHandlerElement* addMugenAnimation(MugenAnimation* tStartAnimation,
 	gMugenAnimationHandler.mVive.insert(&ret);
 	return &ret;
 }
+
+void setMugenAnimationLuceReference(MugenAnimationHandlerElement* tElement, const float* tLuce) { tElement->mLuce = tLuce; }
 
 void removeMugenAnimation(MugenAnimationHandlerElement* e)
 {
@@ -1190,7 +1193,8 @@ static void drawSingleMugenAnimationSprite(MugenSpriteFileSubSprite& tSprite, Dr
 	setDrawingColorInversed(e->mIsColorInverted);
 	setDrawingColorFactor(e->mColorFactor);
 	setDrawingBaseColorOffsetAdvanced(e->mOffsetR, e->mOffsetG, e->mOffsetB);
-	setDrawingBaseColorAdvanced(e->mR, e->mG, e->mB);
+	const auto luce = e->mLuce ? *e->mLuce : 1.0f;
+	setDrawingBaseColorAdvanced(e->mR * luce, e->mG * luce, e->mB * luce);
 	setDrawingTransparency(e->mAlpha * tCaller.mSrcBlendFactor);
 	setDrawingDestinationTransparency(e->mDestinationAlpha * tCaller.mDstBlendFactor);
 

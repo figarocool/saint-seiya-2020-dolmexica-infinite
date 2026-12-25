@@ -68,6 +68,8 @@ namespace prism {
 		std::vector<Vector3D> mTraslazioni;
 		std::vector<std::pair<float, Position>> mRotazioni;
 		float mSfondo[3] = { 0, 0, 0 };
+		std::vector<Vector2D> mPianiScuri; // piani (da, a) che ora vanno scuriti
+		Vector3D mTintaScura = Vector3D(1, 1, 1);
 		int mFotogramma = 0;
 	} gDisegno;
 
@@ -179,13 +181,16 @@ namespace prism {
 		if (s.mFusione == BLEND_TYPE_ONE) fusione = -2;
 		else if (s.mFusione != BLEND_TYPE_NORMAL) fusione = std::min(std::max(1.0f - s.mAlfaFondo, 0.0f), 1.0f);
 
+		Vector3D tinta(1, 1, 1);
+		for (const auto& piano : gDisegno.mPianiScuri) if (tZ >= piano.x && tZ < piano.y) tinta = gDisegno.mTintaScura;
+
 		const float us[4] = { u1, u2, u2, u1 }, vs[4] = { v1, v1, v2, v2 };
 		float minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
 		for (int i = 0; i < 4; i++) {
 			const auto p = rotateScaleTranslatePositionByMatrix4D(s.mMatrice, tAngoli[i].xyz(0));
 			const float x = p.x * 2 / LARGHEZZA_SCHERMO - 1, y = 1 - p.y * 2 / ALTEZZA_SCHERMO;
 			minX = std::min(minX, x); maxX = std::max(maxX, x); minY = std::min(minY, y); maxY = std::max(maxY, y);
-			const float v[16] = { x, y, us[i], vs[i], float(s.r), float(s.g), float(s.b), float(s.a), s.rAggiunta, s.gAggiunta, s.bAggiunta, fusione,
+			const float v[16] = { x, y, us[i], vs[i], float(s.r * tinta.x), float(s.g * tinta.y), float(s.b * tinta.z), float(s.a), s.rAggiunta, s.gAggiunta, s.bAggiunta, fusione,
 				tPalette >= 0 ? 1.0f : 0.0f, s.mTintaUnita ? 1.0f : 0.0f, s.mInvertito ? 1.0f : 0.0f, s.mColore };
 			memcpy(f.mVertici[i].v, v, sizeof v);
 		}
@@ -275,6 +280,11 @@ namespace prism {
 			inizio = i;
 		}
 		presentaSchermo();
+	}
+
+	void setDrawingPianiScuri(const std::vector<Vector2D>& tPiani, const Vector3D& tTinta) {
+		gDisegno.mPianiScuri = tPiani;
+		gDisegno.mTintaScura = tTinta;
 	}
 
 	void waitForRendering() {}

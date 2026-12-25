@@ -6,6 +6,7 @@
 #include <prism/physicshandler.h>
 
 #include "playerdefinition.h"
+#include "pausecontrollers.h"
 #include "gamelogic.h"
 #include "mugenstagehandler.h"
 #include "stage.h"
@@ -22,6 +23,7 @@ static void addHistoryBufferElement(DreamPlayer* tPlayer) {
 	e.mAnimation = fotografaMugenAnimation(tPlayer->mAnimationElement);
 	const auto p = getDreamStageCoordinateSystemOffset(getDreamMugenStageHandlerCameraCoordinateP()) + getHandledPhysicsPosition(tPlayer->mPhysicsElement).xy();
 	e.mAnimationElement = addMugenAnimation(e.mAnimation, &tPlayer->mHeader->mFiles.mSprites, p.xyz(PLAYER_Z));
+	setMugenAnimationLuceReference(e.mAnimationElement, getLuceLottatore(tPlayer));
 	setMugenAnimationDrawScale(e.mAnimationElement, Vector2D(getPlayerScaleX(tPlayer), getPlayerScaleY(tPlayer)) * tPlayer->mTempScale * getPlayerToCameraScale(tPlayer));
 	setMugenAnimationCameraPositionReference(e.mAnimationElement, getDreamMugenStageHandlerCameraPositionReference());
 	setMugenAnimationCameraEffectPositionReference(e.mAnimationElement, getDreamMugenStageHandlerCameraEffectPositionReference());

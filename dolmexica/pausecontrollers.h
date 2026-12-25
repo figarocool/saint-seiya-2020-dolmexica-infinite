@@ -17,6 +17,7 @@ void setDreamSuperPauseIsPausingBG(DreamPlayer* tPlayer, int tIsPausingBG);
 void setDreamSuperPauseAnimation(DreamPlayer* tPlayer, int tIsInPlayerFile, int tAnimationNumber);
 void setDreamSuperPauseSound(DreamPlayer* tPlayer, int tIsInPlayerFile, int tSoundGroup, int tSoundItem);
 void setDreamSuperPausePosition(DreamPlayer* tPlayer, float tX, float tY, int tCoordinateP);
+const float* getLuceLottatore(DreamPlayer* tPlayer);
 void setDreamSuperPauseDarkening(DreamPlayer* tPlayer, int tIsDarkening);
 void setDreamSuperPausePlayer2DefenseMultiplier(DreamPlayer* tPlayer, float tMultiplier);
 void setDreamSuperPausePowerToAdd(DreamPlayer* tPlayer, int tPowerToAdd);

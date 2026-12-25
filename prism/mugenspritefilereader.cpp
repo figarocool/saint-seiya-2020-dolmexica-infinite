@@ -820,7 +820,7 @@ static MugenSpriteFileSprite makeSpriteDaPCX24Bit(const Buffer& b, const PCXHead
 	return makeMugenSpriteFileSprite({ pezzo }, makeTextureSize(w, h), tAxisOffset);
 }
 
-static MugenSpriteFileSprite loadTextureFromPCXBuffer(MugenSpriteFile* tDst, int mIsUsingOwnPalette, const Buffer& b, const Vector2D& tAxisOffset) {
+static MugenSpriteFileSprite loadTextureFromPCXBuffer(MugenSpriteFile* tDst, int mIsUsingOwnPalette, const Buffer& b, const Vector2D& tAxisOffset, int tConTavolozzaDelPersonaggio = 0) {
 	// la prima immagine non ha una palette precedente da riusare: vale la sua
 	if (tDst->mPalettes.empty()) mIsUsingOwnPalette = 1;
 	PCXHeader header;
@@ -864,6 +864,9 @@ static MugenSpriteFileSprite loadTextureFromPCXBuffer(MugenSpriteFile* tDst, int
 	}
 	assert(!tDst->mPalettes.empty());
 
+	if (tConTavolozzaDelPersonaggio) {
+		return makeMugenSpriteFileSpriteFromRawAndPaletteBuffer(rawImageBuffer, tDst->mPalettes.front().mBuffer, w, h, header.mBytesPerLine, tAxisOffset);
+	}
 	if (gPrismMugenSpriteFileReaderData.mIsUsingRealPalette && tDst->mPalettes.size() == 1) {
 		return makeMugenSpriteFileSpriteFromRawBuffer(rawImageBuffer, w, h, header.mBytesPerLine, tAxisOffset);
 	}
@@ -934,8 +937,11 @@ static void loadSingleSFFFileAndInsertIntoSpriteFile(const SFFSubFileHeader& sub
 		Buffer pcxBuffer = gPrismMugenSpriteFileReaderData.mReader.mReadBufferReadOnly(&gPrismMugenSpriteFileReaderData.mReader, subHeader.mSubfileLength);
 		int isFirstImageWithActiveActFile = gPrismMugenSpriteFileReaderData.mHasPaletteFile && subHeader.mGroup == 0 && subHeader.mImage == 0; 
 		int isUsingOwnPalette = !subHeader.mHasSamePaletteAsPreviousImage && !isFirstImageWithActiveActFile;
+		// Come MUGEN 1.1: in lotta il volto piccolo (9000,0) dei file vecchi prende i colori del personaggio e non i suoi, per questo
+		// alcuni volti nella barra (Shiryu, Hades 2, Tethys...) escono rovinati anche nell'originale. Nella scelta invece sono puliti.
+		const int isVoltoInLotta = gPrismMugenSpriteFileReaderData.mHasPaletteFile && !gPrismMugenSpriteFileReaderData.mIsOnlyLoadingPortraits && subHeader.mGroup == 9000 && subHeader.mImage == 0;
 		gPreviousGroup = subHeader.mGroup;
-		texture = loadTextureFromPCXBuffer(tDst, isUsingOwnPalette, pcxBuffer, Vector2D(subHeader.mImageAxisXCoordinate, subHeader.mImageAxisYCoordinate));
+		texture = loadTextureFromPCXBuffer(tDst, isUsingOwnPalette, pcxBuffer, Vector2D(subHeader.mImageAxisXCoordinate, subHeader.mImageAxisYCoordinate), isVoltoInLotta);
 		freeBuffer(pcxBuffer);
 	}
 	else {

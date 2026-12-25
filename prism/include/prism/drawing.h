@@ -1,5 +1,6 @@
 #pragma once
 
+#include <vector>
 #include "physics.h"
 #include "texture.h"
 #include "file.h"
@@ -57,6 +58,8 @@ void drawTruetypeText(const char* tText, TruetypeFont tFont, const Position& tPo
 void waitForScreen();
 void startDrawing();
 void stopDrawing();
+// Scurisce tutto cio' che si disegna nei piani indicati (coppie da, a), moltiplicandone i colori. Elenco vuoto: niente.
+void setDrawingPianiScuri(const std::vector<Vector2D>& tPiani, const Vector3D& tTinta);
 void waitForRendering();
 bool isSkippingDrawing();
 void setDrawingFrameSkippingEnabled(bool tIsEnabled);
