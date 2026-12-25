@@ -2530,8 +2530,12 @@ void setPlayerPhysics(DreamPlayer* p, DreamMugenStatePhysics tNewPhysics)
 	if (tNewPhysics == MUGEN_STATE_PHYSICS_UNCHANGED) {
 		return;
 	}
-	else if (tNewPhysics == MUGEN_STATE_PHYSICS_STANDING) {
-		setHandledPhysicsDragCoefficient(p->mPhysicsElement, Vector3D(p->mHeader->mFiles.mConstants.mMovementData.mStandFiction, 0, 0));
+
+	// Misurato con la sonda "attrito": l'attrito e' la parte di velocita' che RESTA a ogni fotogramma, e solo in piedi ci si ferma sotto 1.
+	setHandledPhysicsSogliaFermo(p->mPhysicsElement, tNewPhysics == MUGEN_STATE_PHYSICS_STANDING ? transformDreamCoordinates(1.0f, 320, getDreamMugenStageHandlerCameraCoordinateP()) : 0);
+
+	if (tNewPhysics == MUGEN_STATE_PHYSICS_STANDING) {
+		setHandledPhysicsDragCoefficient(p->mPhysicsElement, Vector3D(1 - p->mHeader->mFiles.mConstants.mMovementData.mStandFiction, 0, 0));
 		setHandledPhysicsGravity(p->mPhysicsElement, Vector3D(0, 0, 0));
 		Velocity* vel = getHandledPhysicsVelocityReference(p->mPhysicsElement);
 		Acceleration* acc = getHandledPhysicsAccelerationReference(p->mPhysicsElement);
@@ -2540,7 +2544,7 @@ void setPlayerPhysics(DreamPlayer* p, DreamMugenStatePhysics tNewPhysics)
 		acc->y = 0;
 	}
 	else if (tNewPhysics == MUGEN_STATE_PHYSICS_CROUCHING) {
-		setHandledPhysicsDragCoefficient(p->mPhysicsElement, Vector3D(p->mHeader->mFiles.mConstants.mMovementData.mCrouchFriction, 0, 0));
+		setHandledPhysicsDragCoefficient(p->mPhysicsElement, Vector3D(1 - p->mHeader->mFiles.mConstants.mMovementData.mCrouchFriction, 0, 0));
 		setHandledPhysicsGravity(p->mPhysicsElement, Vector3D(0, 0, 0));
 		Position* pos = getHandledPhysicsPositionReference(p->mPhysicsElement);
 		Velocity* vel = getHandledPhysicsVelocityReference(p->mPhysicsElement);

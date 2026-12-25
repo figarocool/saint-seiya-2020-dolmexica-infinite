@@ -103,6 +103,7 @@ namespace prism {
 			setMaxVelocityDouble(data->mMaxVelocity);
 			setDragCoefficient(data->mDragCoefficient);
 			handlePhysics(&data->mObj);
+			if (fabs(data->mObj.mVelocity.x) < data->mSogliaFermo) data->mObj.mVelocity.x = 0;
 			resetMaxVelocity();
 			resetDragCoefficient();
 			setGravity(prevGravity);
@@ -119,6 +120,7 @@ namespace prism {
 		data.mObj.mPosition = tPosition;
 		data.mMaxVelocity = INFINITY;
 		data.mDragCoefficient = Vector3D(0, 0, 0);
+		data.mSogliaFermo = 0;
 		data.mGravity = getGravity();
 		data.mIsPaused = 0;
 		data.mTimeDilatation = 1.0;
@@ -180,6 +182,10 @@ namespace prism {
 
 	void setHandledPhysicsMaxVelocity(PhysicsHandlerElement* data, float tVelocity) {
 		data->mMaxVelocity = tVelocity;
+	}
+
+	void setHandledPhysicsSogliaFermo(PhysicsHandlerElement* data, double tSoglia) {
+		data->mSogliaFermo = tSoglia;
 	}
 
 	void setHandledPhysicsDragCoefficient(PhysicsHandlerElement* data, const Vector3D& tDragCoefficient) {

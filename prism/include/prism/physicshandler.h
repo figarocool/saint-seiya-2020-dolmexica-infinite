@@ -9,6 +9,7 @@ struct PhysicsHandlerElement {
 	PhysicsObject mObj;
 	float mMaxVelocity;
 	Vector3D mDragCoefficient;
+	double mSogliaFermo = 0;
 	Gravity mGravity;
 	int mIsPaused;
 
@@ -34,6 +35,8 @@ void resumeHandledPhysics(PhysicsHandlerElement* tElement);
 
 void setHandledPhysicsMaxVelocity(PhysicsHandlerElement* tElement, float tVelocity);
 void setHandledPhysicsDragCoefficient(PhysicsHandlerElement* tElement, const Vector3D& tDragCoefficient);
+// Sotto questa velocita orizzontale (misurata dopo l attrito) il corpo si ferma; 0 = nessuna soglia.
+void setHandledPhysicsSogliaFermo(PhysicsHandlerElement* tElement, double tSoglia);
 void setHandledPhysicsGravity(PhysicsHandlerElement* tElement, const Vector3D& tGravity);
 void setHandledPhysicsSpeed(PhysicsHandlerElement* tElement, float tSpeed);
 

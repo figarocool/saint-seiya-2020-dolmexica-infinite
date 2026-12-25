@@ -550,3 +550,60 @@ trigger1=teamside=1 && time=180*4
     for x,y,coppia in [(60,100,((7002,2),(7003,2))),(130,100,((7003,2),(7002,2))),(200,100,((7002,2),(7003,22))),(270,100,((7003,2),(7002,22)))]:
         for a,q in coppia: c+=f'[State 7000, coppia]\ntype=Explod\ntrigger1=teamside=1 && time={180*5}+{q}\nanim={a}\nid={7400+x}\npostype=left\npos={x+(3 if a==7003 else 10)},{y+(40 if a==7003 else 60)}\nremovetime=170\nbindtime=-1\nsprpriority=5\nownpal=1\n'
     open(D10+'/effetti.cns','w').write(c)
+# Undicesima sonda, "attrito": P1 parte con una velocita' nota in dieci modi e si segna la strada fatta in 50 fotogrammi
+# (o la velocita' rimasta dopo uno o due). Una riga per prova: 20 + valore per scala.
+ATTRITO=[('S',25,50,'pos x',1),('S',25,1,'vel x',10),('S',25,2,'vel x',10),('C',25,50,'pos x',1),('S',3,50,'pos x',15),
+ ('C',3,50,'pos x',10),('L',10,50,'pos x',.5),('S',-25,50,'pos x',1),('S',1.5,50,'pos x',20),('C',25,1,'vel x',10)]
+if __name__=='__main__':
+    D11=sys.argv[1]+'/attrito'; os.makedirs(D11,exist_ok=True)
+    for e in ['sff','snd','air','cmd']: shutil.copy(D+f'/sonda.{e}',D11+f'/attrito.{e}')
+    open(D11+'/attrito.def','w').write(open(D+'/sonda.def').read().replace('sonda','attrito'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=1
+x=ifelse(teamside=1,0,100)
+y=0
+'''
+    for k,(fisica,v,t,cosa,scala) in enumerate(ATTRITO): c+=f'[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=10 && var(1)={k}\nvalue={7010+k}\n'
+    for k,(fisica,v,t,cosa,scala) in enumerate(ATTRITO):
+        c+=f'''[Statedef {7010+k}]
+type={fisica}
+movetype=I
+physics={'N' if fisica=='L' else fisica}
+anim=0
+ctrl=0
+velset={v},0
+[State {7010+k}, misura]
+type=VarSet
+trigger1=time={t}
+v={10+k}
+value=floor(abs({cosa})*{scala}+0.5)
+[State {7010+k}, avanti]
+type=VarSet
+trigger1=time=55
+v=1
+value={k+1}
+[State {7010+k}, fine]
+type=ChangeState
+trigger1=time=55
+value=7000
+'''
+    c+='''[Statedef -2]
+[State -2, limiti]
+type=ScreenBound
+trigger1=1
+value=0
+movecamera=0,0
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+'''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
+    open(D11+'/attrito.cns','w').write(c)
