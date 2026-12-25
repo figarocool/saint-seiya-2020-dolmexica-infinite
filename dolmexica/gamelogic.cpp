@@ -147,7 +147,7 @@ static void startIntro() {
 }
 
 static void updateIntroWait() {
-	if (updateWaitAndCheckIfOver(&gGameLogicData.mIntroWait, getStartWaitTime())) {
+	if (updateWaitAndCheckIfOver(&gGameLogicData.mIntroWait, getStartWaitTime() - 2)) { // due fotogrammi se ne vanno nel passaggio (sonda "inizio2")
 		startIntro();
 	}
 }

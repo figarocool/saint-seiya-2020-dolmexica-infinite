@@ -1739,7 +1739,7 @@ static void updateRoundStart() {
 	}
 }
 
-#define ROUND_FINISH_TICK_COUNT	70 // Based on stepping through frame-per-frame with original M.U.G.E.N, that's just when the fight animation starts for some reason
+#define ROUND_FINISH_TICK_COUNT 69 // misurato con la sonda "inizio2": 70 fotogrammi da roundstate 1 a roundstate 2
 static void updateRoundFinishLogic() {
 	if (gFightUIData.mRound.mIsActive && gFightUIData.mRound.mDisplayNow >= ROUND_FINISH_TICK_COUNT) { 
 
