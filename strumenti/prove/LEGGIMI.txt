@@ -1,0 +1,7 @@
+Comandi usati per confrontare il nostro gioco con il MUGEN vero (Wine). Sono strumenti di lavoro: i percorsi puntano alla cartella
+temporanea S (scritta in cima ai file) e a /dev/shm; dopo un riavvio vanno ricreate copiando qui i file.
+- sonda*.sh        una sonda per volta nel MUGEN vero e nel nostro (le sonde le crea strumenti/crea-sonda.py): le due righe devono essere uguali
+- vec.sh / nuo.sh  la stessa sonda dichiarata per il MUGEN vecchio (come 139 personaggi su 141) o per il nuovo, sullo schermo scelto
+- giro.sh          filma tutti i 141 personaggi e da' il punteggio di differenza con l'originale; giroparte.sh solo alcuni
+- mossen6.sh, cfr.py, lato.py, tracc.sh, stato.sh  un personaggio: filmato, punteggio, confronto affiancato, traccia, testo di uno stato
+- mossed.sh / mossep.sh  l'originale con le scritte di debug di P2 / P1
