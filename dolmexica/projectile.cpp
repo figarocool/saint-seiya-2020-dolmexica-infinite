@@ -434,5 +434,6 @@ int canProjectileHit(DreamPlayer* p)
 {
 	assert(int_map_contains(&gProjectileData.mProjectileList, p->mProjectileDataID));
 	Projectile* e = (Projectile*)int_map_get(&gProjectileData.mProjectileList, p->mProjectileDataID);
-	return e->mMissHitNow >= e->mMissTime;
+	// Un proiettile finito, che mostra solo l'animazione di scomparsa, non colpisce piu' (Aiacos, stato 10001).
+	return !e->mHasChangedAnimationFinal && e->mMissHitNow >= e->mMissTime;
 }

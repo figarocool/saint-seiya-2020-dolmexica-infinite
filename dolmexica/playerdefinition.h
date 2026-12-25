@@ -171,6 +171,7 @@ struct DreamPlayer {
 	int mMoveGuarded;
 	int mLastHitGuarded;
 	int mIsAlive;
+	int mIsPresoDaProiettile = 0; // un proiettile con p2stateno lo ha preso: finche' e' sotto colpo nessuno lo puo' toccare
 	FaceDirection mFaceDirection;
 
 	int mNoWalkFlag;

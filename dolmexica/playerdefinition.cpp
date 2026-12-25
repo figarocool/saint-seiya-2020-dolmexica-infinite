@@ -413,6 +413,7 @@ static void loadPlayerState(DreamPlayer* p) {
 
 	p->mIsInControl = 1;
 	p->mIsAlive = 1;
+	p->mIsPresoDaProiettile = 0;
 	p->mRoundsWon = 0;
 
 	resetHelperState(p);
@@ -634,6 +635,7 @@ static void forceUnpausePlayer(DreamPlayer* p);
 
 static void resetSinglePlayer(DreamPlayer* p) {
 	p->mIsAlive = 1;
+	p->mIsPresoDaProiettile = 0;
 
 	p->mLife = (int)(p->mHeader->mFiles.mConstants.mHeader.mLife * p->mStartLifePercentage);
 	setDreamLifeBarPercentage(p, p->mStartLifePercentage);
@@ -1499,6 +1501,7 @@ static void updateCameraFollowingFlags(DreamPlayer* p) {
 }
 
 static int updateSinglePlayerPreStateMachine(DreamPlayer* p) {
+	if (getPlayerStateMoveType(p) != MUGEN_STATE_MOVE_TYPE_BEING_HIT) p->mIsPresoDaProiettile = 0;
 	setProfilingSectionMarkerCurrentFunction();
 
 	if (p->mIsBoundDaChiTiene) updateBinding(p); // prima dei colpi: lo stato in cui il colpo manda puo' gia' spostare chi era tenuto (Spartan)
@@ -1691,6 +1694,9 @@ static void setPlayerHitStatesPlayer(DreamPlayer* p, DreamPlayer* tOtherPlayer, 
 	else {
 		changePlayerState(p, getActiveHitDataPlayer2StateNumber(p));
 	}
+	// Come MUGEN (sonda "presa"): chi va in p2stateno per un proiettile non si puo' colpire finche' resta in movetype = H.
+	// Se lo ha preso un colpo normale invece si'.
+	p->mIsPresoDaProiettile = getActiveHitDataPlayer2StateNumber(p) != -1 && isPlayerProjectile(tOtherPlayer) && getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_BEING_HIT;
 }
 
 static void setPlayerHitStatesNonPlayer(DreamPlayer* p, DreamPlayer* tOtherPlayer, int tHasMatchingHitOverride) {
@@ -2458,6 +2464,7 @@ void playerHitCB(void* tData, void* tHitData, int /*tOtherCollisionList*/)
 {
 	DreamPlayer* p = (DreamPlayer*)tData;
 	if (p->mIsDestroyed) return;
+	if (p->mIsPresoDaProiettile) return;
 
 	PlayerHitData* receivedHitData = (PlayerHitData*)tHitData;
 	DreamPlayer* otherPlayer = getReceivedHitDataPlayer(receivedHitData);
