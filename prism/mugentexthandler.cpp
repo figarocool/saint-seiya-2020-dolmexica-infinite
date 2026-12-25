@@ -374,6 +374,7 @@ void removeMugenFont(int tKey)
 {
 	assert(hasMugenFont(tKey));
 	unloadSingleFont(NULL, gMugenFontData.mFonts[tKey]);
+	gMugenFontData.mFonts.erase(tKey);
 }
 
 MugenFont* getUsedMugenFontFromAvailable(int tFont)

@@ -64,6 +64,8 @@ void loadInfoTitolo() {
 }
 
 void unloadInfoTitolo() {
+	// Il carattere sta nella memoria di questa schermata: se resta, il gioco si ferma quando si liberano gli altri caratteri.
+	if (hasMugenFont(CARATTERE_RIQUADRO)) removeMugenFont(CARATTERE_RIQUADRO);
 	gInfo.mStriscia.clear();
 	gInfo.mTesti.clear();
 }
