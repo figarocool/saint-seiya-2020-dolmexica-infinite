@@ -662,6 +662,7 @@ int getLastPlayerHitGuarded(DreamPlayer* p);
 
 int getPlayerFallAmountInCombo(DreamPlayer* p);
 void increasePlayerFallAmountInCombo(DreamPlayer* p);
+void contaRimbalzoDaTerra(DreamPlayer* p, int tStato);
 void resetPlayerFallAmountInCombo(DreamPlayer* p);
 
 int getPlayerHitCount(DreamPlayer* p);

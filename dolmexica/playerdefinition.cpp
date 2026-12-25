@@ -828,14 +828,26 @@ static void updatePositionFreeze(void* /*tCaller*/, void* tData) {
 	p->mIsFrozen = 0;
 }
 
+// Quanto si resta a terra (sonda "giace"): liedown.time vale per tutta la combo, cioe' un colpo preso da sdraiati non fa ripartire il
+// conto, e ogni rimbalzo dopo il primo dimezza il tempo che resta. fallcount conta i rimbalzi: sale entrando nello stato 5100.
+void contaRimbalzoDaTerra(DreamPlayer* p, int tStato) {
+	if (tStato != 5100 || getActiveHitDataFallYVelocity(p) == 0) return;
+	increasePlayerFallAmountInCombo(p);
+	if (getPlayerFallAmountInCombo(p) < 2) return;
+	const auto totale = p->mHeader->mFiles.mConstants.mHeader.mLiedownTime;
+	p->mLyingDownTime = totale - (totale - p->mLyingDownTime) / 2;
+}
+
 static void updateGettingUp(DreamPlayer* p) {
 	if (p->mIsHelper) return;
+	if (getPlayerStateMoveType(p) != MUGEN_STATE_MOVE_TYPE_BEING_HIT) { // combo finita
+		resetPlayerFallAmountInCombo(p);
+		p->mLyingDownTime = 0;
+	}
 	if (getPlayerState(p) != 5110 && !p->mIsLyingDown) return;
 
 	if (!p->mIsLyingDown) {
-		increasePlayerFallAmountInCombo(p);
-		p->mLyingDownTime = 0;
-		p->mIsLyingDown = 1; // questo fotogramma conta gia': a terra si resta esattamente liedown.time fotogrammi (sonda "rimbalzo")
+		p->mIsLyingDown = 1;
 	}
 
 	if (p->mIsLyingDown && getPlayerState(p) != 5110) {
@@ -846,7 +858,7 @@ static void updateGettingUp(DreamPlayer* p) {
 
 	p->mLyingDownTime++;
 	if (isPulsantePremutoDaLottatore(p->mPosto)) p->mLyingDownTime++;
-	if (p->mLyingDownTime >= p->mHeader->mFiles.mConstants.mHeader.mLiedownTime) {
+	if (p->mLyingDownTime > p->mHeader->mFiles.mConstants.mHeader.mLiedownTime) { // ci si alza il fotogramma dopo l'ultimo (sonda "giace8")
 		p->mIsLyingDown = 0;
 		changePlayerState(p, 5120);
 	}
@@ -2115,8 +2127,8 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	const auto isAbbattutoInParata = isPlayerGuarding(p) && isPlayer(p) && getActiveHitDataGuardKill(p) && getVitaPrevista(p) > 0 && dannoParato >= getVitaPrevista(p);
 	if (isAbbattutoInParata) setPlayerUnguarding(p);
 
-	// Sdraiato ma sollevato dal pavimento vale come in aria (sonda "terra19").
-	if (getPlayerStateType(p) == MUGEN_STATE_TYPE_LYING && getPlayerPositionY(p, getPlayerCoordinateP(p)) < 0) setPlayerStateType(p, MUGEN_STATE_TYPE_AIR);
+	// Sdraiato ma non a y=0 vale come in aria: per esempio chi rimbalza nello stato 5101 (sonde "terra19" e "terra28..31").
+	if (getPlayerStateType(p) == MUGEN_STATE_TYPE_LYING && getPlayerPositionY(p, getPlayerCoordinateP(p)) != 0) setPlayerStateType(p, MUGEN_STATE_TYPE_AIR);
 
 	if (isPlayerGuarding(p)) {
 		setActiveHitDataVelocityX(p, getActiveHitDataGuardVelocity(p), getPlayerCoordinateP(p));
@@ -2227,7 +2239,9 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	p->mHitShakeNow = 0;
 	p->mHitShakeDuration = hitShakeDuration;
 	// Con pausa zero chi e' colpito parte subito: cosi' i colpi ripetuti a ogni fotogramma lo spingono davvero.
-	if (!hitShakeDuration) setPlayerHitShakeOver(p);
+	// Chi e' sdraiato e non viene alzato resta invece sempre almeno un fotogramma nello stato 5080 (sonda "giace0").
+	if (!hitShakeDuration && getPlayerStateType(p) == MUGEN_STATE_TYPE_LYING && getActiveHitDataVelocityY(p) == 0) p->mHitShakeDuration = 1;
+	else if (!hitShakeDuration) setPlayerHitShakeOver(p);
 	setPlayerHitStates(p, tOtherPlayer, hasPlayerMatchingHitOverride);
 
 	if (isPlayerGuarding(p)) {
@@ -4644,7 +4658,6 @@ void increasePlayerHitCount(DreamPlayer* p)
 void resetPlayerHitCount(DreamPlayer* p)
 {
 	p->mHitCount = 0;
-	resetPlayerFallAmountInCombo(p);
 }
 
 void increasePlayerComboCounter(DreamPlayer* p, int tValue)

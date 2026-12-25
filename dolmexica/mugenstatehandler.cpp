@@ -445,6 +445,7 @@ static void applyRegisteredStateMachineStateChange(RegisteredMugenStateMachine* 
 	if (!hitCountPersists) {
 		resetPlayerHitCount(e->mPlayer);
 	}
+	contaRimbalzoDaTerra(e->mPlayer, e->mState);
 
 	int hitDefinitionsPersist = hasPrismFlag(newState->mFlags, MUGEN_STATE_PROPERTY_HIT_DEFINITION_PERSISTENCE) ? evaluateDreamAssignmentAndReturnAsInteger(&newState->mDoHitDefinitionsPersist, e->mPlayer) : 0;
 	if (!hitDefinitionsPersist) {
