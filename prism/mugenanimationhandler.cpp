@@ -364,7 +364,7 @@ MugenAnimationHandlerElement* addMugenAnimation(MugenAnimation* tStartAnimation,
 	return &ret;
 }
 
-void setMugenAnimationLuceReference(MugenAnimationHandlerElement* tElement, const float* tLuce) { tElement->mLuce = tLuce; }
+void setMugenAnimationLuceReference(MugenAnimationHandlerElement* tElement, const Vector3D* tLuce) { tElement->mLuce = tLuce; }
 
 void removeMugenAnimation(MugenAnimationHandlerElement* e)
 {
@@ -1193,8 +1193,8 @@ static void drawSingleMugenAnimationSprite(MugenSpriteFileSubSprite& tSprite, Dr
 	setDrawingColorInversed(e->mIsColorInverted);
 	setDrawingColorFactor(e->mColorFactor);
 	setDrawingBaseColorOffsetAdvanced(e->mOffsetR, e->mOffsetG, e->mOffsetB);
-	const auto luce = e->mLuce ? *e->mLuce : 1.0f;
-	setDrawingBaseColorAdvanced(e->mR * luce, e->mG * luce, e->mB * luce);
+	const auto luce = e->mLuce ? *e->mLuce : Vector3D(1, 1, 1);
+	setDrawingBaseColorAdvanced(e->mR * luce.x, e->mG * luce.y, e->mB * luce.z);
 	setDrawingTransparency(e->mAlpha * tCaller.mSrcBlendFactor);
 	setDrawingDestinationTransparency(e->mDestinationAlpha * tCaller.mDstBlendFactor);
 

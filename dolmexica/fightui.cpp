@@ -103,6 +103,8 @@ typedef struct {
 
 	int mHasLevelSound[9];
 	Vector2DI mLevelSounds[9];
+	int mLivelloVero; // energia / 1000
+	float mLivelliMassimi; // livelli della barra piena
 } PowerBar;
 
 typedef struct {
@@ -1584,8 +1586,23 @@ static void updateSingleHealthBar(int i) {
 	}
 }
 
+// Il numero del livello sale quando ci arriva la barra visibile (appena prima: 2,5% della barra), ma scende subito (sonda "livelli2").
+static void updateLivelloEnergia(PowerBar* bar) {
+	const auto raggiunto = int((bar->mFrontPercentage + 0.025f) * bar->mLivelliMassimi);
+	const auto livello = min(bar->mLivelloVero, bar->mFrontPercentage < bar->mPercentage ? raggiunto : bar->mLivelloVero);
+	if (livello == bar->mLevel || !bar->mFrontAnimationElement) return;
+
+	if (livello >= 1 && livello <= 9 && livello > bar->mLevel && bar->mHasLevelSound[livello - 1]) {
+		tryPlayMugenSoundAdvanced(&gFightUIData.mFightSounds, bar->mLevelSounds[livello - 1].x, bar->mLevelSounds[livello - 1].y, parseGameMidiVolumeToPrism(getGameMidiVolume()));
+	}
+	sprintf(bar->mCounterText, "%d", livello);
+	changeMugenText(bar->mCounterTextID, bar->mCounterText);
+	bar->mLevel = livello;
+}
+
 static void updateSinglePowerBar(int i) {
 	PowerBar* bar = &gFightUIData.mPowerBars[i];
+	updateLivelloEnergia(bar);
 	if (bar->mFrontPercentage == bar->mPercentage) return;
 	bar->mFrontPercentage = insegui(bar->mFrontPercentage, bar->mPercentage, 0.05f, 0.0045f);
 	if (bar->mFrontAnimationElement) setBarToPercentage(bar->mFrontAnimationElement, bar->mPowerRangeX, bar->mFrontPercentage);
@@ -2209,17 +2226,8 @@ void setDreamPowerBarPercentage(DreamPlayer* tPlayer, float tPercentage, int tVa
 	if (tPlayer->mPosto >= 2) return; // la barra dell'energia e' quella del caposquadra
 	PowerBar* bar = &gFightUIData.mPowerBars[tPlayer->mRootID];
 	bar->mPercentage = tPercentage; // la striscia la insegue in updateSinglePowerBar
-	if (!bar->mFrontAnimationElement) return;
-
-	int newLevel = tValue / 1000;
-
-	if (newLevel >= 1 && newLevel <= 9 && newLevel > bar->mLevel && bar->mHasLevelSound[newLevel - 1]) {
-		tryPlayMugenSoundAdvanced(&gFightUIData.mFightSounds, bar->mLevelSounds[newLevel - 1].x, bar->mLevelSounds[newLevel - 1].y, parseGameMidiVolumeToPrism(getGameMidiVolume()));
-	}
-	sprintf(bar->mCounterText, "%d", newLevel);
-	changeMugenText(bar->mCounterTextID, bar->mCounterText);
-
-	bar->mLevel = newLevel;
+	bar->mLivelloVero = tValue / 1000; // il numero lo segue in updateLivelloEnergia
+	bar->mLivelliMassimi = tPercentage > 0 ? tValue / tPercentage / 1000.0f : 0;
 }
 
 void enableDreamTimer()
@@ -2731,6 +2739,15 @@ void stopFightAndRoundAnimation()
 	gFightUIData.mFight.mIsActive = 0;
 
 	startControlCountdown();	
+}
+
+// La scritta K.O. va a velocita' normale anche nei fotogrammi che il rallentatore salta (misurato con la sonda "arbko").
+void avanzaScrittaKO()
+{
+	if (gFightUIData.mKO.mIsDisplaying && gFightUIData.mKO.mIsAnimation) advanceMugenAnimationOneTick(gFightUIData.mKO.mAnimationElement);
+	if (gFightUIData.mDKO.mIsDisplaying && gFightUIData.mDKO.mIsAnimation) advanceMugenAnimationOneTick(gFightUIData.mDKO.mAnimationElement);
+	updateKODisplay();
+	updateDKODisplay();
 }
 
 void stopKOAndWinAnimation()

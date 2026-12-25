@@ -71,6 +71,7 @@ static struct {
 	int mIsDisplayingWinPose;
 
 	int mTimeSinceKO;
+	int mScrittaKODaMostrare; // la scritta K.O. aspetta over.hittime, quando l'esito e' deciso
 	int mTornatoLibero[POSTI_MASSIMI]; // dopo il KO il lottatore ha riavuto il controllo
 	int mTempoFineRound;
 
@@ -159,6 +160,7 @@ static void startRound() {
 	gGameLogicData.mRoundWinner = nullptr;
 	gGameLogicData.mRoundStateNumber = ROUND_STATE_FADE_IN;
 	gGameLogicData.mTimeSinceKO = 0;
+	gGameLogicData.mScrittaKODaMostrare = 0;
 	for (auto& e : gGameLogicData.mTornatoLibero) e = 0;
 	gGameLogicData.mTempoFineRound = -1;
 	gGameLogicData.mIsDisplayingIntro = 0;
@@ -440,21 +442,26 @@ static void stopSlowdown() {
 }
 
 // Rallentatore del KO. L'originale ferma tutto il gioco e lo fa avanzare a scatti: un aggiornamento ogni 6 fotogrammi,
-// poi ogni 3, poi riaccelera. Tempi misurati con slow.time = 50 e riportati in proporzione; gametime conta anche i fermi.
+// poi ogni 3, poi riaccelera. Ritmo misurato con slow.time = 50 (due registrazioni uguali alla cifra: 0 1 6 12 18 24 30 32 35 ... 89 90 92
+// ... 108 109 110 112 113 115 116 118 119 121) e riportato in proporzione; gametime conta anche i fermi. La scritta K.O. non rallenta.
 static void updateSlowdown() {
 	if (!gGameLogicData.mSlowdown.mIsActive) return;
 
 	const auto ora = gGameLogicData.mSlowdown.mNow * 50 / getSlowTime();
 	int passo;
-	if (ora < 30) passo = 6;
-	else if (ora < 90) passo = 3;
-	else if (ora < 109) passo = 2;
-	else if (ora < 121) passo = 1 + gGameLogicData.mSlowdown.mNow % 2;
+	if (ora < 1) passo = 1;
+	else if (ora < 6) passo = 5;
+	else if (ora < 30) passo = 6;
+	else if (ora < 32) passo = 2;
+	else if (ora < 89) passo = 3;
+	else if (ora < 90) passo = 1;
+	else if (ora < 108) passo = 2;
+	else if (ora < 121) passo = ora % 3 == 2 ? 2 : 1;
 	else {
 		stopSlowdown();
 		return;
 	}
-	saltaAggiornamenti(passo - 1);
+	saltaAggiornamenti(passo - 1, avanzaScrittaKO);
 	gGameLogicData.mSlowdown.mNow += passo;
 	gGameLogicData.mGameTime += passo - 1;
 }
@@ -467,15 +474,14 @@ static void startKO() {
 		stopOsuHandler();
 	}
 	setRoundWinner();
-	playDreamKOAnimation(scrittaFinitaCB);
+	gGameLogicData.mScrittaKODaMostrare = 1;
 }
 
 static void startDKO() {
 	disableDreamTimer();
 	startSlowdown();
 	setRoundOver();
-
-	playDreamDKOAnimation(scrittaFinitaCB);
+	gGameLogicData.mScrittaKODaMostrare = 1;
 }
 
 // Solo per le prove: CDZ_VINCI=n abbatte l'avversario dopo n fotogrammi di lotta (CDZ_PERDI=n il primo giocatore),
@@ -607,8 +613,11 @@ static void updateTimeSinceKO() {
 	// K.O. quella del doppio K.O., che in questo gioco non c'e'.
 	if (tempo <= getOverHitTime() && gGameLogicData.mRoundWinner && isLatoSconfitto(0) && isLatoSconfitto(1)) {
 		gGameLogicData.mRoundWinner = nullptr;
-		stopKOAndWinAnimation();
-		playDreamDKOAnimation(scrittaFinitaCB);
+	}
+	if (tempo > getOverHitTime() && gGameLogicData.mScrittaKODaMostrare) {
+		gGameLogicData.mScrittaKODaMostrare = 0;
+		if (gGameLogicData.mRoundWinner) playDreamKOAnimation(scrittaFinitaCB);
+		else playDreamDKOAnimation(scrittaFinitaCB);
 	}
 
 	// passato over.hittime l'esito non cambia piu' (da qui vale matchover)

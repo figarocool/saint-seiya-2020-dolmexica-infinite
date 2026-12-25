@@ -62,6 +62,7 @@ void addTeammateWinIcon(int tPlayer, int tIsPerfect);
 void removeAllWinIcons();
 void stopFightAndRoundAnimation();
 void stopKOAndWinAnimation();
+void avanzaScrittaKO();
 
 void setUIFaces();
 void setComboUIDisplay(int i, int tAmount);

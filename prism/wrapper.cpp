@@ -80,6 +80,7 @@ namespace prism {
 		float mUpdateTimeCounter;
 		float mGlobalTimeDilatation;
 		int mAggiornamentiDaSaltare; // fotogrammi in cui il gioco resta fermo (rallentatore del KO)
+		void(*mDuranteFermo)(); // cio' che si muove anche mentre il gioco e' fermo (la scritta K.O.)
 
 		int mIsUsingBasicTextHandler;
 		int mIsUsingMugen;
@@ -144,6 +145,7 @@ namespace prism {
 
 		gPrismWrapperData.mGlobalTimeDilatation = 1;
 		gPrismWrapperData.mAggiornamentiDaSaltare = 0;
+		gPrismWrapperData.mDuranteFermo = nullptr;
 		gPrismWrapperData.mIsActive = 1;
 	}
 
@@ -667,6 +669,7 @@ namespace prism {
 			if (gPrismWrapperData.mAggiornamentiDaSaltare > 0) {
 				gPrismWrapperData.mAggiornamentiDaSaltare--;
 				updateSystem(); // la finestra deve restare viva
+				if (gPrismWrapperData.mDuranteFermo) gPrismWrapperData.mDuranteFermo();
 				continue;
 			}
 			updateScreen();
@@ -781,9 +784,10 @@ namespace prism {
 #endif
 	}
 
-	void saltaAggiornamenti(int tQuanti)
+	void saltaAggiornamenti(int tQuanti, void(*tDuranteFermo)())
 	{
 		gPrismWrapperData.mAggiornamentiDaSaltare = tQuanti;
+		gPrismWrapperData.mDuranteFermo = tDuranteFermo;
 	}
 
 	void setWrapperTimeDilatation(float tDilatation)

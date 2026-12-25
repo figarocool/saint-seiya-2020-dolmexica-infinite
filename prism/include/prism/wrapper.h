@@ -36,7 +36,7 @@ void abortScreenHandling();
 void setNewScreen(Screen* tScreen);
 
 void setWrapperTimeDilatation(float tDilatation);
-void saltaAggiornamenti(int tQuanti);
+void saltaAggiornamenti(int tQuanti, void(*tDuranteFermo)() = NULL); // tDuranteFermo viene chiamata a ogni fotogramma saltato
 void takePrismWrapperScreenshot();
 void setWrapperBetweenScreensCB(void(*tCB)(void*), void* tCaller);
 void setWrapperIsPausingTracksBetweenScreens(int tIsPausingTracks);

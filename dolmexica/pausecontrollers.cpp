@@ -171,12 +171,12 @@ static void ripartiDopoPausa() {
 }
 
 // Quanto sono accesi i lottatori, posto per posto: le loro figure leggono da qui.
-static float gLuceLottatori[POSTI_MASSIMI] = { 1, 1, 1, 1 };
+static Vector3D gLuceLottatori[POSTI_MASSIMI] = { Vector3D(1, 1, 1), Vector3D(1, 1, 1), Vector3D(1, 1, 1), Vector3D(1, 1, 1) };
 
-const float* getLuceLottatore(DreamPlayer* tPlayer) { return &gLuceLottatori[tPlayer->mPosto]; }
+const Vector3D* getLuceLottatore(DreamPlayer* tPlayer) { return &gLuceLottatori[tPlayer->mPosto]; }
 
 static void accendiTutto() {
-	for (auto& luce : gLuceLottatori) luce = 1;
+	for (auto& luce : gLuceLottatori) luce = Vector3D(1, 1, 1);
 	setDrawingPianiScuri({}, Vector3D(1, 1, 1));
 }
 
@@ -278,7 +278,7 @@ void setDreamSuperPausePosition(DreamPlayer* tPlayer, float tX, float tY, int tC
 	if (gUltimaScintilla) gUltimaScintilla->mPosizione = (superPauseOffset + playerPosition).xyz(SUPERPAUSE_Z);
 }
 
-// Come MUGEN 1.1 (sonda "scuro"): sfondo e barre x(0,3; 0,3; 0,5), tutti i lottatori tranne chi lancia la super a meta' luce,
+// Come MUGEN 1.1 (sonda "scuro"): sfondo e barre x(0,3; 0,3; 0,5), tutti i lottatori tranne chi lancia la super x(0,5; 0,5; 0,75) (sonda "bianco"),
 // con i loro aiutanti, i proiettili e gli effetti senza tavolozza propria.
 void setDreamSuperPauseDarkening(DreamPlayer* tPlayer, int tIsDarkening)
 {
@@ -286,7 +286,7 @@ void setDreamSuperPauseDarkening(DreamPlayer* tPlayer, int tIsDarkening)
 	accendiTutto();
 	if (!tIsDarkening) return;
 	setDrawingPianiScuri(PIANI_SCURI, Vector3D(0.3f, 0.3f, 0.5f));
-	for (int i = 0; i < POSTI_MASSIMI; i++) gLuceLottatori[i] = i == tPlayer->mPosto ? 1.0f : 0.5f;
+	for (int i = 0; i < POSTI_MASSIMI; i++) gLuceLottatori[i] = i == tPlayer->mPosto ? Vector3D(1, 1, 1) : Vector3D(0.5f, 0.5f, 0.75f);
 }
 
 void setDreamSuperPausePlayer2DefenseMultiplier(DreamPlayer* tPlayer, float tMultiplier)
