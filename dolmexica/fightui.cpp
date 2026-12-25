@@ -171,7 +171,6 @@ typedef struct {
 	float mStartX;
 
 	Vector3DI mCounterFont;
-	int mCounterShake;
 
 	char mText[1024];
 	Vector3DI mFont;
@@ -181,12 +180,10 @@ typedef struct {
 	int mNumberTextID;
 
 	float mCurrentX;
-	float mCurrentDeltaY;
 
 	int mDisplayNow;
 	int mDisplayTime;
 
-	int mShakeNow;
 } Combo;
 
 typedef struct {
@@ -920,16 +917,20 @@ static void loadSingleWinIcon(int i, MugenDefScript* tScript) {
 
 static void setComboPosition(int i) {
 	Combo* combo = &gFightUIData.mCombos[i];
+	const auto isNascosto = !combo->mIsActive && combo->mCurrentX == combo->mStartX;
+	setMugenTextVisibility(combo->mNumberTextID, !isNascosto);
+	setMugenTextVisibility(combo->mTextID, !isNascosto);
 
 	if (i == 0) {
-		Position startPosition = Vector3D(combo->mCurrentX, combo->mPosition.y + combo->mCurrentDeltaY, combo->mPosition.z);
+		Position startPosition = Vector3D(combo->mCurrentX, combo->mPosition.y, combo->mPosition.z);
 		setMugenTextPosition(combo->mNumberTextID, startPosition);
 		startPosition.x += getMugenTextSizeX(combo->mNumberTextID);
 		startPosition = vecAdd(startPosition, combo->mTextOffset);
 		setMugenTextPosition(combo->mTextID, startPosition);
 	}
 	else {
-		Position startPosition = Vector3D(combo->mCurrentX, combo->mPosition.y + combo->mCurrentDeltaY, combo->mPosition.z);
+		// a destra la scritta finisce quattro punti (su 320) prima di "pos" (sonda "conto5")
+		Position startPosition = Vector3D(combo->mCurrentX - 4 * getScreenSize().x / 320.0f, combo->mPosition.y, combo->mPosition.z);
 		setMugenTextPosition(combo->mTextID, startPosition);
 		startPosition.x -= getMugenTextSizeX(combo->mTextID);
 		startPosition = vecSub(startPosition, combo->mTextOffset);
@@ -953,8 +954,6 @@ static void loadSingleCombo(int i, MugenDefScript* tScript) {
 
 	sprintf(name, "team%d.counter.font", i + 1);
 	combo->mCounterFont = getMugenDefVectorIOrDefault(tScript, "combo", name, Vector3DI(-1, 0, 1));
-	sprintf(name, "team%d.counter.shake", i + 1);
-	combo->mCounterShake = getMugenDefIntegerOrDefault(tScript, "combo", name, 0);
 
 	sprintf(name, "team%d.text.text", i + 1);
 	getMugenDefStringOrDefault(combo->mText, tScript, "combo", name, "combo");
@@ -976,16 +975,9 @@ static void loadSingleCombo(int i, MugenDefScript* tScript) {
 	sprintf(name, "team%d.text", i + 1);
 	setMugenTextScale(combo->mTextID, coordinateScale * leggiScalaTesto(tScript, "combo", name));
 	
-	if (i == 0) {
-		combo->mCurrentX = combo->mStartX - getMugenTextSizeX(combo->mNumberTextID);
-	}
-	else {
-		combo->mCurrentX = combo->mStartX + getMugenTextSizeX(combo->mTextID);
-	}
-	combo->mCurrentDeltaY = 0;
-	setComboPosition(i);
-
+	combo->mCurrentX = combo->mStartX;
 	combo->mIsActive = 0;
+	setComboPosition(i);
 }
 
 static void setBarToPercentage(MugenAnimationHandlerElement* tAnimationElement, const Vector2D& tRange, float tPercentage);
@@ -1612,48 +1604,19 @@ static float calculateShake(int t, float tPhaseOffset, float tFrequency, int tAm
 	return std::sin(tPhaseOffset + t * (tFrequency / 360.0f) * 2.0f * (float)M_PI) * tAmplitude;
 }
 
-static void updateSingleComboShake(Combo* tCombo) {
-	if (!tCombo->mCounterShake) return;
-
-	static const auto COMBO_SHAKE_DURATION = 10;
-	if (tCombo->mShakeNow < COMBO_SHAKE_DURATION) {
-		static const auto COMBO_SHAKE_FREQUENCY = 60.0;
-		static const auto COMBO_SHAKE_AMPLITUDE = -4;
-		static const auto COMBO_SHAKE_PHASE_OFFSET = 0.0;
-		tCombo->mCurrentDeltaY = calculateShake(tCombo->mShakeNow, COMBO_SHAKE_PHASE_OFFSET, COMBO_SHAKE_FREQUENCY, COMBO_SHAKE_AMPLITUDE);
-		tCombo->mShakeNow++;
-	}
-	else {
-		tCombo->mCurrentDeltaY = 0;
-	}
-}
-
-#define COMBO_MOVEMENT_SPEED 4
-
+// Misurato con la sonda "conto": la cifra non tremola nemmeno con "counter.shake = 1"; entra coprendo ogni fotogramma un settimo della strada che manca, esce a velocita' fissa.
 static void updateSingleComboMovement(int i) {
 	Combo* combo = &gFightUIData.mCombos[i];
 
-	float left, right;
-	if (i == 0) {
-		left = combo->mStartX - getMugenTextSizeX(combo->mNumberTextID);
-		right = combo->mPosition.x;
+	if (combo->mIsActive) {
+		combo->mCurrentX += (combo->mPosition.x - combo->mCurrentX) / 7;
 	}
 	else {
-		left = combo->mPosition.x;
-		right = combo->mStartX + getMugenTextSizeX(combo->mTextID);
-	}
-
-	int isMovingRight = (i == 0 && combo->mIsActive) || (i == 1 && !combo->mIsActive);
-	if (isMovingRight) {
-		combo->mCurrentX += COMBO_MOVEMENT_SPEED;
-		combo->mCurrentX = min(combo->mCurrentX, right);
-	}
-	else {
-		combo->mCurrentX -= COMBO_MOVEMENT_SPEED;
-		combo->mCurrentX = max(combo->mCurrentX, left);
+		const auto passo = 2.25f * getScreenSize().x / 320.0f;
+		if (combo->mStartX < combo->mPosition.x) combo->mCurrentX = max(combo->mCurrentX - passo, combo->mStartX);
+		else combo->mCurrentX = min(combo->mCurrentX + passo, combo->mStartX);
 	}
 	
-	updateSingleComboShake(combo);
 	setComboPosition(i);
 }
 
@@ -1662,7 +1625,8 @@ static void updateSingleComboActivity(int i) {
 	if (!combo->mIsActive) return;
 
 	combo->mDisplayNow++;
-	if (combo->mDisplayNow >= combo->mDisplayTime) {
+	// scaduto il tempo resta comunque finche' l'avversario e' sotto colpo (sonda "conto")
+	if (combo->mDisplayNow >= combo->mDisplayTime && getPlayerStateMoveType(getPlayerOtherPlayer(getRootPlayer(i))) != MUGEN_STATE_MOVE_TYPE_BEING_HIT) {
 		combo->mIsActive = 0;
 	}
 }
@@ -2191,7 +2155,8 @@ void playDreamHitSpark(const Position2D& tPosition, DreamPlayer* tPlayer, int tI
 	e.mAnimationElement = addMugenAnimation(anim, spriteFile, getDreamStageCoordinateSystemOffset(tPositionCoordinateP).xyz(0.0));
 	setMugenAnimationBasePosition(e.mAnimationElement, &e.mPosition);
 	setMugenAnimationCameraPositionReference(e.mAnimationElement, getDreamMugenStageHandlerCameraPositionReference());
-	setMugenAnimationBaseDrawScale(e.mAnimationElement, (getScreenSize().x / float(getDreamUICoordinateP())) * getDreamUIFightFXScale());
+	// quelle del personaggio sono disegnate nella misura del personaggio (sonda "schizzo")
+	setMugenAnimationBaseDrawScale(e.mAnimationElement, tIsInPlayerFile ? getPlayerToCameraScale(tPlayer) : (getScreenSize().x / float(getDreamUICoordinateP())) * getDreamUIFightFXScale());
 	setMugenAnimationCameraEffectPositionReference(e.mAnimationElement, getDreamMugenStageHandlerCameraEffectPositionReference());
 	setMugenAnimationCameraScaleReference(e.mAnimationElement, getDreamMugenStageHandlerCameraZoomReference());
 	if (!tIsFacingRight) {
@@ -2797,7 +2762,7 @@ void setComboUIDisplay(int i, int tAmount)
 	sprintf(number, "%d", tAmount);
 
 	changeMugenText(combo->mNumberTextID, number);
-	combo->mShakeNow = 0;
+	if (!combo->mIsActive || combo->mDisplayNow >= combo->mDisplayTime) combo->mCurrentX = combo->mStartX; // a tempo scaduto rientra da capo
 	combo->mDisplayNow = 0;
 	combo->mIsActive = 1;
 }

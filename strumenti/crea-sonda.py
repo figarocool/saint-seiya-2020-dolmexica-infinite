@@ -3233,3 +3233,54 @@ if __name__=='__main__':
                 b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>106') for n in range(10))
                 b=b.encode()
             open(D67+f'/{nome}.{e}','wb').write(b)
+# Sessantasettesima sonda, "schizzo0..21": dove nasce la scintilla del colpo (sparkno propria senza fine, sparkxy = -20,-72), con larghezze ground 25/40 e air 15/30 (davanti/dietro).
+# 0 P1 a sinistra; 1 come 0 con P2 girato di spalle; 2 P1 a destra; 3 come 2 con P2 di spalle; 4 sparkxy=30; 5 P1 colpisce dando le spalle a P2; 6 P2 in aria (type A); 7 P2 con Width player=50;
+# 8 proiettile con P1 a sinistra; 9 proiettile con P1 a destra; 10 P1 e P2 nello stesso punto; 11 P2 lontano e P1 di spalle a destra
+# 12 proiettile alto 30; 13 scintilla comune (sparkno=2); 14 scala 2x3 (P1 e P2, che sono lo stesso file); 15 P2 in alto di 40; 16 P1 in alto di 40; 17 come 14 senza fermarsi a terra; 18 proiettile con projscale=2,3; 19 come 8 con scala 2x3; 20 e 21 scintille comuni 2 e 71 fermate da una pausa (si confrontano a occhio)
+# Si legge con schizzo.py: posto e grandezza della macchia viola; P2 sta a 30 (o a -30 se P1 e' a destra)
+if __name__=='__main__':
+    for k in range(22):
+        nome=f'schizzo{k}'; D68=sys.argv[1]+'/'+nome; os.makedirs(D68,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                for m,v in (('ground.front',25),('ground.back',40),('air.front',15),('air.back',30)): b=re.sub(re.escape(m)+r' *= *\d+',f'{m}={v}',b)
+                destra=k in (2,3,9,11); x1=(70 if destra else -70); x2=(30 if k!=11 else -60)*(-1 if destra and k!=11 else 1)
+                if k==10: x1=x2=30
+                b+=f'[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,{x1},{x2})\ny=0\n[State 7000, verso]\ntype=Turn\ntrigger1=time=150 && facing!=ifelse(teamside=1,{-1 if destra else 1},{1 if destra else -1})\n'
+                if k in (14,17,19): b=re.sub(r'yscale *= *[\d.]+','yscale=3',re.sub(r'xscale *= *[\d.]+','xscale=2',b))
+                if k in (15,16): b=b.replace('\ny=0\n',f'\ny=ifelse(teamside={2 if k==15 else 1},-40,0)\n')
+                if k in (1,3): b+='[State 7000, spalle]\ntype=Turn\ntrigger1=teamside=2 && time=160\n'
+                if k in (5,11): b+='[State 7000, spalle]\ntype=Turn\ntrigger1=teamside=1 && time=160\n'
+                if k==6: b+='[State 7000, aria]\ntype=StateTypeSet\ntrigger1=teamside=2 && time=160\nstatetype=A\n'
+                if k==7: b+='[State 7000, larga]\ntype=Width\ntrigger1=teamside=2\nplayer=50,50\n'
+                b+='[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                s=f'sparkno={2 if k in (13,20) else 71 if k==21 else "S7001"}\nsparkxy={30 if k==4 else -20},-72\n'
+                if k in (8,9,12,18,19): b+=capo40(7010).replace('7102','0')+f'[State 7010, lancia]\ntype=Projectile\ntrigger1=time=5\nprojanim=7102\nprojhits=1\nprojremove=1\nprojremovetime=3\noffset=20,{-30 if k==12 else 0}\nprojscale={'2,3' if k==18 else '1,1'}\nvelocity=0,0\nattr=S,HP\nhitflag=MAFD\ndamage=1\npausetime=0,0\nground.hittime=12\nground.velocity=0,0\nair.velocity=0,0\n{s}'
+                else: b+=capo40(7010)+colpo40(7010,5,'MAFD')+'air.velocity=0,0\n'+s+('[State 7010, ferma]\ntype=Pause\ntrigger1=time=9\ntime=3000\n' if k>19 else '')
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b=b.encode()
+            open(D68+f'/{nome}.{e}','wb').write(b)
+# Sessantottesima sonda, "conto0..5": quanto resta a schermo "N HITS". P1 da' due colpi (tempi 5 e 15), P2 resta movetype=H per 180 fotogrammi, poi movetype=I senza comandi per 180, poi coi comandi.
+# 0 cosi'; 1 P2 e' libero coi comandi gia' dopo 30; 2 P2 H per 30 poi I senza comandi; 3 come 0 ma un terzo colpo al tempo 120; 4 come 3 ma al tempo 65; 5 come 0 ma colpisce P2 (scritta a destra).
+# Il segno viola (riga 1) sta a -100 finche' P2 e' H, a 0 quando e' I senza comandi, a 100 coi comandi. Si filma con conto.sh
+if __name__=='__main__':
+    for k in range(6):
+        nome=f'conto{k}'; D69=sys.argv[1]+'/'+nome; os.makedirs(D69,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                h,libero={0:(180,360),1:(30,30),2:(30,360),3:(180,360),4:(180,360),5:(180,360)}[k]
+                b=b.decode(); b=b[:b.index('[State 7000, via]')]
+                b+='[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010)+''.join(colpo40(7010,t,'MAFD')+'p2stateno=7018\n' for t in {3:(5,15,120),4:(5,15,65)}.get(k,(5,15)))
+                b+=f'[Statedef 7018]\ntype=S\nmovetype=H\nphysics=N\nanim=0\nvelset=0,0\nctrl=0\n[State 7018, via]\ntype=ChangeState\ntrigger1=time={h}\nvalue=7019\n'
+                b+=f'[Statedef 7019]\ntype=S\nmovetype=I\nphysics=N\nvelset=0,0\nctrl=0\n[State 7019, libero]\ntype=CtrlSet\ntrigger1=time>={libero-h}\nvalue=1\n'
+                b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=punto(1,40,'160+ifelse((enemynear,stateno)=7018,-100,ifelse((enemynear,ctrl),100,0))').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>16')
+                if k==5: b=b.replace('teamside=1','teamside=9').replace('teamside=2','teamside=1').replace('teamside=9','teamside=2')
+                b=b.encode()
+            open(D69+f'/{nome}.{e}','wb').write(b)

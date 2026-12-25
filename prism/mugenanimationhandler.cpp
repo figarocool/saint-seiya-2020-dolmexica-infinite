@@ -802,28 +802,24 @@ void changeMugenAnimationWithStartStep(MugenAnimationHandlerElement* e, MugenAni
 	startNewAnimationWithStartStep(e, tStartStep);
 }
 
-// Cambia animazione senza ricominciare: l'elemento e' quello che tocca al tempo gia' passato (sonda "elenco").
+// Cambia animazione senza ricominciare: restano il tempo passato e il numero dell'elemento, che va avanti solo quando il tempo
+// supera la sua fine nell'animazione nuova. La figura disegnata cambia solo passando a un altro elemento (sonda "elenco" e Belzebu).
 void changeMugenAnimationTenendoIlTempo(MugenAnimationHandlerElement* e, MugenAnimation* tNewAnimation)
 {
 	e->mAnimation = tNewAnimation;
 	const auto quanti = vector_size(&e->mAnimation->mSteps);
-	auto resto = std::max(0, int(e->mOverallTime) - 1);
-	auto elemento = 0;
-	while (elemento < quanti) {
-		const auto durata = ((MugenAnimationStep*)vector_get(&e->mAnimation->mSteps, elemento))->mDuration;
-		if (isMugenAnimationStepDurationInfinite(durata) || resto < durata) break;
-		resto -= durata;
-		elemento++;
-	}
+	const auto prima = e->mStep;
+	auto elemento = prima < quanti ? prima : 0;
+	const auto getDurata = [&](int i) { return ((MugenAnimationStep*)vector_get(&e->mAnimation->mSteps, i))->mDuration; };
+	const auto isFinito = [&](int i) { return !isMugenAnimationStepDurationInfinite(getDurata(i)) && int(e->mOverallTime) >= int(getTimeWhenStepStarts(e, i)) + getDurata(i); };
+	while (elemento < quanti && isFinito(elemento)) elemento++;
 	if (elemento >= quanti) { // il tempo passato supera tutta l'animazione: si riparte dal giro
 		elemento = e->mAnimation->mLoopStart;
-		resto = 0;
-		e->mStep = elemento;
 		e->mOverallTime = getTimeWhenStepStarts(e, elemento);
 	}
 	e->mStep = elemento;
-	e->mStepTime = resto + 1;
-	updateStepSpriteAndSpriteValidity(e);
+	e->mStepTime = int(e->mOverallTime) - int(getTimeWhenStepStarts(e, elemento)) + 1;
+	if (elemento != prima) updateStepSpriteAndSpriteValidity(e);
 	updateHitboxes(e);
 }
 

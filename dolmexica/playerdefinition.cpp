@@ -2195,26 +2195,22 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 static void playPlayerHitSpark(DreamPlayer* p1, DreamPlayer* p2, DreamPlayer* tFileOwner, int tIsInPlayerFile, int tNumber, Position2D tSparkOffset) {
 	if (tNumber == -1) return;
 
-	Position pos1 = *getHandledPhysicsPositionReference(p1->mPhysicsElement);
-	Position pos2 = *getHandledPhysicsPositionReference(p2->mPhysicsElement);
-
-	Position base;
-	if (pos1.x < pos2.x) {
-		float width = p1->mFaceDirection == FACE_DIRECTION_RIGHT ? getPlayerFrontWidth(p1, getDreamMugenStageHandlerCameraCoordinateP()) : transformDreamCoordinates(p1->mCustomSizeData.mGroundBackWidth, getPlayerCoordinateP(p1), getDreamMugenStageHandlerCameraCoordinateP());
-		base = vecAdd(pos1, Vector3D(width, 0, 0));
-	}
-	else {
-		float width = p1->mFaceDirection == FACE_DIRECTION_LEFT ? getPlayerFrontWidth(p1, getDreamMugenStageHandlerCameraCoordinateP()) : transformDreamCoordinates(p1->mCustomSizeData.mGroundBackWidth, getPlayerCoordinateP(p1), getDreamMugenStageHandlerCameraCoordinateP());
-		base = vecAdd(pos1, Vector3D(-width, 0, 0));
-	}
-	base.y = pos2.y;
-
-	if (!getActiveHitDataIsFacingRight(p1)) {
+	// Misurato con la sonda "schizzo": conta solo da che parte guarda chi attacca. Si parte dal bordo del corpo di chi e' colpito
+	// rivolto verso quel lato e sparkxy negativo entra nel corpo; l'altezza e' quella di chi attacca.
+	// Se colpisce un proiettile si parte invece dal proiettile, e sparkxy segue il suo verso.
+	const auto coordinataP = getDreamMugenStageHandlerCameraCoordinateP();
+	const auto guardaDestra = getActiveHitDataIsFacingRight(p1);
+	Position base = *getHandledPhysicsPositionReference(p2->mPhysicsElement);
+	if (!isPlayerProjectile(p2)) {
+		const auto isBordoDavanti = (p1->mFaceDirection == FACE_DIRECTION_RIGHT) != bool(guardaDestra);
+		const auto larghezza = isBordoDavanti ? getPlayerFrontWidth(p1, coordinataP) : getPlayerBackWidth(p1, coordinataP);
+		base.x = getHandledPhysicsPositionReference(p1->mPhysicsElement)->x + (guardaDestra ? -larghezza : larghezza);
 		tSparkOffset.x = -tSparkOffset.x;
 	}
+	if (!guardaDestra) tSparkOffset.x = -tSparkOffset.x;
 
 	tSparkOffset = transformDreamCoordinatesVector2D(tSparkOffset, getPlayerCoordinateP(p1), getDreamMugenStageHandlerCameraCoordinateP()) + base.xy();
-	playDreamHitSpark(tSparkOffset, tFileOwner, tIsInPlayerFile, tNumber, getActiveHitDataIsFacingRight(p1), getDreamMugenStageHandlerCameraCoordinateP());
+	playDreamHitSpark(tSparkOffset, tFileOwner, tIsInPlayerFile, tNumber, guardaDestra, coordinataP);
 }
 
 typedef struct {
