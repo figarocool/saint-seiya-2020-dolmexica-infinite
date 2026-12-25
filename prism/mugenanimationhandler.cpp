@@ -842,7 +842,7 @@ int getTimeFromMugenAnimationElement(MugenAnimationHandlerElement* e, int tStep)
 
 	MugenDuration time;
 	if (e->mHasLooped) {
-		time = getMugenAnimationDuration(e);
+		time = getMugenAnimationDuration(e) + 1; // nel fotogramma in cui ricomincia vale la durata intera (sonda "tondo"; qui i tempi partono da 1)
 	}
 	else {
 		time = e->mOverallTime;
@@ -892,6 +892,9 @@ int getMugenAnimationElementFromTimeOffset(MugenAnimationHandlerElement* e, int 
 }
 
 int isMugenAnimationTimeOffsetInAnimation(MugenAnimationHandlerElement* e, int tTime) {
+	// un'animazione con un elemento infinito non finisce mai (sonda "tondo3")
+	const auto quanti = vector_size(&e->mAnimation->mSteps);
+	for (int i = 0; i < quanti; i++) if (isMugenAnimationStepDurationInfinite(((MugenAnimationStep*)vector_get(&e->mAnimation->mSteps, i))->mDuration)) return 1;
 	MugenDuration sum = getTimeWhenStepStarts(e, vector_size(&e->mAnimation->mSteps));
 	return tTime < sum;
 }

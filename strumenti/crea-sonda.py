@@ -3626,3 +3626,21 @@ if __name__=='__main__':
                 b+='[Statedef -2]\n'+''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>60') for n in range(6))
                 b=b.encode()
             open(D83+f'/{nome}.{e}','wb').write(b)
+# Ottantatreesima sonda, "tondo0..3": AnimElem e AnimElemTime in un'animazione che gira in tondo da LoopStart. Animazione 9200: 0 elementi 7 [LoopStart] 1; 1 elementi 3 4 [LoopStart] 2 3; 2 elementi 3 4 2 senza LoopStart; 3 elementi 7 [LoopStart] -1
+# Righe: 160+(quante volte in 60 fotogrammi e' vero "AnimElem = 1, = 7"); lo stesso per "AnimElem = 2, = 0"; per "AnimElem = 1, >= 7"; per "AnimElem = 2"; 160+animelemtime(1) ai tempi 5, 20 e 41; 160+animelemtime(2) ai tempi 20 e 41; 160+animtime+20 al 41
+if __name__=='__main__':
+    for k in range(4):
+        nome=f'tondo{k}'; D84=sys.argv[1]+'/'+nome; os.makedirs(D84,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='air': b+=b'\n\n[Begin Action 9200]\n'+[b'0,0,0,0,7\nLoopStart\n0,0,0,0,1\n',b'0,0,0,0,3\n0,0,0,0,4\nLoopStart\n0,0,0,0,2\n0,0,0,0,3\n',b'0,0,0,0,3\n0,0,0,0,4\n0,0,0,0,2\n',b'0,0,0,0,7\nLoopStart\n0,0,0,0,-1\n'][k]
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                b+='[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-60,60)\ny=0\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010).replace('7102','9200')
+                for v,t in ((10,'AnimElem = 1, = 7'),(11,'AnimElem = 2, = 0'),(12,'AnimElem = 1, >= 7'),(13,'AnimElem = 2')): b+=f'[State 7010, n]\ntype=VarAdd\ntriggerall=time<60\ntrigger1={t}\nv={v}\nvalue=1\n'
+                for v,t,q in ((14,5,'animelemtime(1)'),(15,20,'animelemtime(1)'),(16,41,'animelemtime(1)'),(17,20,'animelemtime(2)'),(18,41,'animelemtime(2)'),(19,41,'animtime+20')): b+=f'[State 7010, l]\ntype=VarSet\ntrigger1=time={t}\nv={v}\nvalue={q}\n'
+                b+='[Statedef -2]\n'+''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>61') for n in range(10))
+                b=b.encode()
+            open(D84+f'/{nome}.{e}','wb').write(b)
