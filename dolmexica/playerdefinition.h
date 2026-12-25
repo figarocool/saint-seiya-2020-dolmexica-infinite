@@ -633,6 +633,8 @@ int hasPlayerWonByKO(DreamPlayer* p);
 int hasPlayerLostByKO(DreamPlayer* p);
 int hasPlayerWonPerfectly(DreamPlayer* p);
 int hasPlayerWonByTime(DreamPlayer* p);
+int hasPlayerLostByTime(DreamPlayer* p);
+int hasPlayerWonRound(DreamPlayer* p);
 int hasPlayerWon(DreamPlayer* p);
 int hasPlayerLost(DreamPlayer* p);
 int hasPlayerDrawn(DreamPlayer* p);

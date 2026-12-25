@@ -2551,3 +2551,31 @@ value=floor(pos x+.5)-var(30)
                 if k==2: b=re.sub(r'(?m)^height *= *\d+','height=20',b)
                 b=b.encode()
             open(D38+f'/{nome}.{e}','wb').write(b)
+# Trentottesima sonda, "vinto0": quanti fotogrammi dopo il colpo mortale diventano veri i segnali di vittoria. Righe: 20 + fotogrammi/2 (20 = mai).
+# (roundswon non esiste come segnale.)
+VINTO=['win','winko','roundstate=3','roundstate=4','(enemynear,lose)','(enemynear,loseko)','(enemynear,alive)=0','winperfect','matchover','roundno>1']
+if __name__=='__main__':
+    nome='vinto0'; D39=sys.argv[1]+'/'+nome; os.makedirs(D39,exist_ok=True)
+    for e in ['sff','snd','cmd','air','def','cns']:
+        b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+        if e=='def': b=b.replace(b'volo0',nome.encode())
+        if e=='cns':
+            b=b.decode(); i=b.index('[State 7010, dopo]')
+            b=b[:i]+'''[Statedef -2]
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+[State -2, conta]
+type=VarAdd
+trigger1=stateno=7010 && time>=5
+v=5
+value=1
+'''+''.join(f'''[State -2, segnale]
+type=VarSet
+trigger1=var(5)>0 && var({10+n})=0 && {v}
+v={10+n}
+value=var(5)
+''' for n,v in enumerate(VINTO))+''.join(punto(n+1,40+14*n,f'20+var({10+n})/2').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && var(5)>0') for n in range(10))
+            b=b.encode()
+        open(D39+f'/{nome}.{e}','wb').write(b)

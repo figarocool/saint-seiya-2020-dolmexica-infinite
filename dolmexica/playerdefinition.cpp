@@ -4358,24 +4358,41 @@ void increasePlayerRoundsWon(DreamPlayer* p)
 	for (int i : getPostiInCampo()) if (i % 2 == p->mRootID) gPlayerDefinition.mPlayers[i].mRoundsWon++; // vince tutta la squadra
 }
 
+// Come MUGEN (sonda "vinto"): win, winko, lose e simili valgono dal fotogramma del K.O. e in ogni round, non solo a partita finita.
+static int haVintoIlLatoPerKO(int tLato)
+{
+	return isDreamRoundKO() && isLatoSconfitto(tLato ^ 1) && !isLatoSconfitto(tLato);
+}
+
+static int haVintoIlLatoPerTempo(int tLato)
+{
+	return getDreamRoundStateNumber() >= 3 && !isDreamRoundDraw() && isTimerFinished()
+		&& !isLatoSconfitto(0) && !isLatoSconfitto(1) && getVitaLato(tLato) > getVitaLato(tLato ^ 1);
+}
+
 int hasPlayerWonByKO(DreamPlayer* p)
 {
-	return isDreamRoundKO() && (getVitaLato(p->mRootID) > getVitaLato(p->mRootID ^ 1)) && !isTimerFinished();
+	return haVintoIlLatoPerKO(p->mRootID & 1);
 }
 
 int hasPlayerLostByKO(DreamPlayer* p)
 {
-	return isDreamRoundKO() && (getVitaLato(p->mRootID) < getVitaLato(p->mRootID ^ 1));
+	return haVintoIlLatoPerKO((p->mRootID & 1) ^ 1);
 }
 
 int hasPlayerWonPerfectly(DreamPlayer* p)
 {
-	return hasPlayerWon(p) && p->mLife == p->mHeader->mFiles.mConstants.mHeader.mLife;
+	return hasPlayerWonRound(p) && p->mLife == p->mHeader->mFiles.mConstants.mHeader.mLife;
 }
 
 int hasPlayerWonByTime(DreamPlayer* p)
 {
-	return isDreamRoundKO() && (getVitaLato(p->mRootID) > getVitaLato(p->mRootID ^ 1)) && isTimerFinished();
+	return haVintoIlLatoPerTempo(p->mRootID & 1);
+}
+
+int hasPlayerLostByTime(DreamPlayer* p)
+{
+	return haVintoIlLatoPerTempo((p->mRootID & 1) ^ 1);
 }
 
 int hasPlayerWon(DreamPlayer* p)
@@ -4383,10 +4400,14 @@ int hasPlayerWon(DreamPlayer* p)
 	return getPlayerRoot(p)->mRoundsWon >= getVittorieNecessarie(p->mRootID); 
 }
 
+int hasPlayerWonRound(DreamPlayer* p)
+{
+	return hasPlayerWonByKO(p) || hasPlayerWonByTime(p);
+}
+
 int hasPlayerLost(DreamPlayer* p)
 {
-	DreamPlayer* otherPlayer = getPlayerOtherPlayer(p);
-	return hasPlayerWon(otherPlayer); 
+	return hasPlayerLostByKO(p) || hasPlayerLostByTime(p);
 }
 
 int hasPlayerDrawn(DreamPlayer * /*p*/)
