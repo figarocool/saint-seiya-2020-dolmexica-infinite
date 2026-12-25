@@ -814,12 +814,13 @@ static void updateAutoTurn(DreamPlayer* p) {
 	if (doesPlayerHaveAnimationHimself(p, animazioneGiro)) changePlayerAnimation(p, animazioneGiro);
 }
 
-static void updatePositionFreeze(DreamPlayer* p) {
-	if (p->mIsFrozen) {
-		Position* pos = getHandledPhysicsPositionReference(p->mPhysicsElement);
-		*pos = p->mFreezePosition;
-		p->mIsFrozen = 0;
-	}
+// PosFreeze toglie solo il movimento di questo fotogramma, anche se intanto si cambia stato o posto (sonda "blocco"): e' cosi'
+// che chi cade rimbalza da terra un fotogramma piu' tardi.
+static void updatePositionFreeze(void* /*tCaller*/, void* tData) {
+	const auto p = (DreamPlayer*)tData;
+	if (!p->mIsFrozen || p->mIsDestroyed || (isDreamAnyPauseActive() && getPlayerSpeed(p) == 0)) return;
+	*getHandledPhysicsPositionReference(p->mPhysicsElement) = p->mFreezePosition;
+	p->mIsFrozen = 0;
 }
 
 static void updateGettingUp(DreamPlayer* p) {
@@ -1420,6 +1421,7 @@ static int updateSinglePlayer(DreamPlayer* p) {
 		updateActiveTargets(p);
 		updatePlayerTrainingMode(p);
 		updatePlayerDebug(p);
+		if (p->mIsFrozen) p->mFreezePosition = *getHandledPhysicsPositionReference(p->mPhysicsElement); // dopo i PosSet e PosAdd di questo fotogramma
 	}
 	clearPlayerReceivedHits(p);
 
@@ -1486,6 +1488,7 @@ void fermaTuttiAlBordo() {
 // L'ordine di MUGEN e' movimento, spinta tra i due, controllo dei colpi (sonda "scatto"): chi con uno scatto ha
 // gia' scavalcato l'avversario non lo colpisce piu', e il colpo tocca da dove i due sono stati spinti.
 void spingiPrimaDeiColpi() {
+	list_map(&gPlayerDefinition.mAllPlayers, updatePositionFreeze, NULL);
 	for (int i : getPostiInCampo()) {
 		const auto p = &gPlayerDefinition.mPlayers[i];
 		if (p->mIsDestroyed || (isDreamAnyPauseActive() && getPlayerSpeed(p) == 0)) continue;
@@ -1548,7 +1551,6 @@ static int updateSinglePlayerPreStateMachine(DreamPlayer* p) {
 		updateJumping(p);
 		updateCrouchingDown(p);
 		updateStandingUp(p);
-		updatePositionFreeze(p);
 		updateGettingUp(p);
 		updateFall(p);
 		if (!p->mIsBoundDaChiTiene) updateBinding(p);

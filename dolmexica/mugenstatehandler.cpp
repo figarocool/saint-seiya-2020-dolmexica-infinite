@@ -482,7 +482,6 @@ static void applyRegisteredStateMachineStateChange(RegisteredMugenStateMachine* 
 		setPlayerSpritePriority(e->mPlayer, spritePriority);
 	}
 	
-	setPlayerPositionUnfrozen(e->mPlayer);
 }
 
 static int isDeferringStateMachineStateChange(RegisteredMugenStateMachine* e) {

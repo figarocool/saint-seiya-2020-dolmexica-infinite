@@ -3159,3 +3159,21 @@ if __name__=='__main__':
                 b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
                 b=b.encode()
             open(D64+f'/{nome}.{e}','wb').write(b)
+# Sessantaquattresima sonda, "blocco0..2": PosFreeze e cambio di stato nello stesso fotogramma. Lo stato nuovo parte da x=-50 (PosSet) con velocita' 4. 0 con PosFreeze, 1 senza, 2 PosFreeze senza PosSet
+# Righe: 160+4*spostamento ai tempi 1, 2 e 5 dello stato nuovo
+if __name__=='__main__':
+    for k in range(3):
+        nome=f'blocco{k}'; D65=sys.argv[1]+'/'+nome; os.makedirs(D65,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                b+='[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-50,100)\ny=0\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010).replace('7102','0')+('' if k==1 else '[State 7010, fermo]\ntype=PosFreeze\ntrigger1=time=5\n')+'[State 7010, cambia]\ntype=ChangeState\ntrigger1=time=5\nvalue=7011\n'
+                b+=capo40(7011).replace('7102','0').replace('velset=0,0','velset=4,0')+('' if k==2 else '[State 7011, posto]\ntype=PosSet\ntrigger1=time=0\nx=-50\n')
+                b+=''.join(f'[State 7011, segna{n}]\ntype=VarSet\ntrigger1=time={t}\nv={10+n}\nvalue=floor(4*(pos x+50)+.5)\n' for n,t in enumerate((1,2,5)))
+                b+='[State 7011, basta]\ntype=VelSet\ntrigger1=time=6\nx=0\n[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+                b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7011 && time>7') for n in range(3))
+                b=b.encode()
+            open(D65+f'/{nome}.{e}','wb').write(b)
