@@ -39,6 +39,7 @@ namespace prism {
 		SDL_GameController* mJoystick[2] = {};
 		bool mIndietro = false;
 		uint64_t mUltimo = 0;
+		bool mSeguiSchermo;
 		bool mJoystickAttivo[2] = { true, true };
 		int mAttesaGiocatore = -1, mAttesaAzione = 0;
 		int mFunzione = 0; // tasto F1...F12 premuto in questo fotogramma
@@ -70,6 +71,15 @@ namespace prism {
 	bool secondoGiocatorePresente() { return true; }
 	void secondoUsaPrimo(bool) {}
 
+	// Se lo schermo dove sta la finestra va a 60 Hz si segue lui, se no il gioco si cronometra da solo.
+	static void aggiornaPasso() {
+		SDL_DisplayMode m = {};
+		const char* veloce = getenv("CDZ_VELOCE");
+		const bool sessanta = !(veloce && *veloce) && !SDL_GetCurrentDisplayMode(SDL_GetWindowDisplayIndex(gPC.mFinestra), &m) && (m.refresh_rate == 59 || m.refresh_rate == 60);
+		gPC.mSeguiSchermo = sessanta && !SDL_GL_SetSwapInterval(1);
+		if (!gPC.mSeguiSchermo) SDL_GL_SetSwapInterval(0);
+	}
+
 	static void cambiaSchermoIntero() {
 		const bool intero = SDL_GetWindowFlags(gPC.mFinestra) & SDL_WINDOW_FULLSCREEN_DESKTOP;
 		SDL_SetWindowFullscreen(gPC.mFinestra, intero ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
@@ -84,7 +94,7 @@ namespace prism {
 		gPC.mFinestra = SDL_CreateWindow("Saint Seiya Mugen", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, LARGHEZZA_SCHERMO, ALTEZZA_SCHERMO, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
 		gPC.mContesto = gPC.mFinestra ? SDL_GL_CreateContext(gPC.mFinestra) : nullptr;
 		if (!gPC.mContesto) { fprintf(stderr, "Finestra non creata: %s\n", SDL_GetError()); exit(1); }
-		SDL_GL_SetSwapInterval(0);
+		aggiornaPasso();
 #ifdef _WIN32
 		if (!caricaFunzioniGL()) {
 			SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Saint Seiya Mugen", "La scheda video non ha OpenGL 2.0: aggiorna i driver.", gPC.mFinestra);
@@ -105,16 +115,39 @@ namespace prism {
 		*y = (h - *tAltezza) / 2;
 	}
 
+	// Con CDZ_TEMPI=file scrive per ogni fotogramma i millisecondi di lavoro e quelli passati dal fotogramma prima.
+	static void annotaTempi(uint64_t tInizioAttesa) {
+		static const char* nome = getenv("CDZ_TEMPI");
+		static FILE* f = nome ? fopen(nome, "w") : nullptr;
+		static uint64_t prima = 0;
+		if (!f) return;
+		const uint64_t ora = SDL_GetPerformanceCounter();
+		const double ms = 1000.0 / SDL_GetPerformanceFrequency();
+		if (prima) fprintf(f, "%.2f %.2f\n", (tInizioAttesa - prima) * ms, (ora - prima) * ms);
+		prima = ora;
+	}
+
 	void presentaSchermo() {
+		const uint64_t inizioAttesa = SDL_GetPerformanceCounter();
 		if (finiscePerCopione()) { fflush(NULL); _Exit(0); }
 		SDL_GL_SwapWindow(gPC.mFinestra);
 		const char* veloce = getenv("CDZ_VELOCE");
 		if (!veloce || !*veloce) {
-			const uint64_t passo = SDL_GetPerformanceFrequency() / 60;
+			// Uno schermo a 60 Hz da' gia' il passo giusto. Altrimenti si aspetta l'ora prevista, che avanza sempre di un passo esatto:
+			// ripartire ogni volta dall'ora vera sommava i ritardi (58 fotogrammi al secondo invece di 60, con piccoli scatti).
+			const uint64_t secondo = SDL_GetPerformanceFrequency(), passo = secondo / 60;
 			uint64_t ora = SDL_GetPerformanceCounter();
-			while (ora - gPC.mUltimo < passo) { SDL_Delay(1); ora = SDL_GetPerformanceCounter(); }
-			gPC.mUltimo = ora;
+			if (gPC.mSeguiSchermo && ora - gPC.mUltimo > passo * 7 / 10) gPC.mUltimo = ora;
+			else if (ora - gPC.mUltimo > passo * 3) gPC.mUltimo = ora; // dopo un caricamento si riparte da qui
+			else {
+				gPC.mUltimo += passo;
+				while (ora < gPC.mUltimo) {
+					if (gPC.mUltimo - ora > secondo / 500) SDL_Delay(1); // gli ultimi 2 ms si aspettano senza dormire
+					ora = SDL_GetPerformanceCounter();
+				}
+			}
 		}
+		annotaTempi(inizioAttesa);
 	}
 
 	// I dati stanno nella cartella "assets" accanto al programma, da qualunque cartella lo si avvii.
@@ -163,6 +196,7 @@ namespace prism {
 				}
 				if (tasto >= SDL_SCANCODE_F1 && tasto <= SDL_SCANCODE_F12) gPC.mFunzione = tasto - SDL_SCANCODE_F1 + 1;
 			}
+			if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_DISPLAY_CHANGED) aggiornaPasso();
 			if (e.type == SDL_QUIT) { fflush(NULL); _Exit(0); }
 			if (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_F11 || (e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT)))) cambiaSchermoIntero();
 			if (e.type == SDL_CONTROLLERDEVICEADDED) {

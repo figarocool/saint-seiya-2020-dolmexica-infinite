@@ -25,6 +25,8 @@ Si gioca dall'inizio alla fine su Linux, Windows e PS Vita, in tutte le modalit√
 - regole del motore misurate con 488 prove su personaggi fatti apposta (`strumenti/crea-sonda.py`): 485 danno lo stesso risultato
   dell'originale, 3 no (`doppio5`, `doppio6`, `passa1`), pi√π poche altre lasciate fuori (`strappo`, `fila0`, `richiude8`).
 
+Differenza voluta: nella barra della vita alcune foto piccole (Pegasus, Shiryu, Hades 2...) nell'originale escono nere o rovinate; qui hanno i colori giusti.
+
 Differenze note: nelle mosse molto lunghe i personaggi possono finire spostati di qualche punto (per esempio Alberich, circa 25 su 320)
 o la scena arrivare un po' prima o dopo; se per un attimo la telecamera non segue nessuno dei due, l'originale richiude subito lo zoom
 e qui no; chi attacca vede calare la vita dell'avversario un fotogramma prima.
