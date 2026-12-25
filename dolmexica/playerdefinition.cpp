@@ -3296,9 +3296,7 @@ void changePlayerState(DreamPlayer* p, int mNewState)
 {
 	mNewState = getStatoPerChiEMorto(p, mNewState);
 	setProfilingSectionMarkerCurrentFunction();
-	if (getPlayerControl(p) && !isInOwnStateMachine(p->mRegisteredStateMachine)) {
-		changeDreamHandledStateMachineStateToOwnStateMachineWithoutChangingState(p->mRegisteredStateMachine);
-	}
+	// Avere il controllo non riporta ai propri stati: in MUGEN ci si torna solo con SelfState o con un nuovo colpo (Spartan, stato 1222).
 
 	if (!hasPlayerState(p, mNewState)) {
 		logWarning("Trying to change into state that does not exist");
@@ -3330,9 +3328,6 @@ void changePlayerStateToOtherPlayerStateMachineBeforeImmediatelyEvaluatingIt(Dre
 void changePlayerStateBeforeImmediatelyEvaluatingIt(DreamPlayer* p, int mNewState)
 {
 	mNewState = getStatoPerChiEMorto(p, mNewState);
-	if (getPlayerControl(p) && !isInOwnStateMachine(p->mRegisteredStateMachine)) {
-		changeDreamHandledStateMachineStateToOwnStateMachineWithoutChangingState(p->mRegisteredStateMachine);
-	}
 
 	changeDreamHandledStateMachineState(p->mRegisteredStateMachine, mNewState);
 
