@@ -4394,16 +4394,17 @@ static int handlePauseController(DreamMugenStateController* tController, DreamPl
 	return 0;
 }
 
-static void handleHelperFacing(DreamMugenAssignment** tAssignment, DreamPlayer* tPlayer, DreamPlayer* tHelper) {
+// Il verso e' relativo a chi crea l'aiutante, ma con "postype = p2" e' relativo all'avversario (sonda "aiutov").
+static void handleHelperFacing(DreamMugenAssignment** tAssignment, DreamPlayer* tPlayer, DreamPlayer* tHelper, DreamExplodPositionType tPositionType) {
 	int facing;
 	evaluateDreamAssignmentAndReturnAsOneIntegerWithDefaultValue(tAssignment, tPlayer, &facing, 1);
 
-	if (facing >= 0) { // facing = 0 vale come 1 (misurato sul bastone di Atena)
-		setPlayerIsFacingRight(tHelper, getPlayerIsFacingRight(tPlayer));
-	}
-	else {
-		setPlayerIsFacingRight(tHelper, !getPlayerIsFacingRight(tPlayer));
-	}
+	int versoDestro;
+	if (tPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_LEFT || tPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_RIGHT) versoDestro = 1;
+	else if (tPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_P2) versoDestro = getPlayerIsFacingRight(getPlayerOtherPlayer(tPlayer));
+	else versoDestro = getPlayerIsFacingRight(tPlayer);
+	if (facing < 0) versoDestro = !versoDestro; // facing = 0 vale come 1 (misurato sul bastone di Atena)
+	setPlayerIsFacingRight(tHelper, versoDestro);
 
 }
 
@@ -4426,7 +4427,7 @@ static Position2D getFinalHelperPositionFromPositionType(DreamExplodPositionType
 	else if (tPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_FRONT) {
 		DreamPlayer* target = tPlayer;
 		const auto p = Vector2D(getPlayerScreenEdgeInFrontX(target, getActiveStateMachineCoordinateP()), p1.y);
-		int isReversed = getPlayerIsFacingRight(target);
+		int isReversed = !getPlayerIsFacingRight(target); // gli scostamenti positivi vanno fuori dallo schermo
 		if (isReversed) mOffset.x *= -1;
 		return p + mOffset;
 	}
@@ -4438,28 +4439,12 @@ static Position2D getFinalHelperPositionFromPositionType(DreamExplodPositionType
 		return p + mOffset;
 	}
 	else if (tPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_LEFT) {
-		if (getPlayerIsFacingRight(tPlayer)) {
-			const auto p = Vector2D(getDreamStageLeftOfScreenBasedOnPlayer(getActiveStateMachineCoordinateP()), p1.y);
-			return p + mOffset;
-		}
-		else {
-			auto p = Vector2D(getDreamStageRightOfScreenBasedOnPlayer(getActiveStateMachineCoordinateP()), p1.y);
-			p.x -= mOffset.x;
-			p.y += mOffset.y;
-			return p;
-		}
+		const auto p = Vector2D(getDreamStageLeftOfScreenBasedOnPlayer(getActiveStateMachineCoordinateP()), p1.y);
+		return p + mOffset;
 	}
 	else if (tPositionType == EXPLOD_POSITION_TYPE_RELATIVE_TO_RIGHT) {
-		if (getPlayerIsFacingRight(tPlayer)) {
-			const auto p = Vector2D(getDreamStageRightOfScreenBasedOnPlayer(getActiveStateMachineCoordinateP()), p1.y);
-			return p + mOffset;
-		}
-		else {
-			auto p = Vector2D(getDreamStageLeftOfScreenBasedOnPlayer(getActiveStateMachineCoordinateP()), p1.y);
-			p.x -= mOffset.x;
-			p.y += mOffset.y;
-			return p;
-		}
+		const auto p = Vector2D(getDreamStageRightOfScreenBasedOnPlayer(getActiveStateMachineCoordinateP()), p1.y);
+		return p + mOffset;
 	}
 	else if (tPositionType == EXPLOD_POSITION_TYPE_NONE) {
 		const auto p = Vector2D(getDreamGameWidth(getActiveStateMachineCoordinateP()) / 2, p1.y);
@@ -4492,7 +4477,7 @@ static int handleHelper(DreamMugenStateController* tController, DreamPlayer* tPl
 	DreamExplodPositionType positionType = getPositionTypeFromAssignment(&e->mPositionType, tPlayer);
 	const auto position = getFinalHelperPositionFromPositionType(positionType, offset.f(), tPlayer);
 
-	handleHelperFacing(&e->mFacing, tPlayer, helper);
+	handleHelperFacing(&e->mFacing, tPlayer, helper, positionType);
 
 	handleHelperSetOneIntegerElement(&e->mCanControl, tPlayer, helper, setPlayerHelperControl, 0);
 	handleHelperSetOneIntegerElement(&e->mHasOwnPalette, tPlayer, helper, setPlayerHasOwnPalette, 0);

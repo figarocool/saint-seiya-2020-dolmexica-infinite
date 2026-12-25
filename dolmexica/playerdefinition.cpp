@@ -2305,7 +2305,7 @@ static int checkActiveHitDefAttributeSlots(DreamPlayer* p, DreamPlayer* p2) {
 static int getPuntiJuggleRichiesti(DreamPlayer* tOtherPlayer, const PlayerHitData* tReceivedHitData) {
 	// anche un proiettile da molti colpi paga una volta sola
 	if (isPlayerProjectile(tOtherPlayer)) return tOtherPlayer->mHaPagatoJuggle ? 0 : tReceivedHitData->mAirJugglePoints;
-	return getPlayerStateJugglePoints(tOtherPlayer) + tReceivedHitData->mAirJugglePoints;
+	return getPlayerStateJugglePoints(tOtherPlayer); // l'"air.juggle" di un HitDef non conta (sonda "giocol")
 }
 
 static int isIgnoredBecauseOfJuggle(DreamPlayer* p, DreamPlayer* tOtherPlayer, const PlayerHitData* tReceivedHitData) {
