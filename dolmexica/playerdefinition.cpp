@@ -2140,9 +2140,8 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	addPlayerPower(getPlayerRoot(p), powerUp1);
 	addPlayerPower(tOtherPlayer, powerUp2);
 
-	if (hitShakeDuration && isPlayerAlive(p)) {
-		setPlayerHitPaused(p, hitShakeDuration);
-	}
+	// La scossa non ferma il colpito: stato, animazione e movimento vanno avanti, conta solo per hitshakeover (sonda "scorre").
+	// A tenerlo fermo sono gli stati 5000 e seguenti, con i loro comandi.
 
 	// I personaggi fatti per il MUGEN vecchio restano fermi un fotogramma in meno quando colpiscono (sonde "attesa" e "attesav").
 	if (hitPauseDuration > 0 && isPersonaggioMugenVecchio(tOtherPlayer)) hitPauseDuration--;
@@ -2317,8 +2316,8 @@ static int isReversalDefActiveForHit(DreamPlayer* p, DreamPlayer* tOtherPlayer) 
 }
 
 static void handleReversalDefHit(DreamPlayer* p, DreamPlayer* tOtherPlayer) {
-	const auto hitPauseDuration = getReversalDefPlayer1PauseTime(p);
-	const auto hitShakeDuration = getReversalDefPlayer2PauseTime(p);
+	auto hitPauseDuration = getReversalDefPlayer1PauseTime(p);
+	if (hitPauseDuration > 0 && isPersonaggioMugenVecchio(p)) hitPauseDuration--; // come nei colpi normali
 
 	if (hasReversalDefP2StateNo(p)) {
 		changePlayerStateToOtherPlayerStateMachine(tOtherPlayer, p, getReversalDefP2StateNo(p));
@@ -2330,10 +2329,6 @@ static void handleReversalDefHit(DreamPlayer* p, DreamPlayer* tOtherPlayer) {
 	playPlayerHitSound(p, getReversalDefHitSound);
 	playPlayerHitSpark(p, tOtherPlayer, p, isReversalDefSparkInPlayerFile(p), getReversalDefSparkNumber(p), getActiveHitDataSparkXY(p) + getReversalDefSparkXY(p));
 	addPlayerAsActiveTarget(p, tOtherPlayer);
-
-	if (hitShakeDuration && isPlayerAlive(tOtherPlayer)) {
-		setPlayerHitPaused(tOtherPlayer, hitShakeDuration);
-	}
 
 	if (hitPauseDuration) {
 		setPlayerHitPaused(p, hitPauseDuration);

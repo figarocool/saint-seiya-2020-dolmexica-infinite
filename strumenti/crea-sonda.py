@@ -1953,3 +1953,112 @@ if __name__=='__main__':
         d=re.sub(r'(?im)^mugenversion.*$','mugenversion=04,14,2002',open(da+f'/{n}.def').read()).replace(n,n+'v')
         assert '2002' in d
         open(a+f'/{n}v.def','w').write(d)
+# Ventinovesima sonda, "scorre": che cosa continua a scorrere per il colpito durante la scossa (pausetime 0,20)? Lettura 11 fotogrammi dopo il
+# colpo (50 per le ultime tre). Righe: tempo di stato, strada con velset 2, strada con PosAdd, tempo d'animazione, velocita' con l'attrito (physics S),
+# velocita' con VelAdd, gravita', istante di hitshakeover, istante di hitover, strada totale dopo 25 fotogrammi.
+SCORRE=[('','4*(enemynear,time)',11),('velset=2,0','2*abs((enemynear,pos x)-20)',11),('posadd','4*abs((enemynear,pos x)-20)',11),('','4*(enemynear,animelemtime(1))',11),
+ ('physics=S','10*abs(enemynear,vel x)',11),('veladd','8*abs(enemynear,vel x)',11),('physics=A','8*(enemynear,vel y)',11),('scossa','2*(enemynear,var(21))',50),('finita','1.5*(enemynear,var(22))',50),('velset=2,0','2*abs((enemynear,pos x)-20)',25)]
+if __name__=='__main__':
+    D30=sys.argv[1]+'/scorre'; os.makedirs(D30,exist_ok=True)
+    for e in ['sff','snd','cmd']: shutil.copy(D+f'/sonda.{e}',D30+f'/scorre.{e}')
+    shutil.copy(D27+'/verso.air',D30+'/scorre.air')
+    open(D30+'/scorre.def','w').write(open(D+'/sonda.def').read().replace('sonda','scorre'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=time<30
+x=ifelse(teamside=1,-20,20)
+y=0
+[State 7000, zero]
+type=VarRangeSet
+trigger1=time=0
+first=20
+last=25
+value=0
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=60 && var(1)<10
+value=7010+var(1)
+'''
+    # la gravita' si prova in aria, altrimenti il pavimento la nasconde
+    c=c.replace('[State 7000, zero]',f'''[State 7000, su]
+type=PosSet
+trigger1=teamside=2 && (enemynear,stateno)={7010+6}
+y=-100
+[State 7000, zero]''')
+    for k,(cosa,misura,quando) in enumerate(SCORRE):
+        c+=f'''[Statedef {7010+k}]
+type=S
+movetype=A
+physics=N
+anim=7100
+ctrl=0
+velset=0,0
+[State {7010+k}, colpo]
+type=HitDef
+trigger1=time=5
+attr=S,HA
+hitflag=MAFD
+damage=1,0
+pausetime=0,20
+ground.hittime=12
+ground.velocity=-1
+p2stateno={7030+k}
+[State {7010+k}, misura]
+type=VarSet
+trigger1=time={5+quando}
+v={10+k}
+value=floor({misura}+0.5)
+[State {7010+k}, avanti]
+type=VarSet
+trigger1=time=60
+v=1
+value={k+1}
+[State {7010+k}, fine]
+type=ChangeState
+trigger1=time=60
+value=7000
+[Statedef {7030+k}]
+type=S
+movetype=H
+physics={cosa[-1] if cosa.startswith('physics') else 'N'}
+anim=0
+ctrl=0
+velset={'2,0' if cosa=='velset=2,0' else '5,0' if cosa=='physics=S' else '0,0'}
+[State {7030+k}, conta]
+type=VarAdd
+trigger1=1
+v=20
+value=1
+[State {7030+k}, scossa]
+type=VarSet
+trigger1=hitshakeover && var(21)=0
+v=21
+value=time
+[State {7030+k}, finita]
+type=VarSet
+trigger1=hitover && var(22)=0
+v=22
+value=time
+'''+(f'''[State {7030+k}, piu]
+type={cosa}
+trigger1=1
+x={'-1' if cosa=='posadd' else '.5'}
+''' if cosa in ('posadd','veladd') else '')
+    c+='''[Statedef -2]
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+[State -2, torna]
+type=SelfState
+trigger1=teamside=2 && (enemynear,stateno)=7000 && (enemynear,time)=5
+value=7000
+'''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
+    open(D30+'/scorre.cns','w').write(c)
