@@ -2704,3 +2704,25 @@ if __name__=='__main__':
                 b+=''.join(punto(n+1,40+14*n,f'160+ifelse(var({10+n})=7102,100,var({10+n}))').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && {q} && time>40') for n in range(6))
                 b=b.encode()
             open(D45+f'/{nome}.{e}','wb').write(b)
+# Quarantacinquesima sonda, "congela": quanti fotogrammi veri vive un effetto con removetime=40 se chi lo ha lanciato resta fermo 60 fotogrammi per un colpo.
+# Righe (160 + fotogrammi): 0 ignorehitpause=0, 1 ignorehitpause=1, 2 senza scriverlo, 3 come la 1 ma con removetime=-2 (animazione di 40), 4 come la 0 con animazione di 40, 5 lanciato da un aiutante fermo no (il padre e' fermo)
+if __name__=='__main__':
+    nome='congela'; D46=sys.argv[1]+'/'+nome; os.makedirs(D46,exist_ok=True)
+    for e in ['sff','snd','cmd','air','def','cns']:
+        b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+        if e=='def': b=b.replace(b'volo0',nome.encode())
+        if e=='air': b=(b.decode().replace('\r','')+'\n[Begin Action 7203]\n0,0,0,0,40\n').encode()
+        if e=='cns':
+            b=b.decode(); b=b[:b.index('[Statedef 7010]')]
+            def ex46(n,extra,anim=7001,rt=40): return f'[State 7010, effetto{n}]\ntype=Explod\ntrigger1=time=2\nanim={anim}\nid={7300+n}\npos=0,-150\nremovetime={rt}\nownpal=1\n{extra}'
+            b+=capo40(7010)+'[State 7010, ora]\ntype=VarSet\ntrigger1=time=2\nv=20\nvalue=gametime\n'
+            b+=ex46(0,'ignorehitpause=0\n')+ex46(1,'ignorehitpause=1\n')+ex46(2,'')+ex46(3,'ignorehitpause=1\n',7203,-2)+ex46(4,'ignorehitpause=0\n',7203,-2)
+            b+='[State 7010, aiuto]\ntype=Helper\ntrigger1=time=1\nstateno=7015\nid=7015\nname="a"\npos=0,0\n'
+            b+='[State 7010, colpo]\ntype=HitDef\ntrigger1=time=4\nattr=S,HA\ndamage=1\npausetime=60,60\nground.hittime=12\nground.velocity=0,0\n'
+            b+='[Statedef 7015]\ntype=A\nmovetype=I\nphysics=N\nanim=0\n[State 7015, effetto]\ntype=Explod\ntrigger1=time=1\nanim=7001\nid=7305\npos=0,-150\nremovetime=40\nownpal=1\n'
+            b+='[State 7015, conta]\ntype=ParentVarSet\ntrigger1=time>3 && numexplod(7305)=0 && parent,var(15)=0\nv=15\nvalue=time-1\n'
+            b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
+            b+=''.join(f'[State -2, conta]\ntype=VarSet\ntriggerall=stateno=7010 && time>=3 && !ishelper\ntrigger1=numexplod({7300+n})=0 && var({10+n})=0\nv={10+n}\nvalue=gametime-var(20)\nignorehitpause=1\n' for n in range(5))
+            b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>150 && !ishelper') for n in range(6))
+            b=b.encode()
+        open(D46+f'/{nome}.{e}','wb').write(b)

@@ -65,6 +65,7 @@ typedef struct {
 	int mIsRemovedOnGetHit;
 
 	int mIgnoreHitPause;
+	int mIsFermoPerColpo = 0; // fermo perche' chi lo ha lanciato e' nella pausa del colpo
 	int mIsVersoDestraAllaCreazione; // "front" e "back" restano sul bordo scelto alla nascita anche se poi il personaggio si gira (Spartan)
 
 	int mHasTransparencyType;
@@ -522,6 +523,7 @@ void finalizeExplod(int tID)
 
 	e->mTimeDilatationNow = 0.0;
 	e->mTimeDilatation = 1.0;
+	e->mIsFermoPerColpo = 0;
 	e->mNow = 0;
 }
 
@@ -1257,6 +1259,17 @@ static int updateSingleExplod(void* tCaller, Explod& tData) {
 	(void)tCaller;
 	Explod* e = &tData;
 
+	// Come MUGEN (sonda "congela"): nella pausa del colpo si ferma solo chi scrive ignorehitpause = 0, animazione compresa; gli altri vanno avanti.
+	if (!e->mIgnoreHitPause && isPlayerHitPaused(e->mPlayer)) {
+		if (e->mTimeDilatation != 0) setSingleExplodSpeed(e, 0);
+		e->mIsFermoPerColpo = 1;
+		return 0;
+	}
+	if (e->mIsFermoPerColpo) {
+		e->mIsFermoPerColpo = 0;
+		if (!isDreamAnyPauseActive()) setSingleExplodSpeed(e, 1);
+	}
+
 	if (isDreamAnyPauseActive() && e->mTimeDilatation == 0) { // puo' muoversi nella pausa che ha preso il posto di un'altra
 		const auto isSuper = isDreamSuperPauseActive();
 		if ((isSuper ? e->mSuperMoveTime : e->mPauseMoveTime) > (isSuper ? getDreamSuperPauseTimeSinceStart() : getDreamPauseTimeSinceStart())) setSingleExplodSpeed(e, 1);
@@ -1266,8 +1279,6 @@ static int updateSingleExplod(void* tCaller, Explod& tData) {
 	int updateAmount = (int)e->mTimeDilatationNow;
 	e->mTimeDilatationNow -= updateAmount;
 	while (updateAmount--) {
-		if (isPlayerHitPaused(e->mPlayer)) return 0;
-
 		if (updateActiveExplodSuperPauseStopAndReturnIfStopped(e)) return 0;
 		if (updateActiveExplodPauseStopAndReturnIfStopped(e)) return 0;
 		updateActiveExplodBindTime(e);
