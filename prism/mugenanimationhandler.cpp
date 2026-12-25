@@ -240,7 +240,9 @@ static void increaseMugenDuration(MugenDuration* tDuration) {
 static int loadNextStepAndReturnIfShouldBeRemoved(MugenAnimationHandlerElement* e) {
 	e->mStepTime = 1;
 	
-	e->mStep++;
+	// Un elemento di durata zero non si vede nemmeno per un fotogramma: MUGEN lo salta (misurato su Dragone Nero).
+	do e->mStep++;
+	while (e->mStep < vector_size(&e->mAnimation->mSteps) && !getCurrentAnimationStep(e)->mDuration);
 	if (e->mStep == vector_size(&e->mAnimation->mSteps)) {
 		if (e->mHasAnimationFinishedCallback) {
 			e->mAnimationFinishedCB(e->mAnimationFinishedCaller);

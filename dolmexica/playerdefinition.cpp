@@ -1999,6 +1999,8 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	stopSoundEffect(parsePlayerSoundEffectChannel(0, p));
 	removeExplodsForPlayerAfterHit(p);
 
+	const auto isGiaInCaduta = p->mIsFalling && getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_BEING_HIT
+		&& (getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR || getPlayerStateType(p) == MUGEN_STATE_TYPE_LYING);
 	copyHitDataToActive(p, tHitData);
 
 	const auto player2ChangeFaceDirectionRelativeToPlayer1 = getActiveHitDataPlayer2ChangeFaceDirectionRelativeToPlayer1(p);
@@ -2010,9 +2012,7 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 			setPlayerIsFacingRight(p, getActiveHitDataIsFacingRight(p));
 		}
 	}
-	else {
-		setPlayerIsFacingRight(p, !getActiveHitDataIsFacingRight(p));
-	}
+	// Senza p2facing chi e' colpito resta voltato com'era, anche di spalle (misurato: sonda "verso").
 
 	if (getPlayerUnguardableFlag(tOtherPlayer) || (isPlayerGuarding(p) && !checkPlayerHitGuardFlagsAndReturnIfGuardable(p, getActiveHitDataGuardFlag(p)))) {
 		setPlayerUnguarding(p);
@@ -2041,6 +2041,11 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 		// Come MUGEN: un colpo da terra che fa cadere non ha mai velocita' verticale zero, altrimenti la caduta non parte.
 		if (p->mIsFalling && getActiveHitDataVelocityY(p) == 0) setActiveHitDataVelocityY(p, -0.001f, getPlayerCoordinateP(p));
 	}
+	// La spinta allontana sempre da chi colpisce: se il colpito gli da' le spalle la velocita' cambia segno (sonda "verso").
+	if (getPlayerIsFacingRight(p) == getActiveHitDataIsFacingRight(p)) setActiveHitDataVelocityX(p, -getActiveHitDataVelocityX(p), getPlayerCoordinateP(p));
+	// Chi stava gia' cadendo continua a cadere anche se il nuovo colpo non ha "fall": solo forcenofall lo ferma
+	// (misurato su Dragone Nero, dove Shiryu cade per tutta la combo).
+	if (isGiaInCaduta && !isPlayerGuarding(p)) p->mIsFalling = 1;
 	p->mIsFalling = p->mIsFalling && !getActiveHitDataForceNoFall(p);
 
 	if (!isPlayerGuarding(p)) scegliTipoAnimazioneColpo(p, p->mIsFalling, getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR);

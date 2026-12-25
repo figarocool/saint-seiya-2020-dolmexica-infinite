@@ -1532,3 +1532,184 @@ value=7000
     import re
     c=re.sub(r'(?im)^attack\.width.*\n','',c); c=re.sub(r'(?im)^\[size\]\n','[Size]\nattack.width=4,4\n',c)
     open(D25+'/spinge.cns','w').write(c)
+# Venticinquesima sonda, "specchio": le opzioni H e V di un'animazione rovesciano anche i riquadri Clsn?
+# (riquadro Clsn1 di P1, opzione, Clsn2 di P2 col suo riquadro spostato in dentro o in fuori, opzione di P2). Riga 80 se colpisce, 20 se no.
+SPECCHIO=[('0,-60,60,0','','-10,-60,10,0',''),('0,-60,60,0','H','-10,-60,10,0',''),('-60,-60,0,0','','-10,-60,10,0',''),('-60,-60,0,0','H','-10,-60,10,0',''),
+ ('0,-60,60,-10','V','-10,-60,10,-10',''),('0,10,60,60','V','-10,-60,10,-10',''),('0,-60,25,0','','0,-60,30,0',''),('0,-60,25,0','','0,-60,30,0','H'),('0,-60,25,0','','-30,-60,0,0','H'),('-60,-60,0,0','HV','-10,20,10,60','')]
+if __name__=='__main__':
+    D26=sys.argv[1]+'/specchio'; os.makedirs(D26,exist_ok=True)
+    for e in ['sff','snd','cmd']: shutil.copy(D+f'/sonda.{e}',D26+f'/specchio.{e}')
+    a=open(D+'/sonda.air').read()
+    for k,(r1,o1,r2,o2) in enumerate(SPECCHIO):
+        a+=f'\n[Begin Action {7100+k}]\nClsn1: 1\n Clsn1[0] = {r1}\n0,0,0,0,-1,{o1}\n\n[Begin Action {7200+k}]\nClsn2: 1\n Clsn2[0] = {r2}\n0,0,0,0,-1,{o2}\n'
+    open(D26+'/specchio.air','w').write(a)
+    open(D26+'/specchio.def','w').write(open(D+'/sonda.def').read().replace('sonda','specchio'))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=time<30
+x=ifelse(teamside=1,-20,20)
+y=0
+[State 7000, bersaglio]
+type=ChangeAnim
+triggerall=teamside=2 && anim=0
+trigger1=(enemynear,stateno)>=7010
+value=7200+(enemynear,var(1))
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=60 && var(1)<10
+value=7010+var(1)
+'''
+    for k in range(10):
+        c+=f'''[Statedef {7010+k}]
+type=S
+movetype=A
+physics=N
+anim=0
+ctrl=0
+velset=0,0
+[State {7010+k}, posa]
+type=ChangeAnim
+trigger1=time=5
+value={7100+k}
+[State {7010+k}, colpo]
+type=HitDef
+trigger1=time=5
+attr=S,HA
+hitflag=MAFD
+damage=1,0
+pausetime=0,0
+ground.hittime=5
+[State {7010+k}, misura]
+type=VarSet
+trigger1=time=15
+v={10+k}
+value=60*(movehit>0)
+[State {7010+k}, avanti]
+type=VarSet
+trigger1=time=30
+v=1
+value={k+1}
+[State {7010+k}, fine]
+type=ChangeState
+trigger1=time=30
+value=7000
+'''
+    c+='''[Statedef -2]
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+[State -2, torna]
+type=SelfState
+trigger1=teamside=2 && enemynear,stateno=7000 && enemynear,time=5
+value=7000
+'''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
+    open(D26+'/specchio.cns','w').write(c)
+# Ventiseiesima sonda, "verso": chi e' colpito si gira da solo? e da che parte viene spinto?
+# (P2 gia' di spalle, p2facing, in aria). Riga = 20 + 40 se dopo il colpo P2 guarda a destra + 20 se spinto a destra, 10 se fermo.
+VERSO=[(0,0,0),(1,0,0),(0,1,0),(1,1,0),(0,-1,0),(1,-1,0),(0,0,1),(1,0,1),(0,-1,1),(1,1,1)]
+if __name__=='__main__':
+    D27=sys.argv[1]+'/verso'; os.makedirs(D27,exist_ok=True)
+    for e in ['sff','snd','cmd','air']: shutil.copy(D+f'/sonda.{e}',D27+f'/verso.{e}')
+    open(D27+'/verso.def','w').write(open(D+'/sonda.def').read().replace('sonda','verso'))
+    spalle=' || '.join(f'(enemynear,stateno)={7010+k}' for k,v in enumerate(VERSO) if v[0])
+    aria=' || '.join(f'(enemynear,stateno)={7010+k}' for k,v in enumerate(VERSO) if v[2])
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+f'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, posto]
+type=PosSet
+trigger1=time<30
+x=ifelse(teamside=1,-20,20)
+y=0
+[State 7000, dritto]
+type=Turn
+triggerall=teamside=2 && facing=1
+trigger1=(enemynear,stateno)=7000 && (enemynear,time)=30
+[State 7000, spalle]
+type=Turn
+triggerall=teamside=2 && facing=-1 && (enemynear,time)=3
+trigger1={spalle}
+[State 7000, aria]
+type=StateTypeSet
+triggerall=teamside=2
+trigger1={aria}
+statetype=A
+[State 7000, su]
+type=PosSet
+triggerall=teamside=2
+trigger1={aria}
+y=-60
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=60 && var(1)<10
+value=7010+var(1)
+'''
+    for k,(s,v,a) in enumerate(VERSO):
+        c+=f'''[Statedef {7010+k}]
+type=S
+movetype=A
+physics=N
+anim=0
+ctrl=0
+velset=0,0
+[State {7010+k}, posa]
+type=ChangeAnim
+trigger1=time=5
+value=7100
+[State {7010+k}, prima]
+type=VarSet
+trigger1=time=5
+fv=5
+value=enemynear,pos x
+[State {7010+k}, colpo]
+type=HitDef
+trigger1=time=5
+attr=S,HA
+hitflag=MAFD
+damage=1,0
+pausetime=0,0
+ground.hittime=12
+ground.slidetime=12
+ground.velocity=-4
+air.velocity=-4,-2
+p2facing={v}
+[State {7010+k}, misura]
+type=VarSet
+trigger1=time=13
+v={10+k}
+value=ifelse((enemynear,facing)=1,40,0)+ifelse((enemynear,pos x)-fvar(5)>3,20,ifelse((enemynear,pos x)-fvar(5)<-3,0,10))+0*(movehit)
+[State {7010+k}, avanti]
+type=VarSet
+trigger1=time=30
+v=1
+value={k+1}
+[State {7010+k}, fine]
+type=ChangeState
+trigger1=time=30
+value=7000
+'''
+    c+='''[Statedef -2]
+[State -2, spinta]
+type=PlayerPush
+trigger1=1
+value=0
+[State -2, torna]
+type=SelfState
+trigger1=teamside=2 && (enemynear,stateno)=7000 && (enemynear,time)=20
+value=7000
+'''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
+    # il riquadro d'attacco sta gia' nella sonda "specchio": qui se ne aggiunge uno largo
+    open(D27+'/verso.air','a').write('\n[Begin Action 7100]\nClsn1: 1\n Clsn1[0] = -80,-120,80,20\n0,0,0,0,-1\n')
+    open(D27+'/verso.cns','w').write(c)
