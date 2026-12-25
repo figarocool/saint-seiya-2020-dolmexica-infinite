@@ -19,10 +19,10 @@
 
 typedef struct {
 	int mIsActive;
-	int mIsNuova; // non ha preso il posto di un'altra in corso
 	DreamPlayer* mPlayer;
 
 	int mNow;
+	int mIsNuova; // 0 = ha preso il posto di una pausa gia' in corso
 	int mDuration;
 	int mWasFinishedThisFrame;
 
@@ -45,10 +45,10 @@ typedef struct {
 
 typedef struct {
 	int mIsActive;
-	int mIsNuova; // non ha preso il posto di un'altra in corso
 	DreamPlayer* mPlayer;
 
 	int mNow;
+	int mIsNuova; // 0 = ha preso il posto di una pausa gia' in corso
 	int mDuration;
 	int mWasFinishedThisFrame;
 
@@ -126,7 +126,7 @@ int isDreamSuperPauseActive()
 
 int getDreamSuperPauseTimeSinceStart()
 {
-	return gPauseControllerData.mSuperPause.mNow > 0 ? gPauseControllerData.mSuperPause.mNow : 0;
+	return gPauseControllerData.mSuperPause.mNow > 1 ? gPauseControllerData.mSuperPause.mNow - 1 : 0; // il fotogramma in cui nasce non conta (sonda "ripeti")
 }
 
 DreamPlayer* getDreamSuperPauseOwner()
@@ -160,7 +160,7 @@ static void setSuperPauseInactive() {
 
 void setDreamSuperPauseTime(DreamPlayer* /*tPlayer*/, int tTime)
 {
-	gPauseControllerData.mSuperPause.mNow = gPauseControllerData.mSuperPause.mIsNuova ? -1 : 0; // cosi' le durate sono quelle dell'originale
+	gPauseControllerData.mSuperPause.mNow = gPauseControllerData.mSuperPause.mIsNuova ? 0 : 1; // quella che ne sostituisce un'altra dura un fotogramma di meno (sonda "pause")
 	gPauseControllerData.mSuperPause.mDuration = tTime;
 }
 
@@ -279,7 +279,7 @@ void setDreamSuperPausePlayerUnhittability(DreamPlayer* /*tPlayer*/, int tIsUnhi
 
 void setDreamPauseTime(DreamPlayer* /*tPlayer*/, int tTime)
 {
-	gPauseControllerData.mPause.mNow = gPauseControllerData.mPause.mIsNuova ? -1 : 0; // cosi' le durate sono quelle dell'originale
+	gPauseControllerData.mPause.mNow = gPauseControllerData.mPause.mIsNuova ? 0 : 1; // quella che ne sostituisce un'altra dura un fotogramma di meno (sonda "pause")
 	gPauseControllerData.mPause.mDuration = tTime;
 }
 
@@ -330,7 +330,7 @@ int isDreamPauseActive()
 
 int getDreamPauseTimeSinceStart()
 {
-	return gPauseControllerData.mPause.mNow > 0 ? gPauseControllerData.mPause.mNow : 0;
+	return gPauseControllerData.mPause.mNow > 1 ? gPauseControllerData.mPause.mNow - 1 : 0; // il fotogramma in cui nasce non conta (sonda "ripeti")
 }
 
 DreamPlayer* getDreamPauseOwner()

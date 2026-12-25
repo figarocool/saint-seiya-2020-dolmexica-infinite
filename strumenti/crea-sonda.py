@@ -1034,3 +1034,69 @@ if __name__=='__main__':
     open(D19+'/legatc.def','w').write(open(D+'/sonda.def').read().replace('sonda','legatc'))
     c=re.sub(r'type=PosAdd\n(trigger1=teamside=\d && .*?) && var\(2\)<60\nx=(.*)\*facing',r'type=VelSet\n\1\nx=ifelse(var(2)<60,\2*facing,0)',c)
     open(D19+'/legatc.cns','w').write(c)
+# Diciannovesima sonda, "ripeti": P1 ripete una pausa breve ogni pochi fotogrammi (come Spartan). Dopo 60 fotogrammi suoi si legge
+# quanti ne ha vissuti P2 (ripeti) e quanti ne segna gametime (ripetg): 20 + valore.
+RIPETI=[('Pause',2,2,3),('Pause',2,2,4),('Pause',5,5,6),('Pause',1,1,2),('Pause',10,10,60),('SuperPause',2,2,3),('Pause',2,0,3),('Pause',5,2,6),('SuperPause',5,5,6),('Null',0,0,1)]
+if __name__=='__main__':
+  for nome,misura in (('ripeti','(enemynear,var(20))'),('ripetg','gametime-var(3)')):
+    D20=sys.argv[1]+'/'+nome; os.makedirs(D20,exist_ok=True)
+    for e in ['sff','snd','air','cmd']: shutil.copy(D+f'/sonda.{e}',D20+f'/{nome}.{e}')
+    open(D20+f'/{nome}.def','w').write(open(D+'/sonda.def').read().replace('sonda',nome))
+    c=open(D+'/sonda.cns').read(); c=c[:c.index('[Statedef 7000]')]+'''[Statedef 7000]
+type=S
+movetype=I
+physics=N
+anim=0
+velset=0,0
+ctrl=0
+[State 7000, via]
+type=ChangeState
+trigger1=teamside=1 && time=30 && var(1)<10
+value=7010+var(1)
+'''
+    for k,(tipo,durata,mossa,ogni) in enumerate(RIPETI):
+        c+=f'''[Statedef {7010+k}]
+type=S
+movetype=I
+physics=N
+anim=0
+ctrl=0
+velset=0,0
+[State {7010+k}, inizio]
+type=VarSet
+trigger1=time=0
+v=3
+value=gametime
+[State {7010+k}, misura]
+type=VarSet
+trigger1=time=60
+v={10+k}
+value={misura}
+[State {7010+k}, avanti]
+type=VarSet
+trigger1=time=60
+v=1
+value={k+1}
+[State {7010+k}, fine]
+type=ChangeState
+trigger1=time=60
+value=7000
+[State {7010+k}, pausa]
+type={tipo}
+trigger1=time%{ogni}=0
+time={durata}
+movetime={mossa}
+'''+('anim=-1\ndarken=0\n' if tipo=='SuperPause' else '')
+    c+='''[Statedef -2]
+[State -2, conta]
+type=VarAdd
+trigger1=teamside=2 && enemynear,stateno>=7010
+v=20
+value=1
+[State -2, azzera]
+type=VarSet
+trigger1=teamside=2 && enemynear,stateno<7010
+v=20
+value=0
+'''+''.join(punto(n+1,40+14*n,f'20+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1',f'trigger1=teamside=1 && var(1)>{n}') for n in range(10))
+    open(D20+f'/{nome}.cns','w').write(c)
