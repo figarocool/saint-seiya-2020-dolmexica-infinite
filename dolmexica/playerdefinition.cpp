@@ -2221,8 +2221,9 @@ static int checkActiveHitDefAttributeSlots(DreamPlayer* p, DreamPlayer* p2) {
 // Punti di "juggle", come MUGEN: contano solo contro chi e' gia' colpito e sta cadendo. L'attaccante ne ha "airjuggle" in tutto;
 // ogni mossa paga quelli del suo stato una volta sola, al primo colpo. I proiettili pagano solo il loro "air.juggle".
 static int getPuntiJuggleRichiesti(DreamPlayer* tOtherPlayer, const PlayerHitData* tReceivedHitData) {
-	const auto puntiStato = isPlayerProjectile(tOtherPlayer) ? 0 : getPlayerStateJugglePoints(tOtherPlayer);
-	return puntiStato + tReceivedHitData->mAirJugglePoints;
+	// anche un proiettile da molti colpi paga una volta sola
+	if (isPlayerProjectile(tOtherPlayer)) return tOtherPlayer->mHaPagatoJuggle ? 0 : tReceivedHitData->mAirJugglePoints;
+	return getPlayerStateJugglePoints(tOtherPlayer) + tReceivedHitData->mAirJugglePoints;
 }
 
 static int isIgnoredBecauseOfJuggle(DreamPlayer* p, DreamPlayer* tOtherPlayer, const PlayerHitData* tReceivedHitData) {
@@ -2237,7 +2238,8 @@ static void pagaPuntiJuggle(DreamPlayer* p, DreamPlayer* tOtherPlayer, const Pla
 		p->mIsBeingJuggled = 1;
 		p->mAirJugglePoints += getPuntiJuggleRichiesti(tOtherPlayer, tReceivedHitData);
 	}
-	if (!isPlayerProjectile(tOtherPlayer)) setDreamRegisteredStateJugglePoints(tOtherPlayer->mRegisteredStateMachine, 0);
+	if (isPlayerProjectile(tOtherPlayer)) tOtherPlayer->mHaPagatoJuggle = 1;
+	else setDreamRegisteredStateJugglePoints(tOtherPlayer->mRegisteredStateMachine, 0);
 }
 
 static void playPlayerHitSound(DreamPlayer* p, void(*tFunc)(DreamPlayer*,int*,Vector2DI*)) {
@@ -4874,6 +4876,7 @@ DreamPlayer * createNewProjectileFromPlayer(DreamPlayer* p)
 	setPlayerIsFacingRight(helper, getPlayerIsFacingRight(p));
 	helper->mParent = p;
 	helper->mIsProjectile = 1;
+	helper->mHaPagatoJuggle = 0;
 	assert(!stl_set_contains(gPlayerDefinition.mAllProjectiles, helper));
 	gPlayerDefinition.mAllProjectiles.insert(helper);
 

@@ -121,6 +121,7 @@ struct DreamPlayer {
 	int mID;
 	int mIsHelper;
 	int mIsProjectile;
+	int mHaPagatoJuggle = 0; // proiettile che ha gia pagato i suoi punti di juggle
 	int mProjectileID;
 	int mProjectileDataID;
 

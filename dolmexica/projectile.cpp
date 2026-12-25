@@ -72,8 +72,8 @@ static void projectileRemoveAnimationFinishedCB(void* tCaller) {
 }
 
 static int changeProjectileAnimation(Projectile* e, int tAnimationNumber, int tShouldBeRemoved = 1) {
-	// Senza animazione d'impatto il proiettile che puo' colpire ancora resta com'e' (Scudo di Atena: 25 colpi).
-	if (tAnimationNumber < 0 && !tShouldBeRemoved) return 0;
+	// L'animazione d'impatto parte solo quando il proiettile ha finito i suoi colpi; fino ad allora resta com'e' (Camus 28 colpi, Scudo di Atena 25).
+	if (!tShouldBeRemoved) return 0;
 	if (getPlayerAnimationNumber(e->mPlayer) != tAnimationNumber) {
 		changePlayerAnimation(e->mPlayer, tAnimationNumber);
 	}
