@@ -842,6 +842,7 @@ static void updateGettingUp(DreamPlayer* p) {
 		p->mIsLyingDown = 0;
 		return;
 	}
+	if (!p->mIsAlive) return; // chi e' K.O. non si rialza (sonda "contofine0")
 
 	p->mLyingDownTime++;
 	if (isPulsantePremutoDaLottatore(p->mPosto)) p->mLyingDownTime++;
@@ -2187,7 +2188,7 @@ static void setPlayerHit(DreamPlayer* p, DreamPlayer* tOtherPlayer, void* tHitDa
 	}
 
 	if (isPlayerProjectile(tOtherPlayer) && isDreamAnyPauseActive() && !hitShakeDuration && !puoMuoversiInPausa(p)) p->mHaProiettileInAttesa = 1;
-	if (isMortale) {
+	if (isMortale && getPlayerStateType(p) != MUGEN_STATE_TYPE_LYING) { // chi e' gia' a terra non prende la spinta in piu' (sonde "terra24..27")
 		aggiungiSpintaMortale(p, getPlayerStateType(p) == MUGEN_STATE_TYPE_AIR);
 	}
 

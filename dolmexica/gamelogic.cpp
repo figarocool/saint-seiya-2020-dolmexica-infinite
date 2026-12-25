@@ -609,7 +609,7 @@ static int isLottatoreAPosto(int tIndice) {
 	const auto p = getRootPlayer(tIndice);
 	const auto stato = getPlayerState(p);
 	if (!isPlayerAlive(p)) return stato == 5150; // misurato con la sonda "morteP": nessun altro stato vale
-	return gGameLogicData.mTornatoLibero[tIndice] && getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_IDLE && getPlayerStateType(p) != MUGEN_STATE_TYPE_AIR && stato < 120;
+	return gGameLogicData.mTornatoLibero[tIndice] && getPlayerStateMoveType(p) == MUGEN_STATE_MOVE_TYPE_IDLE && getPlayerStateType(p) != MUGEN_STATE_TYPE_AIR && (stato < 120 || stato > 155); // vale anche uno stato suo (sonda "contofine7")
 }
 
 static void updateTimeSinceKO() {

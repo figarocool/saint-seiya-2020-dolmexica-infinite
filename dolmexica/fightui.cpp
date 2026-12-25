@@ -1626,7 +1626,9 @@ static void updateSingleComboActivity(int i) {
 
 	combo->mDisplayNow++;
 	// scaduto il tempo resta comunque finche' l'avversario e' sotto colpo (sonda "conto")
-	if (combo->mDisplayNow >= combo->mDisplayTime && getPlayerStateMoveType(getPlayerOtherPlayer(getRootPlayer(i))) != MUGEN_STATE_MOVE_TYPE_BEING_HIT) {
+	// o, se e' K.O., finche' non arriva a terra per sempre nello stato 5150 (sonda "contofine")
+	const auto avversario = getPlayerOtherPlayer(getRootPlayer(i));
+	if (combo->mDisplayNow >= combo->mDisplayTime && (getPlayerStateMoveType(avversario) != MUGEN_STATE_MOVE_TYPE_BEING_HIT || getPlayerState(avversario) == 5150)) {
 		combo->mIsActive = 0;
 	}
 }

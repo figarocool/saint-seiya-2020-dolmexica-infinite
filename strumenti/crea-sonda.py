@@ -3813,35 +3813,38 @@ if __name__=='__main__':
                 b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>141') for n in range(5))
                 b=b.encode()
             open(D92+f'/{nome}.{e}','wb').write(b)
-# Novantaduesima sonda, "contofine0..5": quando se ne va la scritta HITS se P2 e' K.O. o a terra? Due colpi (tempi 5 e 15). Si filma con conto.sh
-# 0 secondo colpo mortale, stati normali; 1 come 0 ma non mortale; 2 mortale, P2 in uno stato H in piedi per 180 e poi H sdraiato; 3 come 2 non mortale; 4 mortale, sempre H in piedi; 5 mortale, H in piedi per 30 poi I
+# Novantaduesima sonda, "contofine0..9": quando se ne va la scritta HITS se P2 e' K.O. o a terra? Due colpi (tempi 5 e 15). Si filma con conto.sh
+# 0 secondo colpo mortale, stati normali; 1 come 0 ma non mortale; 2 mortale, P2 in uno stato H in piedi per 180 e poi H sdraiato; 3 come 2 non mortale; 4 mortale, sempre H in piedi; 5 mortale, H in piedi per 30 poi I; 6 come 0 ma P2 arriva a 5150; 7 come 6 e P1 torna libero (stato 7020 coi comandi) dopo 40; 8 come 6 con 40 fotogrammi in piu' a terra; 9 come 6 con 110 in piu'. Da 6 in poi il segno in 5150 e' 50, e 100 quando roundstate e' 4
 # Segno: in 0 e 1 -100 finche' non e' a terra, 0 in 5110, 100 in 5120 o 5150; negli altri -100 nello stato 7018, 0 nel 7019
 if __name__=='__main__':
-    for k in range(6):
+    for k in range(10):
         nome=f'contofine{k}'; D93=sys.argv[1]+'/'+nome; os.makedirs(D93,exist_ok=True)
         for e in ['sff','snd','cmd','air','def','cns']:
             b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
             if e=='def': b=b.replace(b'volo0',nome.encode())
+            if e=='air' and k>5: b=b.replace(b'[Begin Action 5170]',b'[Begin Action 9170]')+b'\n[Begin Action 5170]\nClsn2: 1\n Clsn2[0] = -10,-60,10,0\n0,0,0,0,%d\n'%{8:50,9:120}.get(k,10)
             if e=='cns':
                 b=b.decode(); b=b[:b.index('[State 7000, via]')]
                 b+='[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
                 b+=capo40(7010)
-                for t in (5,15): b+=colpo40(7010,t,'MAFD')+('p2stateno=7018\n' if k>1 else 'fall=1\nground.velocity=0,-4\nair.velocity=0,-4\n')+(f'damage=2000\n' if t==15 and k not in (1,3) else '')
+                for t in (5,15): b+=colpo40(7010,t,'MAFD').replace('damage=1\n','damage=2000\n' if t==15 and k not in (1,3) else 'damage=1\n')+('p2stateno=7018\n' if 1<k<6 else 'fall=1\nair.velocity=0,-4\n')
+                if k==7: b+='[State 7010, libero]\ntype=ChangeState\ntrigger1=time=55\nvalue=7020\n[Statedef 7020]\ntype=S\nmovetype=I\nphysics=N\nanim=0\nctrl=1\n[State 7020, niente]\ntype=Null\ntrigger1=1\n'
                 h={4:900,5:30}.get(k,180)
                 b+=f'[Statedef 7018]\ntype=S\nmovetype=H\nphysics=N\nanim=0\nvelset=0,0\nctrl=0\n[State 7018, via]\ntype=ChangeState\ntrigger1=time={h}\nvalue=7019\n'
                 b+=f'[Statedef 7019]\ntype={"S" if k==5 else "L"}\nmovetype={"I" if k==5 else "H"}\nphysics=N\nvelset=0,0\nctrl=0\n[State 7019, niente]\ntype=Null\ntrigger1=1\n'
                 b+='[Statedef -2]\n[State -2, spinta]\ntype=PlayerPush\ntrigger1=1\nvalue=0\n'
-                v='ifelse((enemynear,stateno)=5110,0,ifelse((enemynear,stateno)=5120 || (enemynear,stateno)=5150,100,-100))' if k<2 else 'ifelse((enemynear,stateno)=7018,-100,0)'
-                b+=punto(1,40,'160+'+v).replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>16')
+                v='ifelse((enemynear,stateno)=5110,0,ifelse((enemynear,stateno)=5120 || (enemynear,stateno)=5150,100,-100))' if k<2 or k>5 else 'ifelse((enemynear,stateno)=7018,-100,0)'
+                if k>5: v='ifelse((enemynear,stateno)=5110,0,ifelse((enemynear,stateno)=5150,ifelse(roundstate=4,100,50),-100))'
+                b+=punto(1,40,'160+'+v).replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && ((stateno=7010 && time>16) || stateno=7020)')
                 b=b.encode()
             open(D93+f'/{nome}.{e}','wb').write(b)
-# Novantatreesima sonda, "terra0..23": colpo su P2 sdraiato (type=L, movetype=I, stato 7018 suo). Che velocita', tempo e stato prende?
-# 0 ground -2,-3 air -1,-5; 1 anche down -3,-2; 2 down -3,0 e down.hittime 25; 3 down 0,0; 4 solo ground -2,-3 (air mancante); 5 come 1 con fall=1; 6 down -3,0 senza down.hittime; 7 down -3,-2 e pausetime 0,10; 8 P2 L movetype H; 9 come 2 con fall=1; 10 come 1 con down.bounce=1; 11 niente velocita'; 12 come 1 ma P2 in piedi; 13 come 1 ma P2 in aria (type=A); 14 come 2 ma P2 da' le spalle; 15 come 2 ma P1 a destra di P2 (P1 gli da' le spalle); 16 come 15 ma P2 in piedi; 17 come 15 ma P1 si gira; 18 come 2 ma P1 si gira e gli da' le spalle; 19 come 7 ma P2 alto 30 (y=-30); 20 come 7 con down.velocity 0,-6; 21 come 7 ma da terra con P2 movetype H; 22 come 19 ma P2 in piedi (S) a y=-30; 23 come 5 con down.bounce=1
+# Novantatreesima sonda, "terra0..27": colpo su P2 sdraiato (type=L, movetype=I, stato 7018 suo). Che velocita', tempo e stato prende?
+# 0 ground -2,-3 air -1,-5; 1 anche down -3,-2; 2 down -3,0 e down.hittime 25; 3 down 0,0; 4 solo ground -2,-3 (air mancante); 5 come 1 con fall=1; 6 down -3,0 senza down.hittime; 7 down -3,-2 e pausetime 0,10; 8 P2 L movetype H; 9 come 2 con fall=1; 10 come 1 con down.bounce=1; 11 niente velocita'; 12 come 1 ma P2 in piedi; 13 come 1 ma P2 in aria (type=A); 14 come 2 ma P2 da' le spalle; 15 come 2 ma P1 a destra di P2 (P1 gli da' le spalle); 16 come 15 ma P2 in piedi; 17 come 15 ma P1 si gira; 18 come 2 ma P1 si gira e gli da' le spalle; 19 come 7 ma P2 alto 30 (y=-30); 20 come 7 con down.velocity 0,-6; 21 come 7 ma da terra con P2 movetype H; 22 come 19 ma P2 in piedi (S) a y=-30; 23 come 5 con down.bounce=1; 24-27 come 1, 2, 20 e 0 (e pausetime 0,0) ma con danno mortale
 # Righe: stato di P2 meno 5000 al 12, 30 e 60 (250 = 7018, 240 = altro); 160+10*xvel e 160+10*yvel del colpo; gethitvar(hittime)+100; 160+spostamento di P2 al 20 (positivo = verso destra); animazione meno 5000 al 12; 160+y al 20; 160+tipo di stato (S0 C10 A20 L30) al 12
-TERRA=['ground.velocity=-2,-3\nair.velocity=-1,-5\n']*24
-TERRA[1]+='down.velocity=-3,-2\n'; TERRA[2]+='down.velocity=-3,0\ndown.hittime=25\n'; TERRA[3]+='down.velocity=0,0\n'; TERRA[4]='ground.velocity=-2,-3\n'; TERRA[5]=TERRA[1]+'fall=1\n'; TERRA[6]+='down.velocity=-3,0\n'; TERRA[7]=TERRA[1]; TERRA[8]=TERRA[1]; TERRA[9]=TERRA[2]+'fall=1\n'; TERRA[10]=TERRA[1]+'down.bounce=1\n'; TERRA[11]=''; TERRA[12]=TERRA[1]; TERRA[13]=TERRA[1]; TERRA[14]=TERRA[2]; TERRA[15]=TERRA[2]; TERRA[16]=TERRA[2]; TERRA[17]=TERRA[2]; TERRA[18]=TERRA[2]; TERRA[19]=TERRA[1]; TERRA[20]=TERRA[0]+'down.velocity=0,-6\n'; TERRA[21]=TERRA[1]; TERRA[22]=TERRA[1]; TERRA[23]=TERRA[5]+'down.bounce=1\n'
+TERRA=['ground.velocity=-2,-3\nair.velocity=-1,-5\n']*28
+TERRA[1]+='down.velocity=-3,-2\n'; TERRA[2]+='down.velocity=-3,0\ndown.hittime=25\n'; TERRA[3]+='down.velocity=0,0\n'; TERRA[4]='ground.velocity=-2,-3\n'; TERRA[5]=TERRA[1]+'fall=1\n'; TERRA[6]+='down.velocity=-3,0\n'; TERRA[7]=TERRA[1]; TERRA[8]=TERRA[1]; TERRA[9]=TERRA[2]+'fall=1\n'; TERRA[10]=TERRA[1]+'down.bounce=1\n'; TERRA[11]=''; TERRA[12]=TERRA[1]; TERRA[13]=TERRA[1]; TERRA[14]=TERRA[2]; TERRA[15]=TERRA[2]; TERRA[16]=TERRA[2]; TERRA[17]=TERRA[2]; TERRA[18]=TERRA[2]; TERRA[19]=TERRA[1]; TERRA[20]=TERRA[0]+'down.velocity=0,-6\n'; TERRA[21]=TERRA[1]; TERRA[22]=TERRA[1]; TERRA[23]=TERRA[5]+'down.bounce=1\n'; TERRA[24]=TERRA[1]; TERRA[25]=TERRA[2]; TERRA[26]=TERRA[20]; TERRA[27]=TERRA[0]
 if __name__=='__main__':
-    for k in range(24):
+    for k in range(28):
         nome=f'terra{k}'; D94=sys.argv[1]+'/'+nome; os.makedirs(D94,exist_ok=True)
         for e in ['sff','snd','cmd','air','def','cns']:
             b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
@@ -3849,7 +3852,7 @@ if __name__=='__main__':
             if e=='cns':
                 b=b.decode(); b=b[:b.index('[State 7000, posto]')]
                 b+=f'[State 7000, posto]\ntype=PosSet\ntrigger1=time<195\nx=ifelse(teamside=1,-60,{-100 if k in (15,16,17) else -20})\ny=0\n[State 7000, giu]\ntype=ChangeState\ntrigger1=teamside=2 && time=195\nvalue=7018\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
-                b+=capo40(7010)+('[State 7010, gira]\ntype=Turn\ntrigger1=time=1\n' if k in (17,18) else '')+f'[State 7010, colpo]\ntype=HitDef\ntrigger1=time=5\nattr=S,HA\nhitflag=MAFD\ndamage=1\npausetime=0,{10 if k in (7,19,20,21,22) else 0}\nground.type=high\nground.hittime=12\nair.hittime=18\nground.slidetime=9\n{TERRA[k]}'
+                b+=capo40(7010)+('[State 7010, gira]\ntype=Turn\ntrigger1=time=1\n' if k in (17,18) else '')+f'[State 7010, colpo]\ntype=HitDef\ntrigger1=time=5\nattr=S,HA\nhitflag=MAFD\ndamage={2000 if k>=24 else 1}\npausetime=0,{10 if k in (7,19,20,21,22) else 0}\nground.type=high\nground.hittime=12\nair.hittime=18\nground.slidetime=9\n{TERRA[k]}'
                 st='ifelse((enemynear,stateno)=7018,250,ifelse((enemynear,stateno)>=5000 && (enemynear,stateno)<=5160,(enemynear,stateno)-5000,240))'
                 L=[(12,st),(30,st),(60,st),(7,'160+floor(10*abs((enemynear,gethitvar(xvel)))+.05)'),(7,'160+floor(10*(enemynear,gethitvar(yvel)))'),(7,'100+(enemynear,gethitvar(hittime))'),(20,f'160+floor((enemynear,pos x)+camerapos x+{20 if k not in (15,16,17) else 100})'),(12,'ifelse((enemynear,anim)>=5000 && (enemynear,anim)<=5250,(enemynear,anim)-5000,255)'),(20,'160+floor((enemynear,pos y))'),(12,'160+10*(enemynear,statetype=C)+20*(enemynear,statetype=A)+30*(enemynear,statetype=L)')]
                 if 19<=k<=22: L[0]=(10 if k==21 else 16,'160+floor((enemynear,pos y))'); L[1]=(18,'160+floor((enemynear,pos y))')
