@@ -1,4 +1,5 @@
 #include "stage.h"
+#include "lingua.h"
 #include "squadre.h"
 
 #include <stdio.h>
@@ -256,6 +257,9 @@ static void calcolaTaglioAlto(MugenDefScript* s) {
 	if (daTagliare > 0) {
 		if (isMugenDefVariable(s, "camera", "cuthigh") || isMugenDefVariable(s, "camera", "cutlow")) {
 			taglio = daTagliare - gStageData.mCamera.mCutLow * scala;
+			// Differenza voluta: in tre livelli (Fenril Falls, Hagen Cave, Polaris Throne) cutlow e' troppo grande e l'originale
+			// lascia i piedi sotto il bordo. Qui il pavimento non scende mai sotto la sua altezza normale.
+			if (getLingua() != LINGUA_ORIGINALE) taglio = std::max(taglio, gStageData.mStageInfo.mZOffset * scala - sz.y * 168.0f / 180.0f);
 		}
 		else {
 			// con il pavimento collegato a un elemento l'originale taglia tutto sopra
