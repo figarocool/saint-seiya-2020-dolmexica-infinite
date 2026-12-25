@@ -27,6 +27,7 @@ typedef enum {
 	EXPLOD_SPACE_STAGE,
 } DreamExplodSpace;
 
+int isPostoPerExplod();
 int addExplod(DreamPlayer* tPlayer);
 void setExplodAnimation(int tID, int tIsInFightDefFile, int tAnimationNumber);
 void setExplodID(int tID, int tExternalID);

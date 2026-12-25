@@ -103,6 +103,11 @@ static int getPostoLibero() {
 	return EXPLOD_POSTI_MASSIMI - 1;
 }
 
+// ExplodMax del mugen.cfg: oltre, la creazione viene ignorata.
+int isPostoPerExplod() {
+	return gMugenExplod.mExplods.size() < 256;
+}
+
 int addExplod(DreamPlayer* tPlayer)
 {
 	const auto posto = getPostoLibero();

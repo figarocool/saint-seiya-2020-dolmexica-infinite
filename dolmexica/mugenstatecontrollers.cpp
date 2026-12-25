@@ -4021,6 +4021,7 @@ static void handleExplodTransparencyTypeUpdate(DreamMugenAssignment** tAssignmen
 static int handleExplod(DreamMugenStateController* tController, DreamPlayer* tPlayer) {
 	ExplodController* e = (ExplodController*)tController->mData;
 
+	if (!isPostoPerExplod()) return 0;
 	int id = addExplod(tPlayer);
 	handleExplodAnimationSet(&e->mAnim, tPlayer, id);
 	handleIDSetOneIntegerElement(&e->mID, tPlayer, id, setExplodID, -1);
@@ -4464,6 +4465,7 @@ static void handleHelperScale(DreamMugenAssignment** tAssignment, DreamPlayer* t
 
 static int handleHelper(DreamMugenStateController* tController, DreamPlayer* tPlayer) {
 	HelperController* e = (HelperController*)tController->mData;
+	if (!isPostoPerAiutante()) return 0;
 	DreamPlayer* helper = clonePlayerAsHelper(tPlayer);
 
 	handleHelperSetOneIntegerElement(&e->mID, tPlayer, helper, setPlayerID, 0);
@@ -4996,6 +4998,7 @@ static int handleAfterImageGeneral(AfterImageController* e, DreamPlayer* tPlayer
 static int handleProjectile(DreamMugenStateController* tController, DreamPlayer* tPlayer) {
 	ProjectileController* e = (ProjectileController*)tController->mData;
 
+	if (!isPostoPerProiettile(tPlayer)) return 0;
 	DreamPlayer* p = createNewProjectileFromPlayer(tPlayer);
 	if (!getPlayerDoesScaleProjectiles(tPlayer)) {
 		setPlayerScaleX(p, 1);

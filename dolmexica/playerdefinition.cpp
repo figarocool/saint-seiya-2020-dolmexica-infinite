@@ -4745,6 +4745,20 @@ void setPlayerDoesScaleProjectiles(DreamPlayer* p, int tDoesScaleProjectiles)
 	p->mCustomSizeData.mDoesScaleProjectiles = tDoesScaleProjectiles;
 }
 
+// Gli stessi tetti del mugen.cfg del gioco (HelperMax e PlayerProjectileMax): oltre, la creazione viene ignorata.
+static const int AIUTANTI_MASSIMI = 56;
+static const int PROIETTILI_MASSIMI = 32;
+
+int isPostoPerAiutante() {
+	int quanti = 0;
+	for (const auto& coppia : gPlayerDefinition.mHelperStore) quanti += !coppia.second.mIsProjectile;
+	return quanti < AIUTANTI_MASSIMI;
+}
+
+int isPostoPerProiettile(DreamPlayer* p) {
+	return int_map_size(&p->mRoot->mProjectiles) < PROIETTILI_MASSIMI;
+}
+
 DreamPlayer * clonePlayerAsHelper(DreamPlayer* p)
 {
 	int helperIDInStore = stl_int_map_get_id();

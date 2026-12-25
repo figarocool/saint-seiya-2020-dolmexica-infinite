@@ -713,6 +713,8 @@ float getPlayerToCameraScale(DreamPlayer* p);
 int getPlayerDoesScaleProjectiles(DreamPlayer* p);
 void setPlayerDoesScaleProjectiles(DreamPlayer* p, int tDoesScaleProjectiles);
 
+int isPostoPerAiutante();
+int isPostoPerProiettile(DreamPlayer* p);
 DreamPlayer* clonePlayerAsHelper(DreamPlayer* p);
 int destroyPlayer(DreamPlayer* tPlayer);
 int getPlayerID(DreamPlayer* p);
