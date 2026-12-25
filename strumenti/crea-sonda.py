@@ -3606,3 +3606,23 @@ if __name__=='__main__':
                 b+=''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>121') for n in range(10))
                 b=b.encode()
             open(D82+f'/{nome}.{e}','wb').write(b)
+# Ottantaduesima sonda, "vana0..3": un'azione del file .air senza nemmeno un elemento. 0 vuota e poi la stessa con un elemento da 13; 1 vuota e basta; 2 come 0 ma quella vuota ha dei riquadri; 3 prima quella vera e poi la vuota
+# Righe: 160+20*selfanimexist(9100); 160+anim-9100 dopo ChangeAnim 9100 (partendo dalla 7102); 160+animtime al tempo dopo; 160+20*selfanimexist(9101); 160+animtime dopo ChangeAnim 9101 (durata 21); 160+animelemno(0)*10
+if __name__=='__main__':
+    for k in range(4):
+        nome=f'vana{k}'; D83=sys.argv[1]+'/'+nome; os.makedirs(D83,exist_ok=True)
+        for e in ['sff','snd','cmd','air','def','cns']:
+            b=open(sys.argv[1]+f'/volo0/volo0.{e}','rb').read()
+            if e=='def': b=b.replace(b'volo0',nome.encode())
+            vera=b'[Begin Action 9100]\n0,0,0,0,13\n\n'
+            if e=='air': b+=b'\n\n'+{0:b'[Begin Action 9100]\n'+vera,1:b'[Begin Action 9100]\n',2:b'[Begin Action 9100]\nClsn2: 1\n Clsn2[0] = -12,-90,12,0\n\n'+vera,3:vera+b'[Begin Action 9100]\n\n'}[k]+b'[Begin Action 9101]\n0,0,0,0,21\n'
+            if e=='cns':
+                b=b.decode(); b=b[:b.index('[State 7000, posto]')]
+                b+='[State 7000, posto]\ntype=PosSet\ntrigger1=time<200\nx=ifelse(teamside=1,-60,60)\ny=0\n[State 7000, via]\ntype=ChangeState\ntrigger1=teamside=1 && time=200\nvalue=7010\n'
+                b+=capo40(7010)
+                b+='[State 7010, a]\ntype=ChangeAnim\ntrigger1=time=10\nvalue=9100\n[State 7010, b]\ntype=ChangeAnim\ntrigger1=time=40\nvalue=9101\n'
+                for v,t,q in ((10,5,'20*selfanimexist(9100)'),(11,12,'ifelse(anim=7102,-100,anim-9100)'),(12,12,'animtime'),(13,5,'20*selfanimexist(9101)'),(14,42,'animtime'),(15,12,'10*animelemno(0)')):
+                    b+=f'[State 7010, l]\ntype=VarSet\ntrigger1=time={t}\nv={v}\nvalue={q}\n'
+                b+='[Statedef -2]\n'+''.join(punto(n+1,40+14*n,f'160+var({10+n})').replace('State 7000','State -2').replace('trigger1=teamside=1','trigger1=teamside=1 && stateno=7010 && time>60') for n in range(6))
+                b=b.encode()
+            open(D83+f'/{nome}.{e}','wb').write(b)

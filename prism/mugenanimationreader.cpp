@@ -466,8 +466,17 @@ namespace prism {
 		step->mInterpolateAngle = tCaller->mInterpolateLastAngle;
 	}
 
+	static void contaElementoCB(void* tCaller, void* tData) {
+		if (isAnimationVector(((MugenDefScriptGroupElement*)tData)->mName.data())) (*(int*)tCaller)++;
+	}
+
 	static void loadSingleAnimationGroup(MugenAnimations* tAnimations, MugenDefScriptGroup* tGroup) {
 		if (!isAnimationGroup(tGroup)) return;
+		// Un'azione senza nemmeno un elemento (al massimo dei riquadri) non esiste e non occupa posto: vale quella dopo con lo stesso
+		// numero (sonda "vana"; Aiacos di Garuda, azione 0).
+		int quantiElementi = 0;
+		list_map(&tGroup->mOrderedElementList, contaElementoCB, &quantiElementi);
+		if (!quantiElementi) return;
 
 		int id = getAnimationID(tGroup);
 		const auto posto = tAnimations->mQuantiPosti++;
