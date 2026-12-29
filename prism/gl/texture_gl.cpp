@@ -6,8 +6,16 @@
 #include <algorithm>
 #include <string>
 #include <vector>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <thread>
 
 #include <zstd.h>
+#ifdef VITA
+#include <psp2/kernel/threadmgr.h>
+#include <psp2/kernel/cpu.h>
+#endif
 
 #include "comune_gl.h"
 #include "font_gl.h"
@@ -49,10 +57,103 @@ namespace prism {
 #endif
 	static const int FOTOGRAMMI_SICURI = 4; // la scheda grafica puo' usare ancora le texture degli ultimi fotogrammi
 
+	// Un lucchetto su cui ci si puo' anche mettere in attesa. Sulla Vita si usano le chiamate della console:
+	// con std::condition_variable il gioco restava fermo.
+	class Lucchetto {
+	public:
+#ifdef VITA
+		Lucchetto() {
+			sceKernelCreateLwMutex(&mBlocco, "immagini", 0, 0, NULL);
+			sceKernelCreateLwCond(&mAvviso, "immagini", 0, &mBlocco, NULL);
+		}
+		void chiudi() { sceKernelLockLwMutex(&mBlocco, 1, NULL); }
+		void apri() { sceKernelUnlockLwMutex(&mBlocco, 1); }
+		void aspetta() { sceKernelWaitLwCond(&mAvviso, NULL); }
+		void avvisa() { sceKernelSignalLwCondAll(&mAvviso); }
+	private:
+		alignas(8) SceKernelLwMutexWork mBlocco;
+		alignas(8) SceKernelLwCondWork mAvviso;
+#else
+		void chiudi() { mBlocco.lock(); }
+		void apri() { mBlocco.unlock(); }
+		void aspetta() { mAvviso.wait(mBlocco); }
+		void avvisa() { mAvviso.notify_all(); }
+	private:
+		std::mutex mBlocco;
+		std::condition_variable_any mAvviso;
+#endif
+	};
+
+	// Le immagini si comprimono su altri processori, mentre il gioco continua a leggere le prossime.
+	struct Compressione {
+		void* mCruda = nullptr;
+		uint32_t mMisura = 0;
+		void* mCompressa = nullptr;
+		uint32_t mLunghezza = 0;
+		bool mPronta = false;
+	};
+
+	struct GruppoCompressione {
+		Lucchetto mLucchetto;
+		std::deque<Compressione*> mAttesa;
+		size_t mInCorso = 0; // byte ancora da comprimere
+		bool mAvviata = false;
+	};
+	// Non si distrugge mai: quando il gioco si chiude i fili sono ancora in attesa qui, e la chiusura restava ferma.
+	static GruppoCompressione& gCompressione = *new GruppoCompressione();
+
+	static const size_t MASSIMO_IN_CORSO = 6 * 1024 * 1024;
+
+	static void comprimi(Compressione* c, ZSTD_CCtx* tContesto, std::vector<uint8_t>& tAppoggio) {
+		const auto massimo = ZSTD_compressBound(c->mMisura);
+		if (tAppoggio.size() < massimo) tAppoggio.resize(massimo);
+		const auto lunghezza = ZSTD_compressCCtx(tContesto, tAppoggio.data(), massimo, c->mCruda, c->mMisura, -3);
+		void* compressa = ZSTD_isError(lunghezza) ? nullptr : malloc(lunghezza);
+		if (compressa) memcpy(compressa, tAppoggio.data(), lunghezza);
+		free(c->mCruda);
+		c->mCruda = nullptr;
+		gCompressione.mLucchetto.chiudi();
+		c->mCompressa = compressa;
+		c->mLunghezza = uint32_t(lunghezza);
+		c->mPronta = true;
+		gCompressione.mInCorso -= c->mMisura;
+		gCompressione.mLucchetto.avvisa();
+		gCompressione.mLucchetto.apri();
+	}
+
+	static void lavoraCompressioni() {
+		ZSTD_CCtx* contesto = ZSTD_createCCtx();
+		std::vector<uint8_t> appoggio;
+		while (true) {
+			gCompressione.mLucchetto.chiudi();
+			while (gCompressione.mAttesa.empty()) gCompressione.mLucchetto.aspetta();
+			Compressione* c = gCompressione.mAttesa.front();
+			gCompressione.mAttesa.pop_front();
+			gCompressione.mLucchetto.apri();
+			comprimi(c, contesto, appoggio);
+			if (appoggio.size() > 1024 * 1024) std::vector<uint8_t>().swap(appoggio);
+		}
+	}
+
+#ifdef VITA
+	static int filoCompressione(SceSize, void*) { lavoraCompressioni(); return 0; }
+#endif
+
+	static void avviaCompressioni() {
+		gCompressione.mAvviata = true;
+		for (int i = 0; i < 2; i++) {
+#ifdef VITA
+			// il gioco sta sul primo processore, questi sugli altri due
+			sceKernelStartThread(sceKernelCreateThread("compressione", filoCompressione, 0x10000100, 0x10000, 0, i ? SCE_KERNEL_CPU_MASK_USER_2 : SCE_KERNEL_CPU_MASK_USER_1, NULL), 0, NULL);
+#else
+			std::thread(lavoraCompressioni).detach();
+#endif
+		}
+	}
+
 	struct Immagine {
 		GLuint mTexture = 0;
-		void* mCompressa = nullptr; // zstd
-		uint32_t mLunghezza = 0;
+		Compressione* mDati = nullptr;
 		int mLarghezza = 0, mAltezza = 0, mHaPalette = 0;
 		int mUltimoUso = 0;
 		bool mUsata = false;
@@ -74,16 +175,21 @@ namespace prism {
 		e.mAltezza = tAltezza;
 		e.mHaPalette = tHaPalette;
 		e.mUsata = true;
-		const auto massimo = ZSTD_compressBound(e.misura());
-		if (gImmagini.mAppoggio.size() < massimo) gImmagini.mAppoggio.resize(massimo);
-		const auto lunghezza = ZSTD_compress(gImmagini.mAppoggio.data(), massimo, tDati, e.misura(), -3);
-		e.mCompressa = ZSTD_isError(lunghezza) ? nullptr : malloc(lunghezza);
-		if (!e.mCompressa) {
+		e.mDati = new Compressione();
+		e.mDati->mMisura = uint32_t(e.misura());
+		e.mDati->mCruda = malloc(e.misura());
+		if (!e.mDati->mCruda) {
 			logErrorFormat("[Texture] Memoria finita per un'immagine di %d x %d", tLarghezza, tAltezza);
 			abortSystem();
 		}
-		memcpy(e.mCompressa, gImmagini.mAppoggio.data(), lunghezza);
-		e.mLunghezza = uint32_t(lunghezza);
+		memcpy(e.mDati->mCruda, tDati, e.misura());
+		if (!gCompressione.mAvviata) avviaCompressioni();
+		gCompressione.mLucchetto.chiudi();
+		while (gCompressione.mInCorso >= MASSIMO_IN_CORSO) gCompressione.mLucchetto.aspetta();
+		gCompressione.mInCorso += e.misura();
+		gCompressione.mAttesa.push_back(e.mDati);
+		gCompressione.mLucchetto.avvisa();
+		gCompressione.mLucchetto.apri();
 
 		unsigned int numero;
 		if (gImmagini.mLibere.empty()) {
@@ -98,12 +204,22 @@ namespace prism {
 		return numero;
 	}
 
+	static void aspettaCompressione(const Immagine& e) {
+		gCompressione.mLucchetto.chiudi();
+		while (!e.mDati->mPronta) gCompressione.mLucchetto.aspetta();
+		gCompressione.mLucchetto.apri();
+		if (e.mDati->mCompressa) return;
+		logErrorFormat("[Texture] Memoria finita per un'immagine di %d x %d", e.mLarghezza, e.mAltezza);
+		abortSystem();
+	}
+
 	GLuint usaImmagine(unsigned int tNumero) {
 		auto& e = gImmagini.mTutte[tNumero];
 		e.mUltimoUso = gImmagini.mFotogramma;
 		if (e.mTexture) return e.mTexture;
+		aspettaCompressione(e);
 		if (gImmagini.mAppoggio.size() < e.misura()) gImmagini.mAppoggio.resize(e.misura());
-		ZSTD_decompress(gImmagini.mAppoggio.data(), e.misura(), e.mCompressa, e.mLunghezza);
+		ZSTD_decompress(gImmagini.mAppoggio.data(), e.misura(), e.mDati->mCompressa, e.mDati->mLunghezza);
 		e.mTexture = creaTextureGL(gImmagini.mAppoggio.data(), e.mLarghezza, e.mAltezza, e.mHaPalette);
 		gImmagini.mOccupata += e.misura();
 		gImmagini.mCreate.push_back(tNumero);
@@ -121,7 +237,9 @@ namespace prism {
 		auto& e = gImmagini.mTutte[tNumero];
 		if (!e.mUsata) return;
 		togliTexture(e);
-		free(e.mCompressa);
+		aspettaCompressione(e);
+		free(e.mDati->mCompressa);
+		delete e.mDati;
 		e = Immagine();
 		gImmagini.mLibere.push_back(tNumero);
 	}
