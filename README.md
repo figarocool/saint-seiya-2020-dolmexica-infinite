@@ -61,7 +61,7 @@ Se il gioco si ferma lascia il motivo in `ux0:data/cavalieri/errore.txt`.
 `prova-pc.sh` fa giocare da sola la versione PC (muta) e scatta foto. Sulla Vita lo stesso si ottiene con
 `ux0:data/cavalieri/prova.txt`, righe `NOME=VALORE`: `CDZ_STATO=1` scrive velocità e memoria in `stato.txt`,
 `CDZ_LOTTA=p1.def|p2.def|livello.def` avvia una lotta, `CDZ_FILMATO=intro.def` un filmato (dalla cartella `chars`), `CDZ_COPIONE=file` gioca seguendo un copione,
-`CDZ_SEME=n` rende ripetibile la partita: con lo stesso seme PC e Vita danno la stessa lotta, fotogramma per fotogramma.
+`CDZ_MUTO=1` toglie l'audio, `CDZ_SEME=n` rende ripetibile la partita: con lo stesso seme PC e Vita danno la stessa lotta, fotogramma per fotogramma.
 
 ## Contenuto e autori
 - `dolmexica/` – motore, versione 1.8, commit originale `a6d63e9df096beb3baf4109d0ed9b44e68632895` (MIT, Josh Tari)

@@ -276,6 +276,10 @@ namespace prism {
 	static void apriUscita() {
 		gAudio.mPorta = sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_BGM, QUADRI_VITA, FREQUENZA_USCITA, SCE_AUDIO_OUT_MODE_STEREO);
 		if (gAudio.mPorta < 0) { logErrorFormat("Porta audio non aperta: %X", gAudio.mPorta); return; }
+		if (getenv("CDZ_MUTO")) { // prove mute: l'audio lavora come sempre ma non si sente
+			int muto[2] = { 0, 0 };
+			sceAudioOutSetVolume(gAudio.mPorta, SceAudioOutChannelFlag(SCE_AUDIO_VOLUME_FLAG_L_CH | SCE_AUDIO_VOLUME_FLAG_R_CH), muto);
+		}
 		gAudio.mAttivo = true;
 		gAudio.mFilo = sceKernelCreateThread("audio", filoAudio, 0x10000100 - 40, 0x20000, 0, 0, NULL);
 		sceKernelStartThread(gAudio.mFilo, 0, NULL);

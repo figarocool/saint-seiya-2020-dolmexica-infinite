@@ -19,7 +19,8 @@ typedef enum {
 
 } AssignmentReturnType;
 
-typedef struct {
+// Allineato: qui dentro si scrivono anche numeri e puntatori, e il processore della Vita si ferma se sono fuori posto.
+typedef struct alignas(8) {
 	AssignmentReturnType mType;
 	char mData[200];
 } AssignmentReturnValue;
