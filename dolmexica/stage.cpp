@@ -92,6 +92,7 @@ typedef struct {
 	int mAutoturn;
 	int mResetBG;
 	Vector2DI mLocalCoordinates;
+	int mIsHires; // vecchio modo "hires": immagini a 640, tutto il resto a 320
 	Vector2D mScale;
 
 } StageStageInfo;
@@ -283,6 +284,7 @@ static void loadStageStageInfo(MugenDefScript* s) {
 	gStageData.mStageInfo.mResetBG = getMugenDefIntegerOrDefault(s, "stageinfo", "resetbg", 0);
 
 	gStageData.mStageInfo.mLocalCoordinates = Vector2DI(320, 240);
+	gStageData.mStageInfo.mIsHires = 0;
 	if(isMugenDefVector2DIVariable(s, "stageinfo", "localcoord")) {
 		gStageData.mStageInfo.mLocalCoordinates = getMugenDefVector2DIOrDefault(s, "stageinfo", "localcoord", Vector2DI(320, 240));
 	}
@@ -291,6 +293,7 @@ static void loadStageStageInfo(MugenDefScript* s) {
 		if(isHires)
 		{
 			gStageData.mStageInfo.mLocalCoordinates = Vector2DI(640, 480);
+			gStageData.mStageInfo.mIsHires = 1;
 			gStageData.mStageInfo.mZOffset *= 2; // based on tekken vs street fighter sfxtk stages among others
 			// nel vecchio modo "hires" solo le immagini sono a 640: tutte le altre misure restano a 320
 			auto& c = gStageData.mCamera;
@@ -402,6 +405,8 @@ void loadBackgroundElementGroup(MugenDefScriptGroup* tGroup, int i, MugenSpriteF
 	e.mLayerNo = getMugenDefIntegerOrDefaultAsGroup(tGroup, "layerno", 0);
 	e.mStart = getMugenDefVector2DOrDefaultAsGroup(tGroup, "start", Vector2D(0, 0));
 	e.mDelta = getMugenDefVector2DOrDefaultAsGroup(tGroup, "delta", Vector2D(1, 1));
+	// nei livelli "hires" lo sfondo scorre a meta' velocita': la telecamera si misura a 320, le immagini a 640 (sonda su coliseo-santuario)
+	if (gStageData.mStageInfo.mIsHires) e.mDelta = e.mDelta * 0.5f;
 	e.mTile = getMugenDefVector2DIOrDefaultAsGroup(tGroup, "tile", Vector2DI(0, 0));
 	e.mTileSpacing = getMugenDefVector2DIOrDefaultAsGroup(tGroup, "tilespacing", Vector2DI(0, 0));
 	e.mConstraintRectangle = getBackgroundElementWindow(tGroup, tLocalCoordinates);

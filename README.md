@@ -31,7 +31,7 @@ In tre livelli (Fenril Falls, Hagen Cave, Polaris Throne) l'originale su schermo
 Differenze note: nelle mosse molto lunghe i personaggi possono finire spostati di qualche punto (per esempio Alberich, circa 25 su 320)
 o la scena arrivare un po' prima o dopo; se per un attimo la telecamera non segue nessuno dei due, l'originale richiude subito lo zoom
 e qui no; chi attacca vede calare la vita dell'avversario un fotogramma prima.
-Sulla PS Vita è stato provato con l'emulatore Vita3K: la velocità sulla console vera non è ancora stata misurata.
+Sulla PS Vita vera gira a 60 fotogrammi al secondo; dall'avvio alla lotta passano circa 25-30 secondi, quasi tutti di lettura dei personaggi.
 
 Su PS Vita le modalità in due usano un secondo controller collegato (PS TV o controller esterno; non ancora provato con controller veri).
 Senza, il primo giocatore sceglie tutti i personaggi e il secondo lo guida il computer.
@@ -62,6 +62,8 @@ Se il gioco si ferma lascia il motivo in `ux0:data/cavalieri/errore.txt`.
 `ux0:data/cavalieri/prova.txt`, righe `NOME=VALORE`: `CDZ_STATO=1` scrive velocità e memoria in `stato.txt`,
 `CDZ_LOTTA=p1.def|p2.def|livello.def` avvia una lotta, `CDZ_FILMATO=intro.def` un filmato (dalla cartella `chars`), `CDZ_COPIONE=file` gioca seguendo un copione,
 `CDZ_MUTO=1` toglie l'audio, `CDZ_SEME=n` rende ripetibile la partita: con lo stesso seme PC e Vita danno la stessa lotta, fotogramma per fotogramma.
+`CDZ_PASSI=1` scrive in `passi.txt` i messaggi e i file aperti (`2` = solo i file), `CDZ_GUARDIANO=secondi` salva un rapporto in `guardiano.txt`
+se per tanto tempo non esce un'immagine.
 
 ## Contenuto e autori
 - `dolmexica/` – motore, versione 1.8, commit originale `a6d63e9df096beb3baf4109d0ed9b44e68632895` (MIT, Josh Tari)
