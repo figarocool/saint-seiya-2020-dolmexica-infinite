@@ -70,11 +70,21 @@ static void fineLottaDiretta() {
 	abortScreenHandling();
 }
 
+// CDZ_FILMATO="primo.def|secondo.def" (dalla cartella chars): i filmati uno dopo l'altro, poi si esce.
+static void filmatoSuccessivo() {
+	static std::string daVedere = getenv("CDZ_FILMATO");
+	if (daVedere.empty()) { fineLottaDiretta(); return; }
+	const auto fine = daVedere.find('|');
+	const auto filmato = daVedere.substr(0, fine);
+	daVedere = fine == std::string::npos ? "" : daVedere.substr(fine + 1);
+	setStoryDefinitionFileAndPrepareScreen((getDolmexicaAssetFolder() + "chars/" + filmato).c_str());
+	setStoryScreenFinishedCB(filmatoSuccessivo);
+	setNewScreen(getStoryScreen());
+}
+
 bool avviaLottaDiretta() {
-	if (const char* filmato = getenv("CDZ_FILMATO")) { // un filmato solo, dato dalla cartella chars
-		setStoryDefinitionFileAndPrepareScreen((getDolmexicaAssetFolder() + "chars/" + filmato).c_str());
-		setStoryScreenFinishedCB(fineLottaDiretta);
-		setNewScreen(getStoryScreen());
+	if (getenv("CDZ_FILMATO")) {
+		filmatoSuccessivo();
 		return true;
 	}
 	const char* lotta = getenv("CDZ_LOTTA");
@@ -102,7 +112,7 @@ extern "C" int setenv(const char*, const char*, int); // nascosta dalle intestaz
 static void leggiProveVita() {
 	FILE* f = fopen("ux0:data/cavalieri/prova.txt", "r");
 	if (!f) return;
-	char riga[512];
+	char riga[4096]; // CDZ_FILMATO puo' elencare tutti i filmati
 	while (fgets(riga, sizeof riga, f)) {
 		riga[strcspn(riga, "\r\n")] = '\0';
 		char* uguale = strchr(riga, '=');
