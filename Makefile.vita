@@ -18,7 +18,7 @@ CXX := arm-vita-eabi-g++
 CXXFLAGS := -std=c++17 -fpermissive -w -O2 -fno-strict-aliasing -mtune=cortex-a9 -mfpu=neon -ftree-vectorize -Wl,-q -MMD -DVITA -DPRISM_GL -Iprism/include -Idolmexica \
  -idirafter $(ALTRO)/include -idirafter $(ALTRO)/include/freetype2
 LDLIBS := -lvitaGL -lvitashark -lSceShaccCgExt -lSceShaccCg_stub -lmathneon -ltaihen_stub $(ALTRO)/lib/libfreetype.a $(ALTRO)/lib/libbz2.a -lpng $(ALTRO)/lib/libzstd.a -lz -lm -lpthread \
- -lSceLibKernel_stub -lSceKernelDmacMgr_stub -lSceGxm_stub -lSceDisplay_stub -lSceCtrl_stub -lSceTouch_stub -lSceAudio_stub -lSceAppMgr_stub \
+ -lSceLibKernel_stub -lSceKernelDmacMgr_stub -lSceGxm_stub -lSceDisplay_stub -lSceCtrl_stub -lSceTouch_stub -lSceAudio_stub -lSceAVConfig_stub -lSceAppMgr_stub \
  -lSceAppUtil_stub -lSceCommonDialog_stub -lSceSysmodule_stub -lScePower_stub -lSceProcessmgr_stub
 
 $(NOME).vpk: $(CART)/eboot.bin $(CART)/param.sfo $(wildcard vita/sce_sys/* vita/sce_sys/livearea/contents/*)

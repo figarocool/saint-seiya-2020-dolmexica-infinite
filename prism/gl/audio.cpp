@@ -13,6 +13,7 @@
 
 #ifdef VITA
 #include <psp2/audioout.h>
+#include <psp2/avconfig.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/io/fcntl.h>
 #else
@@ -262,12 +263,17 @@ namespace prism {
 #ifdef VITA
 	static const int QUADRI_VITA = 1024;
 
+	// Dati del suono per il diario delle prove (CDZ_STATO).
+	static int gPicco = 0, gBlocchiUsciti = 0, gUltimaRisposta = 0;
+
 	static int filoAudio(SceSize, void*) {
 		static int16_t blocchi[2][QUADRI_VITA * 2];
 		int quale = 0;
 		while (gAudio.mAttivo) {
 			mescola(blocchi[quale], QUADRI_VITA);
-			sceAudioOutOutput(gAudio.mPorta, blocchi[quale]);	// aspetta che il blocco precedente sia finito
+			for (int i = 0; i < QUADRI_VITA * 2; i++) gPicco = std::max(gPicco, abs(int(blocchi[quale][i])));
+			gUltimaRisposta = sceAudioOutOutput(gAudio.mPorta, blocchi[quale]);	// aspetta che il blocco precedente sia finito
+			gBlocchiUsciti++;
 			quale ^= 1;
 		}
 		return 0;
@@ -281,8 +287,24 @@ namespace prism {
 			sceAudioOutSetVolume(gAudio.mPorta, SceAudioOutChannelFlag(SCE_AUDIO_VOLUME_FLAG_L_CH | SCE_AUDIO_VOLUME_FLAG_R_CH), muto);
 		}
 		gAudio.mAttivo = true;
-		gAudio.mFilo = sceKernelCreateThread("audio", filoAudio, 0x10000100 - 40, 0x20000, 0, 0, NULL);
-		sceKernelStartThread(gAudio.mFilo, 0, NULL);
+		const int PRIMA_DEL_GIOCO = 96;	// la console accetta da 64 (il primo) a 191; fuori da qui il filo non nasce e il gioco e' muto
+		gAudio.mFilo = sceKernelCreateThread("audio", filoAudio, PRIMA_DEL_GIOCO, 0x20000, 0, 0, NULL);
+		const int partito = gAudio.mFilo < 0 ? gAudio.mFilo : sceKernelStartThread(gAudio.mFilo, 0, NULL);
+		if (partito < 0) {
+			logErrorFormat("Filo audio non partito: %X", partito);
+			if (gAudio.mFilo >= 0) sceKernelDeleteThread(gAudio.mFilo);
+			sceAudioOutReleasePort(gAudio.mPorta);
+			gAudio.mAttivo = false;
+		}
+	}
+
+	void scriviStatoAudio(FILE* f) {
+		int volume = -1;
+		const int esito = sceAVConfigGetSystemVol(&volume);
+		fprintf(f, "audio porta %X padrona %X risposta %X blocchi %d picco %d musica %d volume_musica %.2f volume_effetti %.2f volume_console %d (%X)\n",
+			gAudio.mPorta, sceAudioOutGetAdopt(SCE_AUDIO_OUT_PORT_TYPE_BGM), gUltimaRisposta, gBlocchiUsciti, gPicco, int(gAudio.mMusica.mTipo),
+			gAudio.mVolumeMusica, gAudio.mVolumeEffetti, volume, esito);
+		gPicco = 0;
 	}
 
 	static void chiudiUscita() {

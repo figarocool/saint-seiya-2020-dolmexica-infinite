@@ -86,6 +86,8 @@ namespace prism {
 		vglWaitVblankStart(GL_TRUE);
 	}
 
+	void scriviStatoAudio(FILE* f);
+
 	// Con CDZ_STATO=1 scrive ogni secondo in ux0:data/cavalieri/stato.txt: fotogrammi al secondo,
 	// tempo di lavoro medio e massimo per fotogramma, memoria usata.
 	static void annotaStato(uint64_t tInizioAttesa, uint64_t tFineAttesa) {
@@ -109,6 +111,7 @@ namespace prism {
 				totale, fotogrammi * 1e6 / double(tFineAttesa - ultimaRiga), somma / 1e3 / fotogrammi, massimo / 1e3,
 				m.uordblks / 1048576.0, m.arena / 1048576.0, memoriaTexture() / 1048576.0,
 				vglMemFree(VGL_MEM_RAM) / 1048576.0, vglMemFree(VGL_MEM_VRAM) / 1048576.0);
+			scriviStatoAudio(f);
 			fclose(f);
 		}
 		ultimaRiga = tFineAttesa; somma = massimo = 0; fotogrammi = 0;
