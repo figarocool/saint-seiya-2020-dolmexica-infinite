@@ -696,7 +696,10 @@ void aggiornaBersaglioTelecamera() {
 	// zoom, tenuto come larghezza inquadrata (1 = tutto lo schermo a grandezza naturale)
 	float larghezzaBersaglio = c.mLarghezzaBersaglio;
 	if (haX) {
-		larghezzaBersaglio = (maxX - minX + 2 * c.mTension) / larghezza;
+		// lo spazio oltre la fine del livello non conta: negli angoli l'originale ingrandisce di piu' (sonda "bordi" su Escamas)
+		const auto sinistra = std::max(minX - c.mTension, c.mBoundLeft - larghezza / 2);
+		const auto destra = std::min(maxX + c.mTension, c.mBoundRight + larghezza / 2);
+		larghezzaBersaglio = (destra - sinistra) / larghezza;
 		if (haY && c.mHasTensionHigh) {
 			larghezzaBersaglio = std::max(larghezzaBersaglio, (maxY - minY + c.mTensionHigh + c.mTensionLow) / altezza);
 		}
