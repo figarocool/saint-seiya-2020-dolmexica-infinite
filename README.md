@@ -49,6 +49,7 @@ Italiano, inglese e spagnolo. All'avvio vale la lingua del PC o della console (s
 - Windows (da Linux con mingw): `strumenti/librerie-windows.sh librerie-windows`, poi `make -f Makefile.windows -j8`
 - PS Vita: `make -f Makefile.vita -j8` → `cavalieri.vpk` (VitaSDK con vitaGL)
 - `strumenti/prepara-gioco.sh archivio.rar cartella` crea la cartella pronta da giocare, con i dati originali
+- `strumenti/aggiungi-filmati.py dati raccolta sfondi` aggiunge ai propri dati i finali dei protagonisti e dei cavalieri d'oro (testi in `dolmexica/finali.h`), i filmati e le voci italiane che mancavano
 
 ## Installare sulla PS Vita
 1. `cavalieri.vpk` con VitaShell

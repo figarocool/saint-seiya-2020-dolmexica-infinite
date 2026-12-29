@@ -3,7 +3,7 @@
 Aggiunge al gioco i filmati che mancano e le voci italiane. Sostituisce i file, non tiene doppioni.
   assets    cartella dei dati del gioco
   raccolta  cartella "Chars" della raccolta "MUGEN SAINT SEIYA 96 CHARS"
-  sfondi    foto dei livelli vuoti, fatte da fotografa-livelli.py
+  sfondi    foto 960x544 dei livelli vuoti, "<livello>.ppm", e "cascata.ppm" presa dal filmato di Sirio
 Le frasi dei finali stanno in dolmexica/storietradotte.cpp, cosi' seguono la lingua del gioco."""
 import os, re, shutil, struct, sys
 from PIL import ImageDraw, ImageFont
