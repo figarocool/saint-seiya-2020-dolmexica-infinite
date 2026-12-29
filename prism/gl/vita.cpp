@@ -37,6 +37,8 @@ namespace prism {
 	}
 
 	static void annotaMessaggio(void*, const LogEntry& tMessaggio) {
+		static const bool leggero = getenv("CDZ_PASSI") && !strcmp(getenv("CDZ_PASSI"), "2"); // solo i file aperti, per non rallentare la lotta
+		if (leggero) return;
 		std::string testo = tMessaggio.mText;
 		while (!testo.empty() && testo.back() == '\n') testo.pop_back();
 		annotaPasso(testo.c_str());
@@ -141,14 +143,25 @@ namespace prism {
 		if (finiscePerCopione()) sceKernelExitProcess(0);
 	}
 
+	// Durante un caricamento o una lotta guardata senza toccare i tasti la console si credeva inutilizzata:
+	// spegneva lo schermo, mostrava l'orologio e il gioco restava congelato.
+	static int filoSveglia(SceSize, void*) {
+		while (true) {
+			sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DEFAULT);
+			sceKernelDelayThread(2000000);
+		}
+		return 0;
+	}
+
 	void initSystem() {
+		sceKernelStartThread(sceKernelCreateThread("sveglia", filoSveglia, 0x10000100, 0x1000, 0, 0, NULL), 0, NULL);
 		scePowerSetArmClockFrequency(444);
 		scePowerSetBusClockFrequency(222);
 		scePowerSetGpuClockFrequency(222);
 		scePowerSetGpuXbarClockFrequency(166);
 	}
 	void shutdownSystem() {}
-	void updateSystem() { sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DISABLE_AUTO_SUSPEND); }
+	void updateSystem() {}
 	// Aggiunge a errore.txt gli indirizzi di codice trovati sulla pila: con addr2line si risale a chi ha chiamato.
 	extern "C" int _start;
 	extern "C" char __exidx_start;
