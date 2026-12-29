@@ -32,9 +32,9 @@ namespace prism {
 		float mColore = 1;
 	};
 
-	// Valori: posizione 2, texture 2, colore 4, aggiunta 3 + fusione 1, opzioni 4
+	// Valori: posizione 2, texture 2, colore 4, aggiunta 3 + fusione 1, opzioni 2 (quanto colore resta, 1 = copre tutto)
 	struct Vertice {
-		float v[16];
+		float v[14];
 	};
 
 	static const int TAVOLOZZE = 6; // quattro lottatori, livello e barre
@@ -43,10 +43,18 @@ namespace prism {
 		float mZ;
 		GLuint mTexture;
 		int mPalette; // -1 = texture a colori pieni
+		GLuint mTavolozza; // la texture coi colori: quella del gioco o una gia' con gli effetti
 		int mSottrai;
 		int mFormula;
+		float mCopertura; // 1 = nei punti pieni non si vede niente dello sfondo; 0 = si aggiunge soltanto
 		bool mPiena; // copre del tutto quello che ha dietro: la scheda grafica non lo calcola nemmeno
 		Vertice mVertici[4];
+	};
+
+	// Una tavolozza a cui sono gia' stati applicati gli effetti: vale per tutta la figura, non serve rifarli per ogni punto.
+	struct TavolozzaPronta {
+		GLuint mTexture;
+		int mUltimoUso;
 	};
 
 	struct ScrittaPronta {
@@ -68,6 +76,8 @@ namespace prism {
 		std::vector<uint16_t> mIndici;
 		std::vector<GLuint> mDaEliminare;
 		std::map<std::string, ScrittaPronta> mScritte;
+		std::map<std::vector<float>, TavolozzaPronta> mTavolozzePronte; // chiave: tavolozza, sua versione, colore ed effetti
+		int mVersionePalette[TAVOLOZZE] = {};
 		std::vector<Vector3D> mTraslazioni;
 		std::vector<std::pair<float, Position>> mRotazioni;
 		float mSfondo[3] = { 0, 0, 0 };
@@ -84,36 +94,31 @@ namespace prism {
 	enum Formula {
 		CON_PALETTE = 1,	// i dati sono indici in una tavolozza
 		CON_EFFETTI = 2,	// tinta unita, negativo, grigio o colore aggiunto
-		CON_FUSIONE = 4,	// somma, sottrazione o figura senza trasparenza
+		CON_FUSIONE = 4,	// figura che copre tutto, o somma e sottrazione che non si possono fare con la formula semplice
 		FORMULE = 8
 	};
 
+	// Il conto di ogni punto e' uno solo: colore * punto (piu' o meno grigio) + aggiunta. Negativo e tinta unita
+	// si ottengono cambiando colore e aggiunta della figura (vedi aggiungiFigura), senza scelte da fare per ogni punto.
+	// Senza effetti ne' fusione resta la formula semplice: il colore arriva gia' moltiplicato per la trasparenza, e la sua
+	// quarta parte dice quanto si copre lo sfondo. Vale anche per somma e sottrazione se i punti sono tutti pieni o vuoti.
 #ifdef VITA
 	static const char* VERTICI =
-		"void main(float2 Posizione, float2 UV, float4 Colore, float4 Aggiunta, float4 Opzioni,\n"
+		"void main(float2 Posizione, float2 UV, float4 Colore, float4 Aggiunta, float2 Opzioni,\n"
 		"	out float4 pos : POSITION, out float2 uv : TEXCOORD0, out half4 colore : TEXCOORD1\n"
 		"#if CON_EFFETTI || CON_FUSIONE\n"
-		"	, out half4 aggiunta : TEXCOORD2\n"
-		"#endif\n"
-		"#if CON_EFFETTI\n"
-		"	, out half4 opzioni : TEXCOORD3\n"
+		"	, out half4 aggiunta : TEXCOORD2, out half2 opzioni : TEXCOORD3\n"
 		"#endif\n"
 		"	) {\n"
 		"	pos = float4(Posizione, 0.0f, 1.0f); uv = UV; colore = Colore;\n"
 		"#if CON_EFFETTI || CON_FUSIONE\n"
-		"	aggiunta = Aggiunta;\n"
-		"#endif\n"
-		"#if CON_EFFETTI\n"
-		"	opzioni = Opzioni;\n"
+		"	aggiunta = Aggiunta; opzioni = Opzioni;\n"
 		"#endif\n"
 		"}\n";
 	static const char* PIXEL =
 		"half4 main(float2 uv : TEXCOORD0, half4 colore : TEXCOORD1,\n"
 		"#if CON_EFFETTI || CON_FUSIONE\n"
-		"	half4 aggiunta : TEXCOORD2,\n"
-		"#endif\n"
-		"#if CON_EFFETTI\n"
-		"	half4 opzioni : TEXCOORD3,\n"
+		"	half4 aggiunta : TEXCOORD2, half2 opzioni : TEXCOORD3,\n"
 		"#endif\n"
 		"#if CON_PALETTE\n"
 		"	uniform sampler2D Palette,\n"
@@ -127,46 +132,44 @@ namespace prism {
 		"#endif\n"
 		"#if CON_EFFETTI\n"
 		"	half grigio = dot(t.rgb, half3(0.3h, 0.45h, 0.25h));\n"
-		"	t.rgb = lerp(half3(grigio, grigio, grigio), t.rgb, opzioni.w);\n"
-		"	if (opzioni.z > 0.5h) t.rgb = half3(1.0h, 1.0h, 1.0h) - t.rgb;\n"
-		"	half4 c = opzioni.y > 0.5h ? half4(colore.rgb, colore.a * t.a) : colore * half4(aggiunta.rgb + t.rgb, t.a);\n"
+		"	t.rgb = lerp(half3(grigio, grigio, grigio), t.rgb, opzioni.x);\n"
+		"	half4 c = colore * t + half4(aggiunta.rgb, 0.0h);\n"
 		"#else\n"
 		"	half4 c = colore * t;\n"
 		"#endif\n"
-		"	c.rgb = saturate(c.rgb);\n"
 		"#if CON_FUSIONE\n"
-		"	if (aggiunta.a < -1.5h) return half4(c.rgb, 1.0h);\n"
-		"	return half4(c.rgb * c.a, c.a > 0.0h ? aggiunta.a : 0.0h);\n"
+		"	return half4(saturate(c.rgb) * max(c.a, opzioni.y), c.a > 0.0h ? aggiunta.a : 0.0h);\n"
+		"#elif CON_EFFETTI\n"
+		"	return half4(saturate(c.rgb) * c.a, c.a);\n"
 		"#else\n"
-		"	return half4(c.rgb * c.a, c.a);\n"
+		"	return half4(c.rgb * t.a, c.a);\n"
 		"#endif\n"
 		"}\n";
 #else
 	static const char* VERTICI =
-		"attribute vec2 Posizione; attribute vec2 UV; attribute vec4 Colore; attribute vec4 Aggiunta; attribute vec4 Opzioni;\n"
-		"varying vec2 uv; varying vec4 colore; varying vec4 aggiunta; varying vec4 opzioni;\n"
+		"attribute vec2 Posizione; attribute vec2 UV; attribute vec4 Colore; attribute vec4 Aggiunta; attribute vec2 Opzioni;\n"
+		"varying vec2 uv; varying vec4 colore; varying vec4 aggiunta; varying vec2 opzioni;\n"
 		"void main() { gl_Position = vec4(Posizione, 0.0, 1.0); uv = UV; colore = Colore; aggiunta = Aggiunta; opzioni = Opzioni; }\n";
 	static const char* PIXEL =
 		"uniform sampler2D Immagine; uniform sampler2D Palette;\n"
-		"varying vec2 uv; varying vec4 colore; varying vec4 aggiunta; varying vec4 opzioni;\n"
+		"varying vec2 uv; varying vec4 colore; varying vec4 aggiunta; varying vec2 opzioni;\n"
 		"void main() {\n"
 		"	vec4 t = texture2D(Immagine, uv);\n"
 		"#if CON_PALETTE\n"
 		"	t = texture2D(Palette, vec2((t.a * 255.0 + 0.5) / 256.0, 0.5));\n"
 		"#endif\n"
 		"#if CON_EFFETTI\n"
-		"	t.rgb = mix(vec3(t.r * 0.3 + t.g * 0.45 + t.b * 0.25), t.rgb, opzioni.w);\n"
-		"	if (opzioni.z > 0.5) t.rgb = vec3(1.0) - t.rgb;\n"
-		"	vec4 c = opzioni.y > 0.5 ? vec4(colore.rgb, colore.a * t.a) : colore * vec4(aggiunta.rgb + t.rgb, t.a);\n"
+		"	t.rgb = mix(vec3(t.r * 0.3 + t.g * 0.45 + t.b * 0.25), t.rgb, opzioni.x);\n"
+		"	vec4 c = colore * t + vec4(aggiunta.rgb, 0.0);\n"
 		"#else\n"
 		"	vec4 c = colore * t;\n"
 		"#endif\n"
-		"	c.rgb = clamp(c.rgb, 0.0, 1.0);\n"
 		"#if CON_FUSIONE\n"
-		"	if (aggiunta.a < -1.5) gl_FragColor = vec4(c.rgb, 1.0);\n"
-		"	else gl_FragColor = vec4(c.rgb * c.a, c.a > 0.0 ? aggiunta.a : 0.0);\n"
+		"	gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0) * max(c.a, opzioni.y), c.a > 0.0 ? aggiunta.a : 0.0);\n"
+		"#elif CON_EFFETTI\n"
+		"	gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0) * c.a, c.a);\n"
 		"#else\n"
-		"	gl_FragColor = vec4(c.rgb * c.a, c.a);\n"
+		"	gl_FragColor = vec4(c.rgb * t.a, c.a);\n"
 		"#endif\n"
 		"}\n";
 #endif
@@ -233,6 +236,26 @@ namespace prism {
 	// Le texture si eliminano a inizio fotogramma: quelle ancora in elenco devono poter essere disegnate.
 	void eliminaTextureGL(unsigned int tID) { gDisegno.mDaEliminare.push_back(tID); }
 
+	static GLuint tavolozzaConEffetti(int tPalette, const float* tPer, const float* tPiu, float tColore) {
+		const std::vector<float> chiave = { float(tPalette), float(gDisegno.mVersionePalette[tPalette]), tPer[0], tPer[1], tPer[2], tPiu[0], tPiu[1], tPiu[2], tColore };
+		auto it = gDisegno.mTavolozzePronte.find(chiave);
+		if (it == gDisegno.mTavolozzePronte.end()) {
+			uint8_t colori[256][4] = {}; // il colore 0 resta trasparente
+			const auto* t = (const uint8_t(*)[4])gDisegno.mColoriPalette[tPalette];
+			for (int i = 1; i < 256; i++) {
+				const float grigio = t[i][0] * 0.3f + t[i][1] * 0.45f + t[i][2] * 0.25f;
+				for (int k = 0; k < 3; k++) {
+					const float v = (grigio + (t[i][k] - grigio) * tColore) * tPer[k] + 255 * tPiu[k];
+					colori[i][k] = uint8_t(std::min(255.0f, std::max(0.0f, v)) + 0.5f);
+				}
+				colori[i][3] = 255;
+			}
+			it = gDisegno.mTavolozzePronte.emplace(chiave, TavolozzaPronta{ creaTextureGL(colori, 256, 1, 0), 0 }).first;
+		}
+		it->second.mUltimoUso = gDisegno.mFotogramma;
+		return it->second.mTexture;
+	}
+
 	// Di un'immagine grande si disegnano solo i riquadri dove c'e' qualcosa e che cadono sullo schermo.
 	// I livelli hanno anche dieci strati grandi come lo schermo e quasi tutti vuoti: interi, sulla Vita rallentano tutto.
 	static bool aggiungiRiquadri(const Figura& tFigura, const TextureData& tImmagine) {
@@ -244,10 +267,11 @@ namespace prism {
 		const float u1 = a[2], v1 = a[3], u2 = c[2], v2 = c[3];
 		if (u1 == u2 || v1 == v2) return false;
 		const float w = float(tImmagine.mTextureSize.x), h = float(tImmagine.mTextureSize.y);
-		const bool opaca = a[7] == 1 && tFigura.mFormula == (tFigura.mFormula & ~CON_FUSIONE);
+		const bool opaca = tFigura.mCopertura == 1 && !(tFigura.mFormula & CON_FUSIONE) && !tFigura.mSottrai;
+		const bool neriInutili = tFigura.mCopertura == 0 && tFigura.mFormula == 0; // sommare il nero non cambia niente
 		const float uMin = std::min(u1, u2), uMax = std::max(u1, u2), vMin = std::min(v1, v2), vMax = std::max(v1, v2);
 		for (const bool pieni : { true, false }) for (const auto& r : riquadri) {
-			if (r.mPieno != pieni) continue;
+			if (r.mPieno != pieni || (r.mNero && neriInutili)) continue;
 			const float ru1 = std::max(uMin, r.x1 / w), ru2 = std::min(uMax, r.x2 / w), rv1 = std::max(vMin, r.y1 / h), rv2 = std::min(vMax, r.y2 / h);
 			if (ru1 >= ru2 || rv1 >= rv2) continue;
 			// gli estremi restano quelli dell'immagine intera, senza passare dal conto
@@ -272,14 +296,40 @@ namespace prism {
 		f.mPalette = tPalette;
 		f.mSottrai = s.mFusione == BLEND_TYPE_SUBTRACTION;
 		float fusione = -1;
-		if (s.mFusione == BLEND_TYPE_ONE) fusione = -2;
+		const bool copre = s.mFusione == BLEND_TYPE_ONE;
+		if (copre) fusione = 1;
 		else if (s.mFusione != BLEND_TYPE_NORMAL) fusione = std::min(std::max(1.0f - s.mAlfaFondo, 0.0f), 1.0f);
 
 		const bool effetti = s.mTintaUnita || s.mInvertito || s.mColore != 1 || s.rAggiunta || s.gAggiunta || s.bAggiunta;
-		f.mFormula = (tPalette >= 0 ? CON_PALETTE : 0) | (effetti ? CON_EFFETTI : 0) | (fusione != -1 ? CON_FUSIONE : 0);
+		f.mPiena = copre;
 
 		Vector3D tinta(1, 1, 1);
 		for (const auto& piano : gDisegno.mPianiScuri) if (tZ >= piano.x && tZ < piano.y) tinta = gDisegno.mTintaScura;
+
+		// colore ed effetti diventano "moltiplica per" e "aggiungi"
+		float per[3] = { float(s.r * tinta.x), float(s.g * tinta.y), float(s.b * tinta.z) }, piu[3] = { s.rAggiunta, s.gAggiunta, s.bAggiunta };
+		for (int i = 0; i < 3; i++) {
+			if (s.mTintaUnita) { piu[i] = per[i]; per[i] = 0; continue; }
+			piu[i] = per[i] * (piu[i] + (s.mInvertito ? 1 : 0));
+			if (s.mInvertito) per[i] = -per[i];
+		}
+
+		f.mTavolozza = tPalette >= 0 ? gDisegno.mPalette[tPalette] : 0;
+		const bool netta = tPalette >= 0 ? gDisegno.mTavolozzaPiena[tPalette] : tImmagine && immagineNetta(((GLTextureData*)tImmagine->mTexture->mData)->mTexture);
+		bool semplice = !copre && !effetti && std::max({ per[0], per[1], per[2] }) <= 1;
+		if (!copre && !semplice && tPalette >= 0 && netta) {
+			f.mTavolozza = tavolozzaConEffetti(tPalette, per, piu, s.mColore);
+			for (int i = 0; i < 3; i++) per[i] = 1, piu[i] = 0;
+			semplice = true;
+		}
+		if (fusione != -1 && !netta) semplice = false;
+		float copertura = float(s.a);
+		if (semplice) {
+			for (int i = 0; i < 3; i++) per[i] *= float(s.a);
+			if (fusione != -1) copertura = s.a > 0 ? fusione : 0;
+		}
+		f.mFormula = (tPalette >= 0 ? CON_PALETTE : 0) | (semplice ? 0 : (effetti ? CON_EFFETTI : 0) | (fusione != -1 || !effetti ? CON_FUSIONE : 0));
+		f.mCopertura = copertura;
 
 		const float us[4] = { u1, u2, u2, u1 }, vs[4] = { v1, v1, v2, v2 };
 		float minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
@@ -287,12 +337,10 @@ namespace prism {
 			const auto p = rotateScaleTranslatePositionByMatrix4D(s.mMatrice, tAngoli[i].xyz(0));
 			const float x = p.x * 2 / LARGHEZZA_SCHERMO - 1, y = 1 - p.y * 2 / ALTEZZA_SCHERMO;
 			minX = std::min(minX, x); maxX = std::max(maxX, x); minY = std::min(minY, y); maxY = std::max(maxY, y);
-			const float v[16] = { x, y, us[i], vs[i], float(s.r * tinta.x), float(s.g * tinta.y), float(s.b * tinta.z), float(s.a), s.rAggiunta, s.gAggiunta, s.bAggiunta, fusione,
-				tPalette >= 0 ? 1.0f : 0.0f, s.mTintaUnita ? 1.0f : 0.0f, s.mInvertito ? 1.0f : 0.0f, s.mColore };
+			const float v[14] = { x, y, us[i], vs[i], per[0], per[1], per[2], copertura, piu[0], piu[1], piu[2], fusione, s.mColore, copre ? 1.0f : 0.0f };
 			memcpy(f.mVertici[i].v, v, sizeof v);
 		}
 		if (maxX < -1 || minX > 1 || maxY < -1 || minY > 1) return;
-		f.mPiena = fusione == -2;
 		if (f.mPiena || !tImmagine || !aggiungiRiquadri(f, *tImmagine)) gDisegno.mFigure.push_back(f);
 	}
 
@@ -317,7 +365,14 @@ namespace prism {
 		gDisegno.mDaEliminare.clear();
 		gDisegno.mFigure.clear();
 		gDisegno.mFotogramma++;
-		// Le scritte non usate da un po' liberano la memoria.
+		// Tavolozze e scritte non usate da un po' liberano la memoria.
+		for (auto it = gDisegno.mTavolozzePronte.begin(); it != gDisegno.mTavolozzePronte.end();) {
+			if (gDisegno.mFotogramma - it->second.mUltimoUso > 60) {
+				eliminaTextureGL(it->second.mTexture);
+				it = gDisegno.mTavolozzePronte.erase(it);
+			}
+			else ++it;
+		}
 		for (auto it = gDisegno.mScritte.begin(); it != gDisegno.mScritte.end();) {
 			if (gDisegno.mFotogramma - it->second.mUltimoUso > 120) {
 				eliminaTextureGL(it->second.mTexture);
@@ -331,14 +386,14 @@ namespace prism {
 		const auto& f = gDisegno.mFigure[tInizio];
 		glUseProgram(gDisegno.mProgrammi[f.mFormula]);
 		glActiveTexture(GL_TEXTURE1);
-		glBindTexture(GL_TEXTURE_2D, gDisegno.mPalette[f.mPalette >= 0 ? f.mPalette : 0]);
+		glBindTexture(GL_TEXTURE_2D, f.mPalette >= 0 ? f.mTavolozza : gDisegno.mPalette[0]);
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, f.mTexture);
 		if (f.mPiena) glDisable(GL_BLEND);
 		else glEnable(GL_BLEND);
 		glBlendEquation(f.mSottrai ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD);
 		const Vertice* base = &gDisegno.mVertici[tInizio * 4];
-		const int misure[] = { 2, 2, 4, 4, 4 };
+		const int misure[] = { 2, 2, 4, 4, 2 };
 		int posto = 0;
 		for (int i = 0; i < 5; i++) {
 			glEnableVertexAttribArray(i);
@@ -375,7 +430,7 @@ namespace prism {
 		size_t inizio = 0;
 		for (size_t i = 1; i <= figure.size(); i++) {
 			if (i < figure.size() && i - inizio < size_t(MASSIMO_FIGURE_GRUPPO) && figure[i].mTexture == figure[inizio].mTexture
-				&& figure[i].mPalette == figure[inizio].mPalette && figure[i].mSottrai == figure[inizio].mSottrai && figure[i].mFormula == figure[inizio].mFormula
+				&& figure[i].mTavolozza == figure[inizio].mTavolozza && figure[i].mSottrai == figure[inizio].mSottrai && figure[i].mFormula == figure[inizio].mFormula
 				&& figure[i].mPiena == figure[inizio].mPiena) continue;
 			disegnaGruppo(inizio, i);
 			inizio = i;
@@ -513,6 +568,7 @@ namespace prism {
 	static void tavolozzaCambiata(int tPaletteID) {
 		const auto& colori = gDisegno.mColoriPalette[tPaletteID];
 		gDisegno.mPaletteCambiata[tPaletteID] = true;
+		gDisegno.mVersionePalette[tPaletteID]++;
 		gDisegno.mTavolozzaPiena[tPaletteID] = !(colori[0] >> 24) && std::all_of(colori + 1, colori + 256, [](uint32_t c) { return c >> 24 == 255; });
 	}
 

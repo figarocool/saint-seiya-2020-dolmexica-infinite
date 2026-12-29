@@ -27,8 +27,10 @@ namespace prism {
 	struct Riquadro {
 		uint16_t x1, y1, x2, y2;
 		bool mPieno;
+		bool mNero; // pieno e tutto nero
 	};
 	const std::vector<Riquadro>& riquadriImmagine(unsigned int tNumero); // da chiamare dopo usaImmagine
+	bool immagineNetta(unsigned int tNumero); // i suoi punti sono tutti o pieni o vuoti, mai a meta'
 	void liberaImmaginiVecchie(); // a inizio fotogramma
 	size_t memoriaTexture(); // byte occupati ora dalle texture create
 	void eliminaTextureGL(unsigned int tID);
