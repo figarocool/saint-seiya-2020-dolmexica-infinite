@@ -7,6 +7,7 @@
 #include <prism/mugenspritefilereader.h>
 
 #include "lingua.h"
+#include "finali.h"
 
 using namespace std;
 using namespace prism;
@@ -28,6 +29,8 @@ static const Stile BIANCO = { 0xFFFFFFFF, 0xFF101010, 13, 0, false };
 static const Stile TITOLO = { 0xFF0080C0, 0xFF000050, 20, 0, true };
 static const Stile AZZURRO = { 0xFF047ABC, 0xFF081018, 16, 0, true };
 static const Stile MARE = { 0xFF0080C0, 0xFF000008, 14, 0, true };
+static const Stile FINE = { 0xFF000000, 0xFFFFFFFF, 26, 0, true };
+static const Stile FINE_AUTORE = { 0xFF000000, 0xFF9098A8, 12, 0, false };
 static const Stile SOTTOTITOLO = { 0xFF0C1222, 0xFFFFFFFF, 13, 0, false };
 static const Stile SCHEDA = { TRASPARENTE, 0xFFFFFF00, 12, -1, true };
 static const Stile CARTELLO = { SFUMATO, 0xFF182070, 12, -1, false };
@@ -57,6 +60,20 @@ static const Frase FRASI[] = {
 	{ "shiryu/shiryuintro.sff", 19, 8, 8, 7, 7, 250, 42, CREMA, { "Grazie, Vecchio Maestro, per la fiducia\ne per avermi reso degno di questa armatura", "Thank you, Old Master, for your trust and for\nmaking me worthy of this Cloth", nullptr } },
 	{ "shiryu/shiryuintro.sff", 19, 9, 9, 7, 7, 250, 42, CREMA, { "Con essa proteggerò ATENA", "With it I will protect ATHENA", nullptr } },
 	{ "shiryu/shiryuintro.sff", 19, 10, 10, 7, 7, 250, 42, CREMA, { "SONO SIRIO, CAVALIERE DEL DRAGONE,\nPROTETTORE DI ATENA!!!", "I AM SHIRYU, THE DRAGON SAINT,\nPROTECTOR OF ATHENA!!!", nullptr } },
+	{ "hyoga del cisne ii/hyogaintro.sff", 11, 0, 0, 7, 7, 250, 42, CREMA, { "Mamma, dammi la forza di\nsconfiggere tutti i miei nemici", "Mother, give me the strength\nto defeat all my enemies", "Mamá, dame la fuerza para\nvencer a todos mis enemigos" } },
+	{ "hyoga del cisne ii/hyogaintro.sff", 11, 1, 1, 7, 7, 250, 42, CREMA, { "Devo riportare in Giappone\nl'armatura del Cigno", "I must bring the Cygnus Cloth\nback to Japan", "Debo llevar a Japón\nla armadura del Cisne" } },
+	{ "hyoga del cisne ii/hyogaintro.sff", 11, 2, 2, 7, 7, 250, 42, CREMA, { "Cigno Nero", "Black Swan", "Cisne Negro" } },
+	{ "hyoga del cisne ii/hyogaintro.sff", 11, 3, 3, 7, 7, 250, 42, CREMA, { "Il mio maestro,\nil Maestro dei Ghiacci", "My master,\nthe Crystal Saint", "Mi maestro,\nel Caballero de Cristal" } },
+	{ "hyoga del cisne ii/hyogaintro.sff", 11, 4, 4, 7, 7, 250, 42, CREMA, { "Scorpio,\ncavaliere d'oro dello Scorpione", "Milo,\nthe Scorpio Gold Saint", "Milo,\ncaballero de oro de Escorpio" } },
+	{ "hyoga del cisne ii/hyogaintro.sff", 11, 5, 5, 7, 7, 250, 42, CREMA, { "Acquarius,\ncavaliere d'oro dell'Acquario", "Camus,\nthe Aquarius Gold Saint", "Camus,\ncaballero de oro de Acuario" } },
+	{ "hyoga del cisne ii/hyogaintro.sff", 11, 6, 6, 7, 7, 250, 42, CREMA, { "Siete stati avversari valorosi", "You have been worthy opponents", "Habéis sido rivales valerosos" } },
+	{ "hyoga del cisne ii/hyogaintro.sff", 11, 7, 7, 7, 7, 250, 42, CREMA, { "Grazie a tutti voi ho potuto\nraggiungere il settimo senso", "Thanks to all of you I was able\nto reach the Seventh Sense", "Gracias a todos vosotros pude\nalcanzar el Séptimo Sentido" } },
+	{ "seiya/seiyaintro.sff", 30, 0, 0, 7, 7, 250, 42, CREMA, { "Castalia: il Grande Sacerdote\nti ha scelto per indossare...", "Marin: the Grand Pope\nhas chosen you to wear...", "Marin: el Gran Patriarca\nte ha elegido para llevar..." } },
+	{ "seiya/seiyaintro.sff", 30, 1, 1, 7, 7, 250, 42, CREMA, { "...l'armatura di Pegasus.\nMostrati degno di indossarla.", "...the Pegasus Cloth.\nProve yourself worthy of it.", "...la armadura de Pegaso.\nMuéstrate digno de ella." } },
+	{ "seiya/seiyaintro.sff", 30, 2, 2, 7, 7, 250, 42, CREMA, { "FULMINE DI PEGASUS!", "PEGASUS METEOR FIST!", "¡METEOROS DE PEGASO!" } },
+	{ "seiya/seiyaintro.sff", 30, 3, 3, 7, 7, 250, 42, CREMA, { "Atena, prometto di proteggerti\nanche a costo della vita", "Athena, I promise to protect you\neven at the cost of my life", "Atenea, prometo protegerte\naunque me cueste la vida" } },
+	{ "seiya/seiyaintro.sff", 30, 4, 4, 7, 7, 250, 42, CREMA, { "Grazie, Micene: la tua armatura mi ha\naiutato a battere i nemici di Atena", "Thank you, Aiolos: your Cloth helped\nme defeat the enemies of Athena", "Gracias, Aioros: tu armadura me ayudó\na vencer a los enemigos de Atenea" } },
+	{ "seiya/seiyaintro.sff", 30, 5, 5, 7, 7, 250, 42, CREMA, { "Con l'armatura d'oro del Sagittario\nnon temiamo più nessun nemico", "With the Sagittarius Gold Cloth\nwe no longer fear any enemy", "Con la armadura de oro de Sagitario\nya no tememos a ningún enemigo" } },
 	{ "cid de mizar zeta/cydintro.sff", 5, 11, 11, 41, 8, 251, 41, CARTA, { "Andromeda, finiamo la battaglia\niniziata in Oriente. Ricordi?", "Andromeda, let's finish the fight\nwe had in the East. Remember?", nullptr } },
 	{ "cid de mizar zeta/cydintro.sff", 5, 12, 12, 6, 8, 211, 41, CARTA, { "Sì, ricordo benissimo. Quel giorno\nhai tentato di uccidere Atena! Ma...", "Oh yes, I remember well. That day\nyou tried to kill Athena! But...", nullptr } },
 	{ "cid de mizar zeta/cydintro.sff", 5, 13, 13, 6, 8, 211, 41, CARTA, { "...ti ho fermato con il potere\ndella catena di Andromeda.", "...I stopped you with the power\nof the Andromeda Chain.", nullptr } },
@@ -206,6 +223,7 @@ static const Frase FRASI[] = {
 	{ "misty/intro.sff", 3, 0, 0, 114, 102, 142, 113, MOSSA, { "(ARIA)", nullptr, "(AIRE)" } },
 };
 
+static vector<Frase> gFrasiFinale;	// quelle dei finali aggiunti da noi
 static vector<const Frase*> gFrasi;	// quelle del filmato che si sta caricando
 static void* gCarattere;
 
@@ -295,6 +313,20 @@ static bool ritocca(int tGruppo, int tImmagine, int w, int h, uint32_t* tPunti) 
 	return toccata;
 }
 
+// I finali aggiunti da noi hanno riquadri vuoti: le frasi dipendono solo dal cavaliere, scritto nel nome del file.
+static void preparaFinale(const string& tFile) {
+	static const char* fine[3] = { "Fine", "The End", "Fin" };
+	static const char* autore[3] = { "Personaggio realizzato da", "Character created by", "Personaje creado por" };
+	gFrasiFinale.clear();
+	for (const auto& f : FINALI) {
+		if (tFile != string("finale_") + f.mCavaliere + ".sff") continue;
+		for (int k = 0; k < 3; k++) gFrasiFinale.push_back({ "", 1, k, k, 7, 7, 250, 42, CREMA, { f.mFrasi[k][0], f.mFrasi[k][1], f.mFrasi[k][2] } });
+		gFrasiFinale.push_back({ "", 2, 0, 0, 100, 60, 326, 100, FINE, { fine[0], fine[1], fine[2] } });
+		gFrasiFinale.push_back({ "", 2, 0, 0, 100, 122, 326, 138, FINE_AUTORE, { autore[0], autore[1], autore[2] } });
+	}
+	for (const auto& f : gFrasiFinale) gFrasi.push_back(&f);
+}
+
 void iniziaStorieTradotte(const string& tFileDef, const string& tFileImmagini) {
 	gFrasi.clear();
 	if (getLingua() == LINGUA_ORIGINALE) return;
@@ -304,6 +336,7 @@ void iniziaStorieTradotte(const string& tFileDef, const string& tFileImmagini) {
 		const string coda = string("/") + f.mFile;
 		if (f.mTesti[getLingua()] && intero.size() >= coda.size() && !intero.compare(intero.size() - coda.size(), coda.size(), coda)) gFrasi.push_back(&f);
 	}
+	preparaFinale(intero.substr(intero.rfind('/') + 1));
 	if (gFrasi.empty()) return;
 	gCarattere = caricaFont("riserva.ttf", 13);
 	if (gCarattere) setMugenSpriteRetoucher(ritocca);
