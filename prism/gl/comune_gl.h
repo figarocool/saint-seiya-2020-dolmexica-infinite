@@ -29,4 +29,6 @@ namespace prism {
 	bool premutoDaCopione(int tTasto, int tGiocatore = 0); // tasti nell'ordine A B X Y L R sinistra destra su giu start
 	// Da chiamare a fine fotogramma, prima di mostrare l'immagine.
 	void presentaSchermo();
+	// Con CDZ_PASSI=1 sulla Vita scrive in passi.txt a che punto e' il gioco e dopo quanti millisecondi.
+	void annotaPasso(const char* tPasso);
 }

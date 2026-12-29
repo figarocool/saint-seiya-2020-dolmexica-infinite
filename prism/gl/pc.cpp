@@ -127,6 +127,8 @@ namespace prism {
 		prima = ora;
 	}
 
+	void annotaPasso(const char*) {}
+
 	void presentaSchermo() {
 		const uint64_t inizioAttesa = SDL_GetPerformanceCounter();
 		if (finiscePerCopione()) { fflush(NULL); _Exit(0); }

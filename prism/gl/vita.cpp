@@ -3,8 +3,10 @@
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/power.h>
 #include <psp2/display.h>
+#include <string>
 #include <vector>
 #include <psp2/io/stat.h>
+#include <psp2/io/fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -21,7 +23,60 @@ namespace prism {
 		int mX = 320, mY = 240;
 	} gVita;
 
+	static char gUltimoPasso[256] = "";
+	void annotaPasso(const char* tPasso) {
+		static const bool attivo = getenv("CDZ_PASSI") != nullptr;
+		static bool primo = true;
+		snprintf(gUltimoPasso, sizeof gUltimoPasso, "%u %s", unsigned(sceKernelGetProcessTimeWide() / 1000), tPasso);
+		if (!attivo) return;
+		if (FILE* f = fopen("ux0:data/cavalieri/passi.txt", primo ? "w" : "a")) {
+			fprintf(f, "%s\n", gUltimoPasso);
+			fclose(f);
+		}
+		primo = false;
+	}
+
+	static void annotaMessaggio(void*, const LogEntry& tMessaggio) {
+		std::string testo = tMessaggio.mText;
+		while (!testo.empty() && testo.back() == '\n') testo.pop_back();
+		annotaPasso(testo.c_str());
+	}
+
+	// CDZ_GUARDIANO=secondi: se per tanto tempo non esce un'immagine ferma il gioco apposta, cosi' la console salva
+	// un rapporto (psp2core) che dice dove era ogni filo del programma.
+	static volatile int gImmaginiMostrate = 0;
+	static SceUID gFiloPrincipale = 0;
+	extern "C" int _start;
+	extern "C" char __exidx_start;
+	static void scriviDoveSono() { // senza la libreria C, che potrebbe essere proprio lei a essere ferma
+		static char testo[8192];
+		SceKernelThreadInfo filo = {};
+		filo.size = sizeof filo;
+		const int esito = sceKernelGetThreadInfo(gFiloPrincipale, &filo);
+		int n = snprintf(testo, 1024, "ultimo passo: %s\nesito %X stato %X attesa %X di %X\npila:\n", gUltimoPasso, esito, filo.status, filo.waitType, filo.waitId);
+		const uintptr_t inizio = uintptr_t(&_start) & ~uintptr_t(0xFFFF), fine = uintptr_t(&__exidx_start);
+		const auto* cima = (const uint32_t*)(uintptr_t(filo.stack) + filo.stackSize);
+		for (auto* p = cima - 6000; p < cima && n < 8000; p++) if (*p > inizio && *p < fine && (*p & 1)) n += snprintf(testo + n, 40, "%X %X\n", unsigned(uintptr_t(cima) - uintptr_t(p)), unsigned(*p));
+		const SceUID f = sceIoOpen("ux0:data/cavalieri/guardiano.txt", SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
+		if (f >= 0) { sceIoWrite(f, testo, n); sceIoClose(f); }
+	}
+	static int filoGuardiano(SceSize, void*) {
+		const int secondi = atoi(getenv("CDZ_GUARDIANO"));
+		for (int viste = -1, fermo = 0;; ) {
+			sceKernelDelayThread(1000000);
+			fermo = viste == gImmaginiMostrate ? fermo + 1 : 0;
+			viste = gImmaginiMostrate;
+			if (fermo < secondi) continue;
+			scriviDoveSono();
+			*(volatile int*)0 = 0;
+		}
+		return 0;
+	}
+
 	void apriSchermo() {
+		gFiloPrincipale = sceKernelGetThreadId();
+		if (getenv("CDZ_GUARDIANO")) sceKernelStartThread(sceKernelCreateThread("guardiano", filoGuardiano, 0x40, 0x4000, 0, 0, NULL), 0, NULL);
+		setLogCallback(annotaMessaggio, nullptr); // i messaggi del motore finiscono nello stesso diario
 		// il gioco usa la memoria normale per suoni e immagini compresse: a vitaGL ne resta la parte indicata
 		vglUseTripleBuffering(GL_TRUE);
 		vglSetSemanticBindingMode(VGL_MODE_POSTPONED);
@@ -81,6 +136,7 @@ namespace prism {
 	void presentaSchermo() {
 		const auto prima = sceKernelGetProcessTimeWide();
 		vglSwapBuffers(GL_FALSE);
+		gImmaginiMostrate = gImmaginiMostrate + 1;
 		annotaStato(prima, sceKernelGetProcessTimeWide());
 		if (finiscePerCopione()) sceKernelExitProcess(0);
 	}

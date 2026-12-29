@@ -44,6 +44,7 @@ namespace prism {
 		GLuint mTexture;
 		int mPalette; // -1 = texture a colori pieni
 		int mSottrai;
+		int mFormula;
 		Vertice mVertici[4];
 	};
 
@@ -56,7 +57,7 @@ namespace prism {
 	static struct {
 		StatoDisegno mStato;
 		int mDisattivato = 0;
-		GLuint mProgramma = 0;
+		GLuint mProgrammi[8] = {}; // uno per Formula
 		GLuint mPalette[TAVOLOZZE] = {};
 		uint32_t mColoriPalette[TAVOLOZZE][256];
 		bool mPaletteCambiata[TAVOLOZZE] = {};
@@ -77,53 +78,111 @@ namespace prism {
 
 	// Il grigio di PalFX color=0 pesa rosso 0,30, verde 0,45, blu 0,25: misurato su MUGEN 1.1 (sonda "lampo").
 
+	// Ogni figura usa solo la formula che le serve: sulla Vita quella completa, ripetuta per ogni punto, dimezza la velocita'.
+	enum Formula {
+		CON_PALETTE = 1,	// i dati sono indici in una tavolozza
+		CON_EFFETTI = 2,	// tinta unita, negativo, grigio o colore aggiunto
+		CON_FUSIONE = 4,	// somma, sottrazione o figura senza trasparenza
+		FORMULE = 8
+	};
+
 #ifdef VITA
 	static const char* VERTICI =
 		"void main(float2 Posizione, float2 UV, float4 Colore, float4 Aggiunta, float4 Opzioni,\n"
-		"	out float4 pos : POSITION, out float2 uv : TEXCOORD0, out float4 colore : TEXCOORD1,\n"
-		"	out float4 aggiunta : TEXCOORD2, out float4 opzioni : TEXCOORD3) {\n"
-		"	pos = float4(Posizione, 0.0f, 1.0f); uv = UV; colore = Colore; aggiunta = Aggiunta; opzioni = Opzioni;\n"
+		"	out float4 pos : POSITION, out float2 uv : TEXCOORD0, out half4 colore : TEXCOORD1\n"
+		"#if CON_EFFETTI || CON_FUSIONE\n"
+		"	, out half4 aggiunta : TEXCOORD2\n"
+		"#endif\n"
+		"#if CON_EFFETTI\n"
+		"	, out half4 opzioni : TEXCOORD3\n"
+		"#endif\n"
+		"	) {\n"
+		"	pos = float4(Posizione, 0.0f, 1.0f); uv = UV; colore = Colore;\n"
+		"#if CON_EFFETTI || CON_FUSIONE\n"
+		"	aggiunta = Aggiunta;\n"
+		"#endif\n"
+		"#if CON_EFFETTI\n"
+		"	opzioni = Opzioni;\n"
+		"#endif\n"
 		"}\n";
 	static const char* PIXEL =
-		"float4 main(float2 uv : TEXCOORD0, float4 colore : TEXCOORD1, float4 aggiunta : TEXCOORD2, float4 opzioni : TEXCOORD3,\n"
-		"	uniform sampler2D Immagine, uniform sampler2D Palette) : COLOR {\n"
-		"	float4 t = tex2D(Immagine, uv);\n"
-		"	if (opzioni.x > 0.5f) t = tex2D(Palette, float2((t.a * 255.0f + 0.5f) / 256.0f, 0.5f));\n"
-		"	float grigio = t.r * 0.3f + t.g * 0.45f + t.b * 0.25f;\n"
-		"	t.rgb = lerp(float3(grigio, grigio, grigio), t.rgb, opzioni.w);\n"
-		"	if (opzioni.z > 0.5f) t.rgb = float3(1.0f, 1.0f, 1.0f) - t.rgb;\n"
-		"	float4 c = opzioni.y > 0.5f ? float4(colore.rgb, colore.a * t.a) : colore * float4(aggiunta.rgb + t.rgb, t.a);\n"
-		"	c.rgb = clamp(c.rgb, 0.0f, 1.0f);\n"
-		"	if (aggiunta.a < -1.5f) return float4(c.rgb, 1.0f);\n"
-		"	if (aggiunta.a < -0.5f) return float4(c.rgb * c.a, c.a);\n"
-		"	return float4(c.rgb * c.a, c.a > 0.0f ? aggiunta.a : 0.0f);\n"
+		"half4 main(float2 uv : TEXCOORD0, half4 colore : TEXCOORD1,\n"
+		"#if CON_EFFETTI || CON_FUSIONE\n"
+		"	half4 aggiunta : TEXCOORD2,\n"
+		"#endif\n"
+		"#if CON_EFFETTI\n"
+		"	half4 opzioni : TEXCOORD3,\n"
+		"#endif\n"
+		"#if CON_PALETTE\n"
+		"	uniform sampler2D Palette,\n"
+		"#endif\n"
+		"	uniform sampler2D Immagine) : COLOR {\n"
+		"#if CON_PALETTE\n"
+		"	float indice = tex2D(Immagine, uv).a;\n"
+		"	half4 t = tex2D(Palette, float2(indice * (255.0f / 256.0f) + (0.5f / 256.0f), 0.5f));\n"
+		"#else\n"
+		"	half4 t = tex2D(Immagine, uv);\n"
+		"#endif\n"
+		"#if CON_EFFETTI\n"
+		"	half grigio = dot(t.rgb, half3(0.3h, 0.45h, 0.25h));\n"
+		"	t.rgb = lerp(half3(grigio, grigio, grigio), t.rgb, opzioni.w);\n"
+		"	if (opzioni.z > 0.5h) t.rgb = half3(1.0h, 1.0h, 1.0h) - t.rgb;\n"
+		"	half4 c = opzioni.y > 0.5h ? half4(colore.rgb, colore.a * t.a) : colore * half4(aggiunta.rgb + t.rgb, t.a);\n"
+		"#else\n"
+		"	half4 c = colore * t;\n"
+		"#endif\n"
+		"	c.rgb = saturate(c.rgb);\n"
+		"#if CON_FUSIONE\n"
+		"	if (aggiunta.a < -1.5h) return half4(c.rgb, 1.0h);\n"
+		"	return half4(c.rgb * c.a, c.a > 0.0h ? aggiunta.a : 0.0h);\n"
+		"#else\n"
+		"	return half4(c.rgb * c.a, c.a);\n"
+		"#endif\n"
 		"}\n";
 #else
 	static const char* VERTICI =
-		"#version 120\n"
 		"attribute vec2 Posizione; attribute vec2 UV; attribute vec4 Colore; attribute vec4 Aggiunta; attribute vec4 Opzioni;\n"
 		"varying vec2 uv; varying vec4 colore; varying vec4 aggiunta; varying vec4 opzioni;\n"
 		"void main() { gl_Position = vec4(Posizione, 0.0, 1.0); uv = UV; colore = Colore; aggiunta = Aggiunta; opzioni = Opzioni; }\n";
 	static const char* PIXEL =
-		"#version 120\n"
 		"uniform sampler2D Immagine; uniform sampler2D Palette;\n"
 		"varying vec2 uv; varying vec4 colore; varying vec4 aggiunta; varying vec4 opzioni;\n"
 		"void main() {\n"
 		"	vec4 t = texture2D(Immagine, uv);\n"
-		"	if (opzioni.x > 0.5) t = texture2D(Palette, vec2((t.a * 255.0 + 0.5) / 256.0, 0.5));\n"
+		"#if CON_PALETTE\n"
+		"	t = texture2D(Palette, vec2((t.a * 255.0 + 0.5) / 256.0, 0.5));\n"
+		"#endif\n"
+		"#if CON_EFFETTI\n"
 		"	t.rgb = mix(vec3(t.r * 0.3 + t.g * 0.45 + t.b * 0.25), t.rgb, opzioni.w);\n"
 		"	if (opzioni.z > 0.5) t.rgb = vec3(1.0) - t.rgb;\n"
 		"	vec4 c = opzioni.y > 0.5 ? vec4(colore.rgb, colore.a * t.a) : colore * vec4(aggiunta.rgb + t.rgb, t.a);\n"
+		"#else\n"
+		"	vec4 c = colore * t;\n"
+		"#endif\n"
 		"	c.rgb = clamp(c.rgb, 0.0, 1.0);\n"
+		"#if CON_FUSIONE\n"
 		"	if (aggiunta.a < -1.5) gl_FragColor = vec4(c.rgb, 1.0);\n"
-		"	else if (aggiunta.a < -0.5) gl_FragColor = vec4(c.rgb * c.a, c.a);\n"
 		"	else gl_FragColor = vec4(c.rgb * c.a, c.a > 0.0 ? aggiunta.a : 0.0);\n"
+		"#else\n"
+		"	gl_FragColor = vec4(c.rgb * c.a, c.a);\n"
+		"#endif\n"
 		"}\n";
 #endif
 
 	void apriSchermo(); // definita nella parte specifica di ogni macchina
 
-	static GLuint compila(GLenum tTipo, const char* tTesto) {
+	static GLuint compila(GLenum tTipo, const char* tTesto, int tFormula) {
+		const char* pezzi[] = {
+#ifndef VITA
+			"#version 120\n",
+#endif
+			tFormula & CON_PALETTE ? "#define CON_PALETTE 1\n" : "#define CON_PALETTE 0\n",
+			tFormula & CON_EFFETTI ? "#define CON_EFFETTI 1\n" : "#define CON_EFFETTI 0\n",
+			tFormula & CON_FUSIONE ? "#define CON_FUSIONE 1\n" : "#define CON_FUSIONE 0\n",
+			tTesto };
+		std::string completo;
+		for (const char* pezzo : pezzi) completo += pezzo;
+		tTesto = completo.c_str();
 #ifdef VITA
 		// i nostri shader per Vita sono gia' in Cg: senza questi tipi vitaGL li crede GLSL e li traduce male
 		tTipo = tTipo == GL_VERTEX_SHADER ? GL_CG_VERTEX_SHADER_EXT : GL_CG_FRAGMENT_SHADER_EXT;
@@ -131,6 +190,7 @@ namespace prism {
 		GLuint s = glCreateShader(tTipo);
 		glShaderSource(s, 1, &tTesto, NULL);
 		glCompileShader(s);
+		annotaPasso("compilato");
 		GLint ok = 0;
 		glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
 		if (!ok) {
@@ -142,22 +202,23 @@ namespace prism {
 		return s;
 	}
 
-	static void creaProgramma() {
-		auto& p = gDisegno.mProgramma;
+	static void creaProgramma(int tFormula) {
+		auto& p = gDisegno.mProgrammi[tFormula];
 		p = glCreateProgram();
-		glAttachShader(p, compila(GL_VERTEX_SHADER, VERTICI));
-		glAttachShader(p, compila(GL_FRAGMENT_SHADER, PIXEL));
+		glAttachShader(p, compila(GL_VERTEX_SHADER, VERTICI, tFormula));
+		glAttachShader(p, compila(GL_FRAGMENT_SHADER, PIXEL, tFormula));
 		const char* nomi[] = { "Posizione", "UV", "Colore", "Aggiunta", "Opzioni" };
 		for (int i = 0; i < 5; i++) glBindAttribLocation(p, i, nomi[i]);
 		glLinkProgram(p);
 		glUseProgram(p);
 		glUniform1i(glGetUniformLocation(p, "Immagine"), 0);
-		glUniform1i(glGetUniformLocation(p, "Palette"), 1);
+		if (tFormula & CON_PALETTE) glUniform1i(glGetUniformLocation(p, "Palette"), 1);
 	}
 
 	void initDrawing() {
 		apriSchermo();
-		creaProgramma();
+		annotaPasso("schermo aperto");
+		for (int i = 0; i < FORMULE; i++) { creaProgramma(i); annotaPasso("formula pronta"); }
 		memset(gDisegno.mColoriPalette, 0, sizeof gDisegno.mColoriPalette);
 		for (int i = 0; i < TAVOLOZZE; i++) gDisegno.mPalette[i] = creaTextureGL(gDisegno.mColoriPalette[i], 256, 1, 0);
 		for (int i = 0; i < MASSIMO_FIGURE_GRUPPO; i++) {
@@ -180,6 +241,9 @@ namespace prism {
 		float fusione = -1;
 		if (s.mFusione == BLEND_TYPE_ONE) fusione = -2;
 		else if (s.mFusione != BLEND_TYPE_NORMAL) fusione = std::min(std::max(1.0f - s.mAlfaFondo, 0.0f), 1.0f);
+
+		const bool effetti = s.mTintaUnita || s.mInvertito || s.mColore != 1 || s.rAggiunta || s.gAggiunta || s.bAggiunta;
+		f.mFormula = (tPalette >= 0 ? CON_PALETTE : 0) | (effetti ? CON_EFFETTI : 0) | (fusione != -1 ? CON_FUSIONE : 0);
 
 		Vector3D tinta(1, 1, 1);
 		for (const auto& piano : gDisegno.mPianiScuri) if (tZ >= piano.x && tZ < piano.y) tinta = gDisegno.mTintaScura;
@@ -231,6 +295,7 @@ namespace prism {
 
 	static void disegnaGruppo(size_t tInizio, size_t tFine) {
 		const auto& f = gDisegno.mFigure[tInizio];
+		glUseProgram(gDisegno.mProgrammi[f.mFormula]);
 		glActiveTexture(GL_TEXTURE1);
 		glBindTexture(GL_TEXTURE_2D, gDisegno.mPalette[f.mPalette >= 0 ? f.mPalette : 0]);
 		glActiveTexture(GL_TEXTURE0);
@@ -266,7 +331,6 @@ namespace prism {
 		glViewport(ax, ay, larghezza, altezza);
 		glClearColor(gDisegno.mSfondo[0], gDisegno.mSfondo[1], gDisegno.mSfondo[2], 1);
 		glClear(GL_COLOR_BUFFER_BIT);
-		glUseProgram(gDisegno.mProgramma);
 		glDisable(GL_DEPTH_TEST);
 		glDisable(GL_CULL_FACE);
 		glEnable(GL_BLEND);
@@ -275,7 +339,7 @@ namespace prism {
 		size_t inizio = 0;
 		for (size_t i = 1; i <= figure.size(); i++) {
 			if (i < figure.size() && i - inizio < size_t(MASSIMO_FIGURE_GRUPPO) && figure[i].mTexture == figure[inizio].mTexture
-				&& figure[i].mPalette == figure[inizio].mPalette && figure[i].mSottrai == figure[inizio].mSottrai) continue;
+				&& figure[i].mPalette == figure[inizio].mPalette && figure[i].mSottrai == figure[inizio].mSottrai && figure[i].mFormula == figure[inizio].mFormula) continue;
 			disegnaGruppo(inizio, i);
 			inizio = i;
 		}

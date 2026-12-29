@@ -203,6 +203,9 @@ namespace prism {
 		else sprintf(tDest, "%s%s%s", gPrismWindowsFileData.mFileSystem, gPrismWindowsFileData.cwd, tPath);
 	}
 
+#ifdef VITA
+	void annotaPasso(const char* tPasso); // diario delle prove, in gl/vita.cpp
+#endif
 	FileHandler fileOpen(const char* tPath, int tFlags) {
 
 		char path[1024];
@@ -240,6 +243,9 @@ namespace prism {
 			recoverFromError();
 		}
 
+#ifdef VITA
+		annotaPasso(path);
+#endif
 		auto ret = fopen(path, flags);
 #ifdef VITA
 		// quello che manca tra i dati del gioco si cerca nel pacchetto (caratteri di riserva)
