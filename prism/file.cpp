@@ -154,7 +154,11 @@ namespace prism {
 	}
 
 	int isFile(const char* tPath) {
-		if (isDirectory(tPath)) return 0;
+		// se il sistema conosce il file non serve aprirlo: sulla Vita ogni apertura costa millesimi preziosi
+		struct stat sb;
+		char path[1024];
+		getFullPath(path, tPath);
+		if (stat(path, &sb) == 0) return !(sb.st_mode & S_IFDIR);
 
 		FileHandler file = fileOpen(tPath, O_RDONLY);
 		if (file == FILEHND_INVALID) return 0;

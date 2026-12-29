@@ -36,7 +36,12 @@ TextureData loadTextureFromTwiddledARGB16Buffer(const Buffer& b, int tWidth, int
 TextureData loadTextureFromARGB32Buffer(const Buffer& b, int tWidth, int tHeight);
 TextureData loadTextureFromRawPNGBuffer(const Buffer& b, int tWidth, int tHeight);
 TextureData loadPalettedTextureFrom8BitBuffer(const Buffer& b, int tPaletteID, int tWidth, int tHeight);
-void unloadTexture(TextureData& tTexture);
+// Una texture tenuta resta in memoria anche quando si chiude la schermata che l'ha caricata; "riprendi" ne da' un'altra copia.
+	unsigned int tieniTexture(const TextureData& tTexture);
+	TextureData riprendiTexture(unsigned int tNumero, const TextureData& tModello);
+	void lasciaTexture(unsigned int tNumero);
+	bool memoriaQuasiPiena();
+	void unloadTexture(TextureData& tTexture);
 
 void loadConsecutiveTextures(TextureData* tDst, const char* tBaseFileDir, int tAmount);
 TextureData getFontTexture();

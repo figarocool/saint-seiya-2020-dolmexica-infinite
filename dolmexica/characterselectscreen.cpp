@@ -578,7 +578,7 @@ static int loadMenuCharacterSpritesAndNameAndReturnWhetherExists(SelectCharacter
 			assert(strcmp("", file));
 			sprintf(scriptPath, "%s%s", path, file);
 			sprintf(scriptPathPreloaded, "%s.portraits.preloaded", scriptPath);
-			if (isFile(scriptPathPreloaded)) {
+			if (isOnDreamcast() && isFile(scriptPathPreloaded)) {
 				e.mSprites = loadMugenSpriteFilePortraits(scriptPathPreloaded, hasPalettePath, palettePath);
 			}
 			else {

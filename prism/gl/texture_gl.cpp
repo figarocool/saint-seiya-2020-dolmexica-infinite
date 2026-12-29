@@ -20,6 +20,10 @@
 #include "comune_gl.h"
 #include "font_gl.h"
 
+#if defined(VITA) || defined(__GLIBC__)
+#include <malloc.h>
+#endif
+
 #include "prism/file.h"
 #include "prism/log.h"
 #include "prism/memoryhandler.h"
@@ -205,6 +209,7 @@ namespace prism {
 		Compressione* mDati = nullptr;
 		int mLarghezza = 0, mAltezza = 0, mHaPalette = 0;
 		int mUltimoUso = 0;
+		int mPadroni = 1; // quanti la stanno tenendo
 		bool mUsata = false;
 		size_t misura() const { return size_t(mLarghezza) * mAltezza * (mHaPalette ? 1 : 4); }
 	};
@@ -291,7 +296,7 @@ namespace prism {
 
 	void liberaImmagine(unsigned int tNumero) {
 		auto& e = gImmagini.mTutte[tNumero];
-		if (!e.mUsata) return;
+		if (!e.mUsata || --e.mPadroni > 0) return;
 		togliTexture(e);
 		aspettaCompressione(e);
 		free(e.mDati->mCompressa);
@@ -427,6 +432,38 @@ namespace prism {
 		if (png.size() <= 3) return 0;
 		png.replace(png.size() - 3, 3, "png");
 		return isFile(png.c_str());
+	}
+
+	unsigned int tieniTexture(const TextureData& tTexture) {
+		const auto numero = ((GLTextureData*)tTexture.mTexture->mData)->mTexture;
+		gImmagini.mTutte[numero].mPadroni++;
+		return numero;
+	}
+
+	TextureData riprendiTexture(unsigned int tNumero, const TextureData& tModello) {
+		TextureData ret = tModello;
+		ret.mTexture = allocTextureMemory(sizeof(GLTextureData));
+		((GLTextureData*)ret.mTexture->mData)->mTexture = tNumero;
+		gImmagini.mTutte[tNumero].mPadroni++;
+		return ret;
+	}
+
+	void lasciaTexture(unsigned int tNumero) { liberaImmagine(tNumero); }
+
+	// Oltre questa misura conviene buttare quello che si tiene solo per far prima (sulla Vita il gioco ha 200 MB in tutto).
+	static const size_t MEMORIA_TRANQUILLA = (getenv("CDZ_MEMORIA") ? atoi(getenv("CDZ_MEMORIA")) : 120) * size_t(1024 * 1024);
+
+	bool memoriaQuasiPiena() {
+#if defined(VITA) || defined(__GLIBC__)
+#ifdef VITA
+		const auto occupata = size_t(mallinfo().uordblks);
+#else
+		const auto occupata = mallinfo2().uordblks;
+#endif
+		return occupata > MEMORIA_TRANQUILLA;
+#else
+		return false;
+#endif
 	}
 
 	void unloadTexture(TextureData& tTexture) {

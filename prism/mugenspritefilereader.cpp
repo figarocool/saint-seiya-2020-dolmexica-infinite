@@ -1030,7 +1030,7 @@ static void loadMugenSpriteFilePaletteFile(MugenSpriteFile* ret, const char* tPa
 	assert(isFile(tPath));
 
 	auto b = fileToBuffer(tPath);
-	auto src = fileToBuffer(tPath);
+	auto src = copyBuffer(b);
 
 	int i;
 	for (i = 0; i < 256; i++) {
@@ -1529,7 +1529,7 @@ static MugenSpriteFile loadMugenSpriteFileGeneral(const char * tPath, int tHasPa
 	MugenSpriteFile ret;
 	char preloadPath[1024];
 	sprintf(preloadPath, "%s.preloaded", tPath);
-	if (isFile(preloadPath) && !gPrismMugenSpriteFileReaderData.mIsWritingDreamcastOptimized) {
+	if (isOnDreamcast() && isFile(preloadPath) && !gPrismMugenSpriteFileReaderData.mIsWritingDreamcastOptimized) {
 
 		ret = loadMugenSpriteFileGeneral(preloadPath, tHasPaletteFile, tOptionalPaletteFile);
 
@@ -1578,14 +1578,86 @@ static MugenSpriteFile loadMugenSpriteFileGeneral(const char * tPath, int tHasPa
 	return ret;
 }
 
+// Le immagini dei menu e delle barre (cartella "data") e i volti dei personaggi servono a ogni schermata:
+// si decifrano una volta sola e poi si tengono.
+struct FileTenuto {
+	MugenSpriteFile mFile;                      // qui dentro texture, tavolozze e puntatori non valgono: si rifanno a ogni copia
+	std::vector<unsigned int> mTexture;         // nell'ordine in cui si incontrano scorrendo i gruppi
+	std::vector<std::vector<uint8_t>> mTavolozze;
+	std::vector<std::pair<int, int>> mOrdine;   // gruppo e immagine, nell'ordine del file
+};
+static std::map<std::string, FileTenuto> gFileTenuti;
+
+static bool siPuoTenere() {
+	const auto& d = gPrismMugenSpriteFileReaderData;
+	return gBancoFont < 0 && !d.mIsUsingRealPalette && !d.mCustomLoadTextureFromARGB32Buffer
+		&& !d.mCustomLoadPalettedTextureFrom8BitBuffer;
+}
+
+static void tieniFile(const std::string& tNome, const MugenSpriteFile& tFile) {
+	FileTenuto e;
+	e.mFile = tFile;
+	std::map<const MugenSpriteFileSprite*, std::pair<int, int>> posti;
+	for (const auto& gruppo : tFile.mGroups) {
+		for (const auto& immagine : gruppo.second.mSprites) {
+			posti[&immagine.second] = { gruppo.first, immagine.first };
+			if (immagine.second.mIsLinked) continue;
+			for (const auto& pezzo : immagine.second.mTextures) e.mTexture.push_back(tieniTexture(pezzo.mTexture));
+		}
+	}
+	for (const auto immagine : tFile.mAllSprites) e.mOrdine.push_back(posti[immagine]);
+	for (const auto& tavolozza : tFile.mPalettes) {
+		const auto dati = (const uint8_t*)tavolozza.mBuffer.mData;
+		e.mTavolozze.emplace_back(dati, dati + tavolozza.mBuffer.mLength);
+	}
+	gFileTenuti[tNome] = std::move(e);
+}
+
+static MugenSpriteFile riprendiFile(const FileTenuto& e) {
+	MugenSpriteFile ret = e.mFile;
+	size_t k = 0;
+	for (auto& gruppo : ret.mGroups) {
+		for (auto& immagine : gruppo.second.mSprites) {
+			if (immagine.second.mIsLinked) continue;
+			for (auto& pezzo : immagine.second.mTextures) pezzo.mTexture = riprendiTexture(e.mTexture[k++], pezzo.mTexture);
+		}
+	}
+	for (size_t i = 0; i < ret.mAllSprites.size(); i++) ret.mAllSprites[i] = &ret.mGroups[e.mOrdine[i].first].mSprites[e.mOrdine[i].second];
+	for (size_t i = 0; i < ret.mPalettes.size(); i++) {
+		const auto& dati = e.mTavolozze[i];
+		void* copia = allocMemory(int(dati.size()));
+		if (copia) memcpy(copia, dati.data(), dati.size());
+		ret.mPalettes[i].mBuffer = makeBufferOwned(copia, uint32_t(dati.size()));
+	}
+	return ret;
+}
+
+static void svuotaFileTenuti() {
+	for (const auto& e : gFileTenuti) for (const auto numero : e.second.mTexture) lasciaTexture(numero);
+	gFileTenuti.clear();
+}
+
+static MugenSpriteFile caricaETieni(const std::string& tNome, const char* tPath, int tHasPaletteFile, const char* tOptionalPaletteFile) {
+	if (!siPuoTenere()) return loadMugenSpriteFileGeneral(tPath, tHasPaletteFile, tOptionalPaletteFile);
+	const auto tenuto = gFileTenuti.find(tNome);
+	if (tenuto != gFileTenuti.end()) return riprendiFile(tenuto->second);
+	auto ret = loadMugenSpriteFileGeneral(tPath, tHasPaletteFile, tOptionalPaletteFile);
+	tieniFile(tNome, ret);
+	return ret;
+}
+
 MugenSpriteFile loadMugenSpriteFile(const char * tPath, int tHasPaletteFile, const char* tOptionalPaletteFile) {
+	// una lotta con personaggi molto grandi ha bisogno di quello spazio
+	if (!gFileTenuti.empty() && memoriaQuasiPiena()) svuotaFileTenuti();
 	gPrismMugenSpriteFileReaderData.mIsOnlyLoadingPortraits = 0;
+	if (!tHasPaletteFile && strstr(tPath, "assets/data/")) return caricaETieni(tPath, tPath, 0, NULL);
 	return loadMugenSpriteFileGeneral(tPath, tHasPaletteFile, tOptionalPaletteFile);
 }
 
 MugenSpriteFile loadMugenSpriteFilePortraits(const char * tPath, int tHasPaletteFile, const char* tOptionalPaletteFile) {
 	gPrismMugenSpriteFileReaderData.mIsOnlyLoadingPortraits = 1;
-	return loadMugenSpriteFileGeneral(tPath, tHasPaletteFile, tOptionalPaletteFile);
+	const auto tavolozza = tHasPaletteFile ? std::string(tOptionalPaletteFile) : std::string();
+	return caricaETieni(std::string("volto ") + tPath + " " + tavolozza, tPath, tHasPaletteFile, tOptionalPaletteFile);
 }
 
 MugenSpriteFile loadMugenSpriteFileWithoutPalette(const std::string& tPath)
