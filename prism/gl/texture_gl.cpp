@@ -88,6 +88,8 @@ namespace prism {
 	struct Compressione {
 		void* mCruda = nullptr;
 		uint32_t mMisura = 0;
+		int mLarghezza = 0, mAltezza = 0, mHaPalette = 0;
+		std::vector<Riquadro> mRiquadri;
 		void* mCompressa = nullptr;
 		uint32_t mLunghezza = 0;
 		bool mPronta = false;
@@ -104,7 +106,48 @@ namespace prism {
 
 	static const size_t MASSIMO_IN_CORSO = 6 * 1024 * 1024;
 
+	static const int LATO_RIQUADRO = 16;
+	static const int IMMAGINE_GRANDE = 128 * 128; // sotto questa misura dividere non conviene
+
+	static void dividiInRiquadri(Compressione* c) {
+		const int w = c->mLarghezza, h = c->mAltezza;
+		if (w * h < IMMAGINE_GRANDE || w > 0xFFFF || h > 0xFFFF) return;
+		enum { VUOTO, MISTO, PIENO };
+		const int colonne = (w + LATO_RIQUADRO - 1) / LATO_RIQUADRO, righe = (h + LATO_RIQUADRO - 1) / LATO_RIQUADRO;
+		std::vector<uint8_t> tipi(size_t(colonne) * righe);
+		const int passo = c->mHaPalette ? 1 : 4;
+		const auto* punti = (const uint8_t*)c->mCruda + (c->mHaPalette ? 0 : 3); // indice di tavolozza (0 = trasparente) o trasparenza
+		const uint8_t minimoPieno = c->mHaPalette ? 1 : 255;
+		for (int r = 0; r < righe; r++) for (int k = 0; k < colonne; k++) {
+			bool qualcosa = false, tutto = true;
+			for (int y = r * LATO_RIQUADRO; y < std::min(h, (r + 1) * LATO_RIQUADRO); y++) {
+				const uint8_t* riga = punti + size_t(y) * w * passo;
+				for (int x = k * LATO_RIQUADRO; x < std::min(w, (k + 1) * LATO_RIQUADRO); x++) {
+					const uint8_t v = riga[x * passo];
+					qualcosa |= v != 0;
+					tutto &= v >= minimoPieno;
+				}
+			}
+			tipi[r * colonne + k] = tutto ? PIENO : qualcosa ? MISTO : VUOTO;
+		}
+		// riquadri vicini dello stesso tipo diventano uno solo, prima in larghezza e poi in altezza
+		for (int r = 0; r < righe; r++) for (int k = 0; k < colonne; k++) {
+			const uint8_t tipo = tipi[r * colonne + k];
+			if (tipo == VUOTO) continue;
+			int k2 = k + 1, r2 = r + 1;
+			while (k2 < colonne && tipi[r * colonne + k2] == tipo) k2++;
+			for (; r2 < righe; r2++) if (!std::all_of(&tipi[r2 * colonne + k], &tipi[r2 * colonne + k] + (k2 - k), [&](uint8_t t) { return t == tipo; })) break;
+			for (int y = r; y < r2; y++) memset(&tipi[y * colonne + k], VUOTO, k2 - k);
+			c->mRiquadri.push_back({ uint16_t(k * LATO_RIQUADRO), uint16_t(r * LATO_RIQUADRO),
+				uint16_t(std::min(w, k2 * LATO_RIQUADRO)), uint16_t(std::min(h, r2 * LATO_RIQUADRO)), tipo == PIENO });
+		}
+		// un solo riquadro basta a dire "tutta vuota": l'elenco vuoto vuol dire un'altra cosa
+		if (c->mRiquadri.empty()) c->mRiquadri.push_back({ 0, 0, 1, 1, false });
+		c->mRiquadri.shrink_to_fit();
+	}
+
 	static void comprimi(Compressione* c, ZSTD_CCtx* tContesto, std::vector<uint8_t>& tAppoggio) {
+		dividiInRiquadri(c);
 		const auto massimo = ZSTD_compressBound(c->mMisura);
 		if (tAppoggio.size() < massimo) tAppoggio.resize(massimo);
 		const auto lunghezza = ZSTD_compressCCtx(tContesto, tAppoggio.data(), massimo, c->mCruda, c->mMisura, -3);
@@ -177,6 +220,9 @@ namespace prism {
 		e.mUsata = true;
 		e.mDati = new Compressione();
 		e.mDati->mMisura = uint32_t(e.misura());
+		e.mDati->mLarghezza = tLarghezza;
+		e.mDati->mAltezza = tAltezza;
+		e.mDati->mHaPalette = tHaPalette;
 		e.mDati->mCruda = malloc(e.misura());
 		if (!e.mDati->mCruda) {
 			logErrorFormat("[Texture] Memoria finita per un'immagine di %d x %d", tLarghezza, tAltezza);
@@ -225,6 +271,8 @@ namespace prism {
 		gImmagini.mCreate.push_back(tNumero);
 		return e.mTexture;
 	}
+
+	const std::vector<Riquadro>& riquadriImmagine(unsigned int tNumero) { return gImmagini.mTutte[tNumero].mDati->mRiquadri; }
 
 	static void togliTexture(Immagine& e) {
 		if (!e.mTexture) return;

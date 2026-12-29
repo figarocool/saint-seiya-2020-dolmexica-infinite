@@ -45,6 +45,7 @@ namespace prism {
 		int mPalette; // -1 = texture a colori pieni
 		int mSottrai;
 		int mFormula;
+		bool mPiena; // copre del tutto quello che ha dietro: la scheda grafica non lo calcola nemmeno
 		Vertice mVertici[4];
 	};
 
@@ -62,6 +63,7 @@ namespace prism {
 		uint32_t mColoriPalette[TAVOLOZZE][256];
 		bool mPaletteCambiata[TAVOLOZZE] = {};
 		std::vector<Figura> mFigure;
+		bool mTavolozzaPiena[TAVOLOZZE] = {}; // colore 0 trasparente e tutti gli altri no
 		std::vector<Vertice> mVertici;
 		std::vector<uint16_t> mIndici;
 		std::vector<GLuint> mDaEliminare;
@@ -231,7 +233,38 @@ namespace prism {
 	// Le texture si eliminano a inizio fotogramma: quelle ancora in elenco devono poter essere disegnate.
 	void eliminaTextureGL(unsigned int tID) { gDisegno.mDaEliminare.push_back(tID); }
 
-	static void aggiungiFigura(GLuint tTexture, int tPalette, const Position2D* tAngoli, float u1, float v1, float u2, float v2, float tZ) {
+	// Di un'immagine grande si disegnano solo i riquadri dove c'e' qualcosa e che cadono sullo schermo.
+	// I livelli hanno anche dieci strati grandi come lo schermo e quasi tutti vuoti: interi, sulla Vita rallentano tutto.
+	static bool aggiungiRiquadri(const Figura& tFigura, const TextureData& tImmagine) {
+		const auto& riquadri = riquadriImmagine(((GLTextureData*)tImmagine.mTexture->mData)->mTexture);
+		if (riquadri.empty()) return false;
+		if (tFigura.mPalette >= 0 && !gDisegno.mTavolozzaPiena[tFigura.mPalette]) return false;
+		const float *a = tFigura.mVertici[0].v, *b = tFigura.mVertici[1].v, *c = tFigura.mVertici[2].v, *d = tFigura.mVertici[3].v;
+		if (a[1] != b[1] || c[1] != d[1] || a[0] != d[0] || b[0] != c[0]) return false; // girata o deformata
+		const float u1 = a[2], v1 = a[3], u2 = c[2], v2 = c[3];
+		if (u1 == u2 || v1 == v2) return false;
+		const float w = float(tImmagine.mTextureSize.x), h = float(tImmagine.mTextureSize.y);
+		const bool opaca = a[7] == 1 && tFigura.mFormula == (tFigura.mFormula & ~CON_FUSIONE);
+		const float uMin = std::min(u1, u2), uMax = std::max(u1, u2), vMin = std::min(v1, v2), vMax = std::max(v1, v2);
+		for (const bool pieni : { true, false }) for (const auto& r : riquadri) {
+			if (r.mPieno != pieni) continue;
+			const float ru1 = std::max(uMin, r.x1 / w), ru2 = std::min(uMax, r.x2 / w), rv1 = std::max(vMin, r.y1 / h), rv2 = std::min(vMax, r.y2 / h);
+			if (ru1 >= ru2 || rv1 >= rv2) continue;
+			// gli estremi restano quelli dell'immagine intera, senza passare dal conto
+			auto x = [&](float u) { return u == u1 ? a[0] : u == u2 ? c[0] : a[0] + (u - u1) / (u2 - u1) * (c[0] - a[0]); };
+			auto y = [&](float v) { return v == v1 ? a[1] : v == v2 ? c[1] : a[1] + (v - v1) / (v2 - v1) * (c[1] - a[1]); };
+			const float x1 = x(ru1), x2 = x(ru2), y1 = y(rv1), y2 = y(rv2);
+			if (std::max(x1, x2) < -1 || std::min(x1, x2) > 1 || std::max(y1, y2) < -1 || std::min(y1, y2) > 1) continue;
+			Figura f = tFigura;
+			f.mPiena = pieni && opaca;
+			const float valori[4][4] = { { x1, y1, ru1, rv1 }, { x2, y1, ru2, rv1 }, { x2, y2, ru2, rv2 }, { x1, y2, ru1, rv2 } };
+			for (int i = 0; i < 4; i++) memcpy(f.mVertici[i].v, valori[i], sizeof valori[i]);
+			gDisegno.mFigure.push_back(f);
+		}
+		return true;
+	}
+
+	static void aggiungiFigura(GLuint tTexture, int tPalette, const Position2D* tAngoli, float u1, float v1, float u2, float v2, float tZ, const TextureData* tImmagine = nullptr) {
 		const auto& s = gDisegno.mStato;
 		Figura f;
 		f.mZ = tZ;
@@ -259,7 +292,8 @@ namespace prism {
 			memcpy(f.mVertici[i].v, v, sizeof v);
 		}
 		if (maxX < -1 || minX > 1 || maxY < -1 || minY > 1) return;
-		gDisegno.mFigure.push_back(f);
+		f.mPiena = fusione == -2;
+		if (f.mPiena || !tImmagine || !aggiungiRiquadri(f, *tImmagine)) gDisegno.mFigure.push_back(f);
 	}
 
 	void drawSpriteNoRectangle(const TextureData& tTexture, const Position& tTopLeft, const Position& tTopRight, const Position& tBottomLeft, const Position& tBottomRight, const PrismRectangle& r) {
@@ -269,7 +303,7 @@ namespace prism {
 		const Position2D angoli[4] = { tTopLeft.xy(), tTopRight.xy(), tBottomRight.xy(), tBottomLeft.xy() };
 		aggiungiFigura(usaImmagine(((GLTextureData*)tTexture.mTexture->mData)->mTexture), tTexture.mHasPalette ? tTexture.mPaletteID : -1, angoli,
 			(r.topLeft.x + (dritto ? 0 : 1)) / w, (r.topLeft.y + (inPiedi ? 0 : 1)) / h,
-			(r.bottomRight.x + (dritto ? 1 : 0)) / w, (r.bottomRight.y + (inPiedi ? 1 : 0)) / h, float(tTopLeft.z));
+			(r.bottomRight.x + (dritto ? 1 : 0)) / w, (r.bottomRight.y + (inPiedi ? 1 : 0)) / h, float(tTopLeft.z), &tTexture);
 	}
 
 	void drawSprite(const TextureData& tTexture, const Position& p, const PrismRectangle& r) {
@@ -300,6 +334,8 @@ namespace prism {
 		glBindTexture(GL_TEXTURE_2D, gDisegno.mPalette[f.mPalette >= 0 ? f.mPalette : 0]);
 		glActiveTexture(GL_TEXTURE0);
 		glBindTexture(GL_TEXTURE_2D, f.mTexture);
+		if (f.mPiena) glDisable(GL_BLEND);
+		else glEnable(GL_BLEND);
 		glBlendEquation(f.mSottrai ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD);
 		const Vertice* base = &gDisegno.mVertici[tInizio * 4];
 		const int misure[] = { 2, 2, 4, 4, 4 };
@@ -339,7 +375,8 @@ namespace prism {
 		size_t inizio = 0;
 		for (size_t i = 1; i <= figure.size(); i++) {
 			if (i < figure.size() && i - inizio < size_t(MASSIMO_FIGURE_GRUPPO) && figure[i].mTexture == figure[inizio].mTexture
-				&& figure[i].mPalette == figure[inizio].mPalette && figure[i].mSottrai == figure[inizio].mSottrai && figure[i].mFormula == figure[inizio].mFormula) continue;
+				&& figure[i].mPalette == figure[inizio].mPalette && figure[i].mSottrai == figure[inizio].mSottrai && figure[i].mFormula == figure[inizio].mFormula
+				&& figure[i].mPiena == figure[inizio].mPiena) continue;
 			disegnaGruppo(inizio, i);
 			inizio = i;
 		}
@@ -473,18 +510,24 @@ namespace prism {
 		gDisegno.mRotazioni.pop_back();
 	}
 
+	static void tavolozzaCambiata(int tPaletteID) {
+		const auto& colori = gDisegno.mColoriPalette[tPaletteID];
+		gDisegno.mPaletteCambiata[tPaletteID] = true;
+		gDisegno.mTavolozzaPiena[tPaletteID] = !(colori[0] >> 24) && std::all_of(colori + 1, colori + 256, [](uint32_t c) { return c >> 24 == 255; });
+	}
+
 	void setPaletteFromARGB256Buffer(int tPaletteID, const Buffer& tBuffer) {
 		const uint8_t* s = (const uint8_t*)tBuffer.mData; // ordine dei byte: A, R, G, B
 		uint8_t* d = (uint8_t*)gDisegno.mColoriPalette[tPaletteID];
 		for (int i = 0; i < 256; i++) { d[4 * i] = s[4 * i + 1]; d[4 * i + 1] = s[4 * i + 2]; d[4 * i + 2] = s[4 * i + 3]; d[4 * i + 3] = s[4 * i]; }
-		gDisegno.mPaletteCambiata[tPaletteID] = true;
+		tavolozzaCambiata(tPaletteID);
 	}
 	// nonostante il nome, i byte arrivano in ordine R, G, B come nei file ACT e PCX
 	void setPaletteFromBGR256WithFirstValueTransparentBuffer(int tPaletteID, const Buffer& tBuffer) {
 		const uint8_t* s = (const uint8_t*)tBuffer.mData;
 		uint8_t* d = (uint8_t*)gDisegno.mColoriPalette[tPaletteID];
 		for (int i = 0; i < 256; i++) { d[4 * i] = s[3 * i]; d[4 * i + 1] = s[3 * i + 1]; d[4 * i + 2] = s[3 * i + 2]; d[4 * i + 3] = i ? 255 : 0; }
-		gDisegno.mPaletteCambiata[tPaletteID] = true;
+		tavolozzaCambiata(tPaletteID);
 	}
 
 	void setScreenBackgroundColorRGB(float r, float g, float b) { gDisegno.mSfondo[0] = r; gDisegno.mSfondo[1] = g; gDisegno.mSfondo[2] = b; }

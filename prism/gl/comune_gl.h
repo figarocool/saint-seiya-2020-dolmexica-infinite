@@ -1,4 +1,6 @@
 #pragma once
+#include <stdint.h>
+#include <vector>
 // Intestazioni comuni al motore grafico OpenGL usato sia su PC (Linux) sia su Vita (vitaGL).
 #ifdef VITA
 #include <vitaGL.h>
@@ -20,6 +22,13 @@ namespace prism {
 	// Immagini del gioco: restano compresse in memoria e diventano texture OpenGL solo quando si disegnano.
 	// Quelle non usate da piu' tempo si liberano quando si supera MASSIMO_TEXTURE.
 	GLuint usaImmagine(unsigned int tNumero);
+	// Le immagini grandi sono divise in riquadri: quelli del tutto trasparenti mancano dall'elenco, quelli senza
+	// nessun punto trasparente sono segnati come pieni. Elenco vuoto = immagine piccola, da disegnare intera.
+	struct Riquadro {
+		uint16_t x1, y1, x2, y2;
+		bool mPieno;
+	};
+	const std::vector<Riquadro>& riquadriImmagine(unsigned int tNumero); // da chiamare dopo usaImmagine
 	void liberaImmaginiVecchie(); // a inizio fotogramma
 	size_t memoriaTexture(); // byte occupati ora dalle texture create
 	void eliminaTextureGL(unsigned int tID);
